@@ -603,6 +603,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
     h3 {
       margin: calc(0.3 * var(--slide-rem)) 0 calc(0.25 * var(--slide-rem));
+      font-size: inherit; // Not Payload's fixed size, which sets the line's least height.
       font-weight: 700;
       line-height: 1.2;
     }

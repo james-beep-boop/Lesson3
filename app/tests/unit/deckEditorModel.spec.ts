@@ -344,6 +344,48 @@ it('names ordered notes by their own labels, in their order', () => {
   }
 })
 
+it.each([
+  [
+    'two rows of one item',
+    [
+      ['SAY', ['One']],
+      ['DO', ['Two']],
+      ['SAY', ['Three']],
+    ],
+    [['SAY 1'], ['DO'], ['SAY 2']],
+  ],
+  [
+    'rows of one and of several items',
+    [
+      ['SAY', ['One']],
+      ['SAY', ['Two', 'Three']],
+      ['LOOK FOR', ['Four']],
+      ['SAY', ['Five']],
+    ],
+    [['SAY 1'], ['SAY 2', 'SAY 3'], ['LOOK FOR'], ['SAY 4']],
+  ],
+  [
+    'an answer-key row that repeats',
+    [
+      ['LOOK FOR', ['One']],
+      ['LOOK FOR', ['Two']],
+    ],
+    [['LOOK FOR 1'], ['LOOK FOR 2']],
+  ],
+] as [string, [string, string[]][], string[][]][])(
+  'gives each box its own name when ordered notes repeat a label: %s',
+  (_name, ordered, names) => {
+    const spec = structuredClone(pilotV2[9].spec)
+    spec.slides[6]!.notes.ordered = ordered
+    const form = formState(storeDeckSpec(spec))
+    for (const admin of [false, true]) {
+      const groups = entryTabs(form, 6, admin).notes.flatMap((section) => section.groups)
+      expect(groups.map(({ heading }) => heading)).toEqual(ordered.map(([label]) => label))
+      expect(groups.map((group) => group.fields.map(({ label }) => label))).toEqual(names)
+    }
+  },
+)
+
 it('groups a table’s cells, and a list’s items under one heading', () => {
   const words = entryTabs(check, 3, false).words.flatMap((section) => section.groups)
   const table = words.find(({ heading }) => heading.endsWith('Table'))!

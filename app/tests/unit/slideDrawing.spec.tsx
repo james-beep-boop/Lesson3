@@ -473,6 +473,34 @@ it('sizes the drawing from its box, so the big slide and the thumbnails look the
   expect(scaled).toBeGreaterThan(20)
 })
 
+it('replaces every fixed text size Payload gives an element the drawing uses', () => {
+  const payload = postcss.parse(
+    sass.compile(resolve('node_modules/@payloadcms/ui/dist/scss/app.scss'), {
+      logger: sass.Logger.silent,
+    }).css,
+  )
+  const used = new Set<string>()
+  for (const [, spec] of specs) {
+    for (const entry of ['deck' as const, ...spec.slides.keys()]) {
+      const drawn = draw(spec, entry, new Map()).querySelectorAll('.slide-editor__drawing *')
+      drawn.forEach((element) => used.add(element.localName))
+      cleanup()
+    }
+  }
+  const fixed = new Set<string>()
+  payload.walkDecls(/^(font-size|line-height)$/, ({ prop, parent }) => {
+    for (const selector of (parent as postcss.Rule).selectors ?? []) {
+      if (used.has(selector)) fixed.add(`${selector} ${prop}`)
+    }
+  })
+  expect([...fixed].sort()).toEqual(['h3 font-size', 'h3 line-height'])
+  const replaced = new Set<string>()
+  adminCss().walkRules('.slide-editor__drawing h3', (rule) => {
+    rule.walkDecls(({ prop }) => void replaced.add(`h3 ${prop}`))
+  })
+  expect([...replaced]).toEqual(expect.arrayContaining([...fixed]))
+})
+
 it('keeps the slide list’s phone layout out of the thumbnails', () => {
   const css = adminCss()
   const { container } = render(

@@ -651,6 +651,48 @@ it('edits a table as a table, each cell named by its row and column', () => {
   expect(form.state[`spec.slides.3.blocks.0.rows.1.cells.2.value`]?.value).toBe('Pale old leaves')
 })
 
+it.each([
+  ['in the middle', [['Name', 'Value'], [], ['Leaf', 'Green']], 2],
+  ['first', [[], ['Name', 'Value', 'Unit'], ['Leaf', 'Green']], 3],
+  ['twice, beside a short row', [['Name'], [], [], ['Leaf', 'Green']], 2],
+])('keeps a table’s headings and row numbers with an empty row %s', (_name, rows, width) => {
+  const ninth = structuredClone(pilotV2[9].spec)
+  ninth.slides[3]!.blocks.find((block) => block.rows.length)!.rows = rows
+  form.state = deckFormState(storeDeckSpec(ninth)) as FormState
+  editor()
+  fireEvent.click(list().getAllByRole('button')[4]!)
+  openTab('Words on the slide')
+  const table = within(within(screen.getByRole('tabpanel')).getByRole('table'))
+  const texts = (role: string) => table.getAllByRole(role).map((cell) => cell.textContent)
+  expect(texts('columnheader')).toEqual(
+    Array.from({ length: width }, (_, column) => `Column ${column + 1}`),
+  )
+  expect(texts('rowheader')).toEqual(rows.map((_, row) => `Row ${row + 1}`))
+  const last = table.getByRole('textbox', { name: new RegExp(`Row ${rows.length} · Column 2$`) })
+  expect(last).toHaveProperty('value', 'Green')
+})
+
+it('names the boxes of two ordered notes with one label apart, under the label itself', () => {
+  const ninth = structuredClone(pilotV2[9].spec)
+  ninth.slides[6]!.notes.ordered = [
+    ['SAY', ['First']],
+    ['DO', ['Then']],
+    ['SAY', ['Last']],
+  ]
+  form.state = deckFormState(storeDeckSpec(ninth)) as FormState
+  editor()
+  fireEvent.click(list().getAllByRole('button')[7]!)
+  const headings = [...document.querySelectorAll('.slide-editor__field .field-label')]
+  expect(headings.map((heading) => heading.textContent)).toEqual(['SAY', 'DO', 'SAY'])
+  for (const [name, value] of [
+    ['SAY 1', 'First'],
+    ['DO', 'Then'],
+    ['SAY 2', 'Last'],
+  ]) {
+    expect(screen.getByRole('textbox', { name })).toHaveProperty('value', value)
+  }
+})
+
 it('says so in one line when a tab has nothing in it', () => {
   form.state = Object.fromEntries(
     Object.entries(form.state).filter(([path]) => !path.startsWith('spec.slides.0.notes.')),

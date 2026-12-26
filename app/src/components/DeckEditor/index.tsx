@@ -117,11 +117,13 @@ const lockedText = (leaf: DeckLeaf) =>
 
 /** A table block's cells as a table, one box (or locked text) per cell. */
 function FieldTable({ group, lockedForm }: { group: DeckGroup; lockedForm: boolean }) {
-  const rows: DeckLeaf[][] = []
+  const sparse: DeckLeaf[][] = []
   for (const leaf of group.fields) {
     const [row, column] = leaf.path.match(/\d+/g)!.slice(-2).map(Number)
-    ;(rows[row!] ??= [])[column!] = leaf
+    ;(sparse[row!] ??= [])[column!] = leaf
   }
+  // A row without cells has no fields. It keeps its place, so the other rows keep their numbers.
+  const rows = Array.from(sparse, (row) => row ?? [])
   const width = Math.max(...rows.map((row) => row.length))
   return (
     // Focusable, so a keyboard can scroll a wide table that has no box in it.
@@ -204,7 +206,11 @@ function FieldGroup({
               {lockedText(leaf)}
             </p>
           ) : (
-            <FieldBox key={leaf.path} leaf={leaf} named={!(box && headed)} />
+            <FieldBox
+              key={leaf.path}
+              leaf={leaf}
+              named={!(box && headed && leaf.label === heading)}
+            />
           ),
         )
       )}

@@ -224,6 +224,23 @@ function leafTab(entry: DeckEntry, name: string, editable: boolean): DeckTab {
   return editable || (entry !== 'deck' && name === 'minutes') ? 'words' : 'details'
 }
 
+/**
+ * An ordered note's name: its row's label, numbered when the slide has more than one item under that
+ * label, in one row or in several. "SAY 1" and "SAY 2" may be in two rows both headed "SAY".
+ */
+function orderedNoteName(fields: FormState, row: string, heading: string, item: number): string {
+  const [, list, at] = /^(.*)\.(\d+)$/.exec(row)!
+  let before = 0
+  let total = 0
+  for (let r = 0; r < count(fields, list!); r++) {
+    const items = `${list}.${r}.items`
+    if (String(fields[`${list}.${r}.label`]?.value ?? '').trim() !== heading) continue
+    if (r < Number(at)) before += count(fields, items)
+    total += count(fields, items)
+  }
+  return total > 1 ? `${heading} ${before + item + 1}` : heading
+}
+
 /** Every visible field of one list entry, in the form's (schema) order, in its sections. */
 export function entrySections(
   fields: FormState,
@@ -282,10 +299,7 @@ export function entrySections(
       // A check slide's notes are named by their row's own label, such as "LOOK FOR".
       group = ordered[1]!
       groupHeading = String(fields[`${group}.label`]?.value ?? '').trim() || name
-      if (ordered[2]) {
-        const many = count(fields, `${group}.items`) > 1
-        name = many ? `${groupHeading} ${Number(ordered[2]) + 1}` : groupHeading
-      }
+      if (ordered[2]) name = orderedNoteName(fields, group, groupHeading, Number(ordered[2]))
     } else if (table) {
       group = `${table[1]}.rows`
       groupHeading = `${nameOf(rest.slice(0, -5))} · Table`
