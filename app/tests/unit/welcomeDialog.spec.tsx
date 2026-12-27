@@ -34,7 +34,7 @@ const STEPS = [
   ],
   [
     'Show it in class',
-    'Open a lesson with a Presentation marker. In the box at the top of the lesson, choose PowerPoint to present or PDF to print. Choose Teacher aids if it appears to get notes and handouts.',
+    'Open a lesson with a Presentation marker. In the box at the top of the lesson, choose PowerPoint to present or PDF to print. Choose Teacher aids to get the teacher notes and any handouts.',
   ],
   [
     'Join group discussions',

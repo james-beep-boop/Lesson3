@@ -198,9 +198,28 @@ describe('a stored presentation', () => {
       const read = await inputs(storedSpec, storedAids)
       expect(deckDocumentIds(read.spec, read.aids)).toEqual(deckDocumentIds(storedSpec, storedAids))
       if (storedAids) expect(read.aids).toMatchObject({ unitId, lessonId })
-      else expect(read.aids).toBeUndefined()
+      else expect(read.aids).toEqual({ aids: [] })
       expect(read.warn).not.toHaveBeenCalled()
     }
+  })
+
+  it.each<[name: string, storedAids?: Json]>([
+    ['no handout file'],
+    ['an empty handout list', { aids: [] }],
+    [
+      'an empty handout list with a reason',
+      { unitId, lessonId, aids: [], no_aid_reason: 'Students write in their books.' },
+    ],
+  ])('with %s still gets its teacher notes, with their ID (issue 1315)', async (_, storedAids) => {
+    const read = await inputs(spec, storedAids)
+    expect(read.warn).not.toHaveBeenCalled()
+    const zip = await aidsOf(read.spec, read.aids)
+    expect(Object.keys((await JSZip.loadAsync(zip)).files)).toEqual(['Lesson1_TeacherNotes.docx'])
+    const [notes] = await wordFiles(zip)
+    expect(await identityOf(notes!)).toEqual(identity(documents.TeacherNotes, 'TeacherNotes'))
+    const xml = await (await JSZip.loadAsync(notes!)).file('word/document.xml')!.async('string')
+    expect(xml).toContain('Teacher notes')
+    expect(xml).not.toContain('Handouts for this lesson')
   })
 
   const { Presentation, TeacherNotes } = documents
@@ -255,7 +274,7 @@ describe('a stored presentation', () => {
 
   it('builds every file from those inputs', async () => {
     const read = await inputs(spec, plainAids)
-    const [pptx, zip] = await Promise.all([pptxOf(read.spec), aidsOf(read.spec, read.aids!)])
+    const [pptx, zip] = await Promise.all([pptxOf(read.spec), aidsOf(read.spec, read.aids)])
     for (const file of [pptx, ...(await wordFiles(zip))])
       expect(await identityOf(file)).not.toHaveProperty('documentId')
   }, 60_000)

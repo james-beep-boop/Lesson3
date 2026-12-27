@@ -415,8 +415,7 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
   const [madeFor, { docs: deckVersions }, presentationFavorites, readableDeckVersions] =
     await Promise.all([
       changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
-      // Read the system-only field for the Official versions of decks the caller can read.
-      // Only its presence, and the version number, are passed to the Presentation menus.
+      // The version numbers for the Presentation menus of the decks the caller can read.
       deckVersionIds.length
         ? payload.find({
             collection: 'deck-versions',
@@ -424,8 +423,7 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
             depth: 0,
             pagination: false,
             overrideAccess: true,
-            showHiddenFields: true,
-            select: { aids: true, semver: true },
+            select: { semver: true },
           })
         : { docs: [] },
       findPersonalPresentationFavorites(
@@ -459,7 +457,6 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
         deck.lessonNumber,
         {
           ...deck,
-          hasAids: !!deckVersion?.aids?.length,
           semver: deckVersion?.semver ?? null,
           madeForTitle: madeFor.get(deck.id) ?? null,
           canFavorite: true,

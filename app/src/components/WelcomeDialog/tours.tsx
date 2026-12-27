@@ -381,7 +381,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
         <>
           Open <strong>Presentation</strong> on the lesson’s row. Under <strong>Download</strong>,
           choose <strong>PPTX</strong> to present or <strong>PDF</strong> to print. Choose{' '}
-          <strong>.zip</strong> beside <strong>Teacher aids</strong> if it appears.
+          <strong>.zip</strong> beside <strong>Teacher aids</strong> for the teacher notes.
           {!siteAdmin && (
             <> If the row shows a Presentation marker, open the lesson to find its downloads.</>
           )}
@@ -390,7 +390,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
         <>
           Open a lesson with a <strong>Presentation</strong> marker. In the box at the top of the
           lesson, choose <strong>PowerPoint</strong> to present or <strong>PDF</strong> to print.
-          Choose <strong>Teacher aids</strong> if it appears to get notes and handouts.
+          Choose <strong>Teacher aids</strong> to get the teacher notes and any handouts.
         </>
       ),
       diagram: <PresentationDrawing canEdit={canEdit} />,

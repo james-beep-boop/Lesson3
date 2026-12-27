@@ -233,6 +233,7 @@ GET /api/v1/classroom/current
   releases uploaded at this school.
 - Units and lessons without permanent ARES IDs are omitted.
 - `presentation` is `null` for a lesson with no Official presentation.
+- `hasAids` is `true` for every presentation: a lesson without handouts still has its teacher notes.
 - `ready` is `true` when the PowerPoint and PDF are both prepared. Download requests can prepare a
   missing file.
 - `checks` is `null` when `ready` is `false`. When `ready` is `true`, the list has one entry per part
@@ -273,7 +274,7 @@ same download. A failed build pauses new work on that file for up to one minute.
 that becomes available during that pause can still be downloaded.
 
 **Other errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
-document, Official presentation or teacher aids; `400 {"error": "bad_request"}` a missing or invalid
+document or Official presentation; `400 {"error": "bad_request"}` a missing or invalid
 `format`, or an unknown document name; `503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
 
 Classroom Navigator does **not** read Content Manager's prepared-files folder on disk. Files there

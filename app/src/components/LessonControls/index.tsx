@@ -161,7 +161,6 @@ export default function LessonControls({
   flags,
   collection = planSeries.versions,
   deckPlanId = null,
-  deckHasAids = false,
   favoriteId,
   hasDraft: hasDraftOnLoad = false,
   versions = [],
@@ -173,7 +172,6 @@ export default function LessonControls({
   flags?: SystemFlags
   collection?: VersionSeries['versions']
   deckPlanId?: number | null
-  deckHasAids?: boolean
   favoriteId?: number | null
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
@@ -791,6 +789,9 @@ export default function LessonControls({
     isDeck && parentId != null
       ? `/api/decks/${parentId}/download?deckVersion=${id}${deckPlanQuery}`
       : null
+  // `versions` is read with the caller's normal access, as the download is. A replaced version opened
+  // only to continue a draft (`lib/versionReadAccess.ts`) is not in it, and its download is a 404.
+  const canDownloadDeck = versions.some((version) => version.id === Number(id))
 
   // ⚑ A fetch, never a plain `<a href download>`: Safari's download request carries neither Origin
   // nor Sec-Fetch-Site, so where SERVER_URL turns on strict CSRF (the test site) Payload drops the
@@ -1518,8 +1519,8 @@ export default function LessonControls({
           )}
           {isDeck && !editing && deckDownload && (
             <>
-              {DECK_DOWNLOADS.filter(({ kind }) => kind !== 'aids' || deckHasAids).map(
-                ({ kind, label }) => (
+              {canDownloadDeck &&
+                DECK_DOWNLOADS.map(({ kind, label }) => (
                   <Button
                     key={kind}
                     buttonStyle="secondary"
@@ -1529,8 +1530,7 @@ export default function LessonControls({
                   >
                     {deckPreparing[kind] ? 'Preparing…' : label}
                   </Button>
-                ),
-              )}
+                ))}
               {versions.length > 1 && (
                 <select
                   aria-label="Presentation version"

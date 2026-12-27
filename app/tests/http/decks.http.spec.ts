@@ -284,11 +284,27 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   expect(report.imported).toEqual([deckRow(report).id])
   const { id } = await fixtureDeck(fx.payload, otherPlan, 1)
   expect(await importedAids(id)).toEqual({ aids: [] })
-  const noAids = await body<{ errors: { message: string }[] }>(
-    await wire(`decks/${id}/download?as=aids`, 'teacher'),
-    404,
-  )
-  expect(noAids.errors[0]?.message).toBe('This version has no teacher aids.')
+  // Without handouts the download holds the teacher notes only (issue 1315).
+  const aidsUrl = `decks/${id}/download?as=aids`
+  const expectNotesOnly = async () => {
+    expect((await wire(aidsUrl)).status).toBe(401)
+    expect((await wire(`${aidsUrl}&deckVersion=${missing}`, 'teacher')).status).toBe(404)
+    const notes = await wire(aidsUrl, 'teacher')
+    expect(notes.status, notes.ok ? undefined : await notes.text()).toBe(200)
+    const zip = await JSZip.loadAsync(await notes.arrayBuffer())
+    expect(Object.keys(zip.files)).toEqual(['Lesson1_TeacherNotes.docx'])
+  }
+  await expectNotesOnly()
+
+  const noHandouts = { aids: [], no_aid_reason: 'Students write in their books.' }
+  const emptyFiles = [specFile, aidsFile(noHandouts)]
+  // Every teacher may download the notes. Only an administrator may replace the file behind them.
+  expect((await sendUpload('teacher')(aresUploadForm('check', emptyFiles))).status).toBe(403)
+  const emptied = await upload('siteAdmin', emptyFiles, otherPlan, true)
+  expect(emptied.imported).toContain(deckRow(emptied).id)
+  const { officialVersion } = await fixtureDeck(fx.payload, otherPlan, 1)
+  expect(readDeckAidsFile(await storedVersion(Number(officialVersion)))).toEqual(noHandouts)
+  await expectNotesOnly()
 
   const mismatch = structuredClone(aids)
   mismatch.aids[0]!.slide = 'Unmatched slide'

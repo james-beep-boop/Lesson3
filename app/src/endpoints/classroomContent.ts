@@ -133,7 +133,8 @@ async function current(req: PayloadRequest) {
         tag: artifacts.tag,
         matchesAresRelease: deckReleases.has(entry.version.id),
         ready: checks !== null,
-        hasAids: artifacts.aidsKey !== null,
+        // Every presentation has teacher notes (issue 1315). The field stays: it is in the contract.
+        hasAids: true,
         checks,
       },
     ] as const
@@ -257,7 +258,6 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
   const artifacts = await classroomDeckArtifacts(req, entry)
   const key =
     kind === 'aids' ? artifacts.aidsKey : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
-  if (!key) return notFound()
   const getCached = () =>
     bestEffortArtifact(req.payload.logger, 'read', () => getArtifact(key, kind === 'pptx'), null)
   const cached = await getCached()
