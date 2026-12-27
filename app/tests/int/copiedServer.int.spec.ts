@@ -94,6 +94,10 @@ const snapshot = async (
       (SELECT count(*)::int FROM classroom_keys) AS classroom_keys,
       (SELECT count(*)::int FROM lesson_bundle_versions) AS versions,
       (SELECT count(*)::int FROM deck_versions) AS presentation_versions,
+      (SELECT count(*)::int FROM lesson_bundle_versions WHERE curation_approved_at IS NOT NULL)
+        AS approved_versions,
+      (SELECT count(*)::int FROM deck_versions WHERE curation_approved_at IS NOT NULL)
+        AS approved_presentation_versions,
       (SELECT count(*)::int FROM edit_recovery) AS drafts,
       (SELECT count(*)::int FROM discussion_topics) AS discussions,
       (SELECT count(*)::int FROM discussion_replies) AS replies,
@@ -249,6 +253,19 @@ it('backs up the copied school before replacing its identity and deleting school
   )
   await db.execute(sql`UPDATE deck_versions SET release_fingerprint = NULL WHERE id = ${legacyId}`)
   const legacy = await payload.findByID({ collection: 'deck-versions', id: legacyId })
+  // The previous school approved these releases, including some it has since archived.
+  await db.execute(sql`
+    UPDATE lesson_bundle_versions
+    SET curation_approved_at = now(), curation_approved_by_id = ${admin.id},
+        curation_decision = 'Decision 14'
+    WHERE id IN (${release.id}, ${previousRelease.id})
+  `)
+  await db.execute(sql`
+    UPDATE deck_versions
+    SET curation_approved_at = now(), curation_approved_by_id = ${admin.id},
+        curation_decision = 'Decision 15'
+    WHERE id IN (${presentation.id}, ${previousPresentationId}, ${legacyId})
+  `)
   const bytes = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
   const file = await payload.create({
     collection: 'supporting-files',
@@ -303,6 +320,8 @@ it('backs up the copied school before replacing its identity and deleting school
     classroom_keys: 1,
     versions: 3,
     presentation_versions: 4,
+    approved_versions: 2,
+    approved_presentation_versions: 3,
     drafts: 1,
     discussions: 1,
     replies: 1,
@@ -424,6 +443,17 @@ it('backs up the copied school before replacing its identity and deleting school
   }
   expect(keptRelease.releaseFingerprint).toBe(releaseFingerprint)
   expect(keptPresentation.releaseFingerprint).toBe(presentation.releaseFingerprint)
+  for (const version of [
+    keptRelease,
+    archivedRelease,
+    keptPresentation,
+    archivedPresentation,
+    keptLegacy,
+  ]) {
+    expect(version.curationApprovedAt).toBeFalsy()
+    expect(version.curationApprovedBy).toBeFalsy()
+    expect(version.curationDecision).toBeFalsy()
+  }
   for (const [after, before] of [
     [keptPlan, plan],
     [keptRelease, release],

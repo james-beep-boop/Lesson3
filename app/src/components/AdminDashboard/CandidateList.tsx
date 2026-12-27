@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from '@/components/Notices'
 
 import { API_BASE } from '../../lib/apiBase'
+import { CURATION_APPROVAL_LABEL } from '../../lib/curationApproval'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
 import {
   caughtErrorMessage,
@@ -52,6 +53,8 @@ export interface CandidateRow {
   /** Display only ("Official" in the details line). Never derive an action from it: the server
    *  decided `canDelete` and the baseline above with an unresolved plan permitting neither. */
   isOfficial: boolean
+  curationApprovedAt?: string | null
+  curationApprover?: string | null
   canDelete: boolean
   canEdit: boolean
 }
@@ -171,6 +174,8 @@ export function CandidateList({
               `Version ${row.semver}`,
               row.roundNote ?? null,
               row.isOfficial ? 'Official' : null,
+              row.curationApprovedAt ? CURATION_APPROVAL_LABEL : null,
+              row.curationApprovedAt ? row.curationApprover : null,
               showAuthor ? (row.authorName ?? 'Unknown author') : null,
               row.savedAt ? `Saved ${row.savedAt}` : null,
             ].filter(Boolean)

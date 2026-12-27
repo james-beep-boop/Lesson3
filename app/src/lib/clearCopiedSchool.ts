@@ -72,6 +72,11 @@ export async function clearCopiedSchool(db: DrizzleHandle): Promise<void> {
     DELETE FROM system_settings_term_corrections;
     DELETE FROM lesson_bundle_versions WHERE NOT (${uploadedPlan});
     DELETE FROM deck_versions WHERE NOT ${uploadedPresentation};
+    -- ARES releases stay, but curation approvals belong to the previous school.
+    UPDATE lesson_bundle_versions
+      SET curation_approved_at = NULL, curation_approved_by_id = NULL, curation_decision = NULL;
+    UPDATE deck_versions
+      SET curation_approved_at = NULL, curation_approved_by_id = NULL, curation_decision = NULL;
     DELETE FROM users;
   `)
 }

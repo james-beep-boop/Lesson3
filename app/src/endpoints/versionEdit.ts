@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 /**
  * Version edit endpoints (Stage 2 editing model), mounted on `lesson-bundle-versions`:
  *
@@ -23,7 +24,15 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { json, refreshCaller } from './respond'
+import {
+  assertSiteAdmin,
+  hasJsonContentType,
+  json,
+  MAX_CONTROL_BODY_BYTES,
+  readJsonBody,
+  reassertSiteAdmin,
+  refreshCaller,
+} from './respond'
 import { isEditorFor, isStaffUser, isSubjectAdminFor, toId } from '../access'
 import { applyEditorFieldSplit, type FieldSplitPolicy } from '../hooks/fieldSplit'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
@@ -32,13 +41,15 @@ import { parsePreviewForm } from './previewParse'
 import { readSaveRecoveryToken } from './recoveryParse'
 import { retire } from '../lib/editRecovery/kernel'
 import { isSemverConflict, nextSemverForPlan } from '../lib/semver'
-import { lockRows } from '../lib/txDb'
+import { lockRows, rowsOf, takeAdvisoryLock, txDb } from '../lib/txDb'
 import { relId } from '../lib/relId'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage } from '../lib/usageCounts'
 import { stripIds } from '../lib/stripIds'
 import { sameStoredDocumentIds, storedDeckDocumentIds } from '../decks/versionIdentity'
 import { findReadableVersion, nullOnNotVisible, readStoredAresDocuments } from '../lib/readBundle'
+import { CURATION_DECISION_MAX_LENGTH } from '../lib/curationApproval'
+import { CLASSROOM_KEYS_SLUG } from '../lib/classroomManager'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { PREWARM_AFTER_COMMIT, prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { generatableFieldErrors } from '../ingest/validateGeneratable'
@@ -627,6 +638,118 @@ export const saveVersionEndpoint = (
 
 export const saveAsNewEndpoint = saveVersionEndpoint(planSeries, { recordChange: recordPlanChange })
 
+type CurationChange = { approved: boolean; decision: string | null }
+
+function assertCurationAdmin(req: PayloadRequest) {
+  if (req.user?.collection === CLASSROOM_KEYS_SLUG) throw new APIError('Forbidden', 403)
+  assertSiteAdmin(req)
+}
+
+async function readCurationChange(req: PayloadRequest, promoting = false) {
+  const invalid = 'Choose whether to mark this version as approved.'
+  const body = await readJsonBody<{ approvedByCuration?: unknown; decision?: unknown }>(
+    req,
+    MAX_CONTROL_BODY_BYTES,
+    undefined,
+    invalid,
+    {},
+  )
+  const approved = body?.approvedByCuration
+  if (promoting && (approved === undefined || approved === false)) return null
+  assertCurationAdmin(req)
+  if (typeof approved !== 'boolean') throw new APIError(invalid, 400)
+  const decision = body?.decision
+  if (
+    approved &&
+    decision != null &&
+    (typeof decision !== 'string' || decision.trim().length > CURATION_DECISION_MAX_LENGTH)
+  ) {
+    throw new APIError('Decision date or number is too long or invalid.', 400)
+  }
+  return {
+    approved,
+    decision: approved && typeof decision === 'string' ? decision.trim() || null : null,
+  }
+}
+
+/** Payload rejects authenticated updates to immutable snapshots. Write only this local metadata. */
+async function writeCurationApproval(
+  req: PayloadRequest,
+  series: VersionSeries,
+  id: number,
+  change: CurationChange,
+  promoting = false,
+) {
+  await lockRows(req, series.versionsTable, [id])
+  await reassertSiteAdmin(req)
+  const db = await txDb(req, { requireTransaction: true })
+  // A retry or a stale confirmation must preserve the decision already recorded for this version.
+  const keepApproval = sql`${change.approved} AND curation_approved_at IS NOT NULL`
+  const written = rowsOf(
+    await db.execute(sql`
+    UPDATE ${sql.identifier(series.versionsTable)}
+    SET curation_approved_at = CASE WHEN ${keepApproval}
+          THEN curation_approved_at ELSE ${change.approved ? new Date().toISOString() : null} END,
+        curation_approved_by_id = CASE WHEN ${keepApproval}
+          THEN curation_approved_by_id ELSE ${change.approved ? req.user!.id : null} END,
+        curation_decision = CASE WHEN ${keepApproval}
+          THEN curation_decision ELSE ${change.decision} END
+    WHERE id = ${id} AND replaced_at IS NULL
+      ${promoting ? sql`AND NOT (${sql.raw(series.importedSql)})` : sql``}
+    RETURNING id
+  `),
+  )
+  if (!written.length) {
+    throw new APIError(
+      promoting ? 'Choose an edited version to make Official with this mark.' : 'Version not found',
+      promoting ? 409 : 404,
+    )
+  }
+}
+
+/** Add or remove approval on the current Official version, keeping the pointer in place. */
+export const curationApprovalEndpoint = (series: VersionSeries): Endpoint => ({
+  path: '/:id/curation-approval',
+  method: 'post',
+  handler: async (req) => {
+    assertCurationAdmin(req)
+    const change = (await readCurationChange(req))!
+    const id = relId(req.routeParams?.id)
+    if (id == null) return unavailableVersion('source')
+    const shouldCommit = await initTransaction(req)
+    try {
+      await takeAdvisoryLock(req, 'adminCount')
+      const db = await txDb(req, { requireTransaction: true })
+      const [version] = rowsOf(
+        await db.execute(sql`
+        SELECT ${sql.identifier(series.parentColumn)} AS parent
+        FROM ${sql.identifier(series.versionsTable)}
+        WHERE id = ${id} AND replaced_at IS NULL
+      `),
+      )
+      const parentId = relId(version?.parent)
+      if (parentId == null) throw new APIError('Version not found', 404)
+      await lockRows(req, series.table, [parentId])
+      const [parent] = rowsOf(
+        await db.execute(sql`
+        SELECT official_version_id FROM ${sql.identifier(series.table)} WHERE id = ${parentId}
+      `),
+      )
+      if (!parent) throw new APIError('Version not found', 404)
+      if (relId(parent.official_version_id) !== id) {
+        throw new APIError('Open the Official version to change its curation approval.', 409)
+      }
+
+      await writeCurationApproval(req, series, id, change)
+      if (shouldCommit) await commitTransaction(req)
+      return json({ ok: true, approvedByCuration: change.approved })
+    } catch (error) {
+      await killTransaction(req)
+      throw error
+    }
+  },
+})
+
 /**
  * POST /:id/make-official — move this version's plan pointer to it (no content copy). It never deletes
  * anything (issue 1052): the previous Official stays as an ordinary version. The removed
@@ -636,6 +759,11 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
   path: '/:id/make-official',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
+    if (req.user?.collection === CLASSROOM_KEYS_SLUG) throw new APIError('Forbidden', 403)
+    const approval =
+      isStaffUser(req.user) && hasJsonContentType(req.headers)
+        ? await readCurationChange(req, true)
+        : null
     let version: Snapshot
     try {
       version = await authorize(req, 'admin', series)
@@ -655,8 +783,9 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
     }
     const shouldCommit = await initTransaction(req)
     try {
-      // Lock the parent first (issue 770, review of #795, R2), so a concurrent replace commits before
-      // the pointer validation below reads the versions it may have just archived.
+      // Use Payload's native mutation lock order. The parent lock serializes the pointer with
+      // deletion and replacement, and the approval write shares this transaction.
+      await takeAdvisoryLock(req, 'adminCount')
       await lockRows(req, series.table, [planId])
 
       // Field access (`canSetOfficialVersion`) + `validateOfficialVersionPointer` gate/validate this.
@@ -680,6 +809,7 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
       if (!isSubjectAdminFor(await refreshCaller(req), toId(version.subjectGrade))) {
         throw new APIError('Not allowed', 403)
       }
+      if (approval) await writeCurationApproval(req, series, version.id, approval, true)
       if (shouldCommit) await commitTransaction(req)
       // Queued here, once committed, for a presentation (issue 653; the Decks hook is told to skip).
       if (shouldCommit && series === deckSeries) {

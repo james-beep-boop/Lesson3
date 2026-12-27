@@ -1632,8 +1632,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose the version that is ready, then choose <em>Make Official</em>.
                     </li>
                     <li>
-                      Choose <em>OK</em> to confirm. The version it replaces is kept. To remove a
-                      version, use its <em>Delete</em> button.
+                      Confirm your choice. The version it replaces is kept. To remove a version, use
+                      its <em>Delete</em> button.
                     </li>
                   </ol>
                   <p>The Official version is the one Teachers see by default.</p>
@@ -1641,6 +1641,36 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     To make a saved presentation version Official, open it from{' '}
                     <em>Manage → Presentations</em> and choose <em>Make Official</em>. A
                     presentation has its own version numbers, separate from the lesson plan’s.
+                  </p>
+                  <h4>Mark a version approved by the curation committee</h4>
+                  <p>
+                    Only a Site administrator can add or remove this mark. The school decides when
+                    to use it. {PRODUCT_NAME} cannot check the committee’s approval.
+                  </p>
+                  <ol className="guide-steps">
+                    <li>
+                      Choose <em>Make Official</em> on an edited lesson plan or presentation.
+                    </li>
+                    <li>
+                      Tick <strong>Approved by the curation committee</strong> only if SeaVuria’s
+                      curation committee has approved this version.
+                    </li>
+                    <li>
+                      If you have it, enter the <strong>Decision date or number</strong>.
+                    </li>
+                    <li>
+                      Choose <em>Make Official</em>. The approval label appears beside Official.
+                    </li>
+                  </ol>
+                  <p>
+                    To add the mark later, open the Official version and choose{' '}
+                    <em>Add curation approval</em>. To take the mark off, choose{' '}
+                    <em>Remove curation approval</em> and confirm. The same version stays Official.
+                  </p>
+                  <p>
+                    Making an edited version Official without the mark changes what teachers see in{' '}
+                    {PRODUCT_NAME} only. {CLASSROOM_APP_NAME} will start using the mark after a
+                    later update. Until then, it shows its own copy of the ARES lessons.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1809,8 +1839,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     If the school uses {CLASSROOM_APP_NAME}, connect it next. Stay signed in, open
                     the admin page in {CLASSROOM_APP_NAME}, and choose{' '}
-                    <em>Connect to {PRODUCT_NAME}</em>. {CLASSROOM_APP_NAME} can then show Official
-                    lessons and the staff list.
+                    <em>Connect to {PRODUCT_NAME}</em>. This gives {CLASSROOM_APP_NAME} access to
+                    the school’s staff list and Official versions. It uses the ARES lessons it
+                    already has until it gets the update described under Make Official.
                   </p>
                   <p>
                     Teaching materials may take one to three hours to prepare. You can use the site

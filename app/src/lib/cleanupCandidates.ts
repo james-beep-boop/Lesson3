@@ -81,7 +81,8 @@ export async function listCleanupCandidates(
   const rows = versions.flatMap((version) => {
     const parent = version.parentId == null ? undefined : parentsById.get(version.parentId)
     const row = seriesVersionRow(user, version, parent)
-    return row.canDelete ? [{ row, authorId: relId(version.author) }] : []
+    const approverId = version.curationApprovedAt ? relId(version.curationApprovedBy) : null
+    return row.canDelete ? [{ row, authorId: relId(version.author), approverId }] : []
   })
 
   // Labels for the rows: depth-0 reads over distinct ids with the caller's access, as Manage's own
@@ -89,9 +90,9 @@ export async function listCleanupCandidates(
   // every signed-in user may read (SPEC §8): select ONLY `name`; `email`, `roles` and `assignments`
   // are field-gated, and `lib/editorGroups.ts` stays the one trusted projection of them.
   const sgIds = distinctIds(rows.map(({ row }) => row.subjectGradeId))
-  const authorIds = distinctIds(rows.map(({ authorId }) => authorId))
+  const userIds = distinctIds(rows.flatMap(({ authorId, approverId }) => [authorId, approverId]))
   const read = { overrideAccess: false, user, req, depth: 0, pagination: false } as const
-  const [grades, authors] = await Promise.all([
+  const [grades, users] = await Promise.all([
     sgIds.length
       ? req.payload.find({
           ...read,
@@ -100,24 +101,27 @@ export async function listCleanupCandidates(
           select: { displayName: true },
         })
       : null,
-    authorIds.length
+    userIds.length
       ? req.payload.find({
           ...read,
           collection: 'users',
-          where: { id: { in: authorIds } },
+          where: { id: { in: userIds } },
           select: { name: true },
         })
       : null,
   ])
   const sgLabel = new Map((grades?.docs ?? []).map((sg) => [sg.id, sg.displayName ?? '']))
-  const authorName = new Map<number, string>()
-  for (const author of authors?.docs ?? []) if (author.name) authorName.set(author.id, author.name)
+  const names = new Map<number, string>()
+  for (const account of users?.docs ?? []) if (account.name) names.set(account.id, account.name)
 
-  return rows.map(({ row: { subjectGradeId, createdAt, official, ...row }, authorId }) => ({
-    ...row,
-    sgLabel: (subjectGradeId != null ? sgLabel.get(subjectGradeId) : undefined) ?? '',
-    authorName: (authorId != null ? authorName.get(authorId) : undefined) ?? null,
-    savedAt: createdAt ? formatDay(createdAt) : '',
-    isOfficial: official === 'yes',
-  }))
+  return rows.map(
+    ({ row: { subjectGradeId, createdAt, official, ...row }, authorId, approverId }) => ({
+      ...row,
+      sgLabel: (subjectGradeId != null ? sgLabel.get(subjectGradeId) : undefined) ?? '',
+      authorName: (authorId != null ? names.get(authorId) : undefined) ?? null,
+      curationApprover: (approverId != null ? names.get(approverId) : undefined) ?? null,
+      savedAt: createdAt ? formatDay(createdAt) : '',
+      isOfficial: official === 'yes',
+    }),
+  )
 }

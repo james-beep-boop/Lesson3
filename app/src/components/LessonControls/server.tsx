@@ -1,4 +1,6 @@
 import React from 'react'
+import { curationApprovalSelect } from '../../fields/curationApproval'
+import { curationApproverName } from '../../lib/curationApproval'
 import { traverseFields, type BeforeDocumentControlsServerProps } from 'payload'
 import { fieldAffectsData } from 'payload/shared'
 
@@ -16,6 +18,7 @@ import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
   deckSeries,
+  isImportedDeckVersion,
   planSeries,
   versionRoundNote,
   type VersionSeries,
@@ -77,7 +80,15 @@ export default async function LessonControlsServer({
           depth: 0,
           disableErrors: true,
           context: editorView,
-          select: { deck: true, round: true, replacedAt: true },
+          select: {
+            deck: true,
+            round: true,
+            replacedAt: true,
+            semver: true,
+            releaseFingerprint: true,
+            author: true,
+            sourceVersion: true,
+          },
         })
       : null
     const deckId = relId(version?.deck)
@@ -112,6 +123,7 @@ export default async function LessonControlsServer({
                 author: true,
                 changeTags: true,
                 changeNote: true,
+                ...curationApprovalSelect,
               },
             }),
             caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
@@ -131,6 +143,7 @@ export default async function LessonControlsServer({
         }
         flags={flags}
         hasDraft={hasDraft}
+        imported={version ? isImportedDeckVersion(version) : false}
         versions={choices.docs.map((choice) => ({
           id: choice.id,
           semver: choice.semver,
@@ -142,6 +155,8 @@ export default async function LessonControlsServer({
               : null,
           reasons: postTagLabels(choice.changeTags),
           reasonNote: choice.changeNote,
+          curationApprovedAt: choice.curationApprovedAt,
+          curationApprover: curationApproverName(choice),
         }))}
         roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
       />

@@ -53,6 +53,7 @@ const { poolReq: req } = recoveryHarness(() => fx)
 type Kind = 'official' | 'replaced' | 'editorOwn' | 'adminOwn' | 'uploaded'
 type Fixture = { parent: number; ids: Record<Kind, number> }
 const fixtures = new Map<VersionSeries, { a: Fixture; b: Fixture }>()
+const approvedAt = '2026-12-27T10:00:00.000Z'
 
 let semverSeq = 0
 
@@ -148,7 +149,10 @@ beforeAll(async () => {
       sql`UPDATE ${sql.identifier(series.table)} SET round = 2 WHERE id = ${a.parent}`,
     )
     await drizzleOf(fx.payload).execute(
-      sql`UPDATE ${sql.identifier(series.versionsTable)} SET round = 2 WHERE id = ${a.ids.adminOwn}`,
+      sql`UPDATE ${sql.identifier(series.versionsTable)}
+        SET round = 2, curation_approved_at = ${approvedAt},
+          curation_approved_by_id = ${fx.users.siteAdmin.id}
+        WHERE id = ${a.ids.adminOwn}`,
     )
     fixtures.set(series, { a, b })
   }
@@ -282,6 +286,13 @@ describe.each([planSeries, deckSeries])('$label cleanup versions', (series) => {
       savedAt: expect.any(String),
       canDelete: true,
       isOfficial: false,
+      curationApprovedAt: approvedAt,
+      curationApprover: null,
+    })
+    const siteList = await listCleanupCandidates(req(), fx.users.siteAdmin, series)
+    expect(siteList.find((candidate) => candidate.id === a.ids.adminOwn)).toMatchObject({
+      curationApprovedAt: approvedAt,
+      curationApprover: fx.users.siteAdmin.name,
     })
     expect(list.find((candidate) => candidate.id === a.ids.editorOwn)).toMatchObject({
       roundNote: series.olderLabel,

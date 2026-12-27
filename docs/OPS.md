@@ -49,6 +49,24 @@ Keep these three things apart:
 | Recover when nobody can sign in as an administrator | **Recover an administrator without email** in **DEPLOYMENT.md**, in the installation folder ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#recover-an-administrator-without-email)) |
 | Do these jobs when the browser buttons are missing | [If you do not see the update or backup buttons](#if-you-do-not-see-the-update-or-backup-buttons) |
 
+## Mark a version approved by the curation committee
+
+Only a Site administrator can add or remove this mark. The school decides when to use it.
+Content Manager cannot check the committee's approval.
+
+1. Choose **Make Official** on an edited lesson plan or presentation.
+2. Tick **Approved by the curation committee** only if SeaVuria's curation committee has approved
+   this version.
+3. If you have it, enter the **Decision date or number**.
+4. Choose **Make Official**. The approval label appears beside **Official**.
+
+To add the mark later, open the Official version and choose **Add curation approval**.
+To take the mark off, choose **Remove curation approval** and confirm. The same version stays Official.
+
+Making an edited version Official without the mark changes what teachers see in Content Manager only.
+Classroom Navigator will start using the mark after a later update.
+Until then, it shows its own copy of the ARES lessons.
+
 ## If you do not see the update or backup buttons
 
 The update box and the backup buttons show only on a server set up for **browser control**. Two

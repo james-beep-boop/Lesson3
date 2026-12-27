@@ -110,11 +110,38 @@ describe('per-row actions in Your saved versions', () => {
   it('an own Official version: says Official, keeps editing, offers no Delete and no Compare', () => {
     renderMine({ ...candidate, isOfficial: true, officialVersionId: null, canDelete: false })
     expect(screen.getByText(/Version 1\.0\.1 · Official/)).toBeTruthy()
+    expect(screen.queryByText(/Approved by the curation committee/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Continue editing' }).getAttribute('href')).toBe(
       '/admin/collections/lesson-bundle-versions/12?edit=1',
     )
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Compare to Official/ })).toBeNull()
+  })
+
+  it.each([
+    ['lesson-bundle-versions', null, 'Official · Approved by the curation committee'],
+    ['deck-versions', 'Amina', 'Official · Approved by the curation committee · Amina'],
+  ] as const)('shows approval beside Official for %s', (collection, curationApprover, label) => {
+    render(
+      <CandidateList
+        collection={collection}
+        rows={[
+          {
+            ...candidate,
+            isOfficial: true,
+            officialVersionId: null,
+            canDelete: false,
+            curationApprovedAt: '2026-12-27T10:00:00.000Z',
+            curationApprover,
+          },
+        ]}
+        emptyText="No versions"
+        showAuthor={false}
+        showContinueEditing
+        searchLabel="Search your saved versions"
+      />,
+    )
+    expect(screen.getByText(`Version 1.0.1 · ${label}`, { exact: false })).toBeTruthy()
   })
 
   it('a version in a subject-grade the caller can no longer edit opens to read, without edit intent', () => {
