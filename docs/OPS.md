@@ -1091,6 +1091,12 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 
    The script writes each service to `/etc/systemd/system` with this installation folder filled
    in, then enables it. It prints `services installed for` and the folder when it has finished.
+   The browser sockets name user number 1001, the app container's user, and systemd must find a
+   user with that number. A new server has none, so the script first makes a system user called
+   `lesson3-app` with number 1001, with no home folder and no login shell, and says so in one line.
+   If a user with number 1001 already exists under any name, the script makes nothing. If a user
+   called `lesson3-app` exists with another number, the script stops before it writes any service,
+   and says why. Rename or remove that user, then run the script again.
    The first service runs when `.env` is absent. The second checks existing installations on
    every boot, including starts interrupted after `.env` was saved. The backup socket lets the
    browser request a pre-change backup when a technician chooses **Start fresh**.
@@ -1146,8 +1152,10 @@ the old folder and its recovery key with the old school's backups. Before runnin
 ### Enable browser backups and the school timer
 
 Use the existing desktop login that mounts the USB drive and owns the backups. It must be in
-the `docker` group and able to write the backup folders. Use the app's container UID for
-`SocketUser` (the supplied images use 1001). The app's read-only mount needs to traverse
+the `docker` group and able to write the backup folders. The browser sockets set
+`SocketUser=1001`, the app container's user (the supplied images use 1001). The script makes
+a user with that number when none exists, as described in
+[Preparing an ARES image](#preparing-an-ares-image). The app's read-only mount needs to traverse
 `out/ops`.
 
 For Mark's image, set `BACKUP_LOGIN` below to the desktop login. Run it as the image technician

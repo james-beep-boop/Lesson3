@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test the installation folder check (install.sh) and scripts/school/install-services.sh (#978), without
-# root, systemd changes or network access. systemctl and usermod are stubs; units go to a scratch folder.
+# root, systemd changes or network access. systemctl, usermod, getent (users 1001 and lesson3-app) and
+# useradd are stubs; units go to a scratch folder.
 set -euo pipefail
 export LC_ALL=C
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -102,6 +103,33 @@ cat >"$work/bin/usermod" <<'STUB'
 #!/usr/bin/env bash
 printf 'usermod %s\n' "$*" >>"$TEST_CALLS"
 STUB
+# getent passwd 1001 and getent passwd lesson3-app read TEST_USERS (passwd format); other lookups are real.
+cat >"$work/bin/getent" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1" == passwd && $# == 2 && ( "$2" == 1001 || "$2" == lesson3-app ) ]]; then
+  awk -F: -v k="$2" '$1 == k || $3 == k { print; found = 1; exit } END { exit !found }' "$TEST_USERS"
+  exit
+fi
+exec /usr/bin/getent "$@"
+STUB
+# useradd adds to TEST_USERS. The script must make the user before it writes any unit.
+cat >"$work/bin/useradd" <<'STUB'
+#!/usr/bin/env bash
+printf 'useradd %s\n' "$*" >>"$TEST_CALLS"
+[[ -z "$(find "$LESSON3_SERVICES_TEST_DIR" -mindepth 1 -print -quit)" ]] \
+  || { echo 'useradd ran after a unit was written' >&2; exit 1; }
+uid= name=
+while (( $# )); do
+  case "$1" in
+    --uid) uid="$2"; shift ;;
+    --shell) shift ;;
+    -*) ;;
+    *) name="$1" ;;
+  esac
+  shift
+done
+printf '%s:x:%s:%s::/nonexistent:/usr/sbin/nologin\n' "$name" "$uid" "$uid" >>"$TEST_USERS"
+STUB
 cat >"$work/bin/id" <<'STUB'
 #!/usr/bin/env bash
 if [[ -n "${TEST_ROCK_DOCKER:-}" && "$*" == "-nG -- $(/usr/bin/id -u)" ]]; then
@@ -111,7 +139,8 @@ fi
 exec /usr/bin/id "$@"
 STUB
 chmod +x "$work/bin/"*
-export PATH="$work/bin:$PATH" TEST_CALLS="$work/calls" LESSON3_SERVICES_TEST_DIR="$work/systemd"
+export PATH="$work/bin:$PATH" TEST_CALLS="$work/calls" LESSON3_SERVICES_TEST_DIR="$work/systemd" \
+  TEST_USERS="$work/users"
 login="$(id -un)"
 all=(lesson3-first-start.service lesson3-school-boot.service lesson3-copied-school-backup@.service
   lesson3-copied-school-backup.socket lesson3-backup-jobs@.service lesson3-backup-jobs.socket
@@ -130,6 +159,8 @@ fresh() {
   chmod 0755 "$work/srv/$1"
   folder="$work/srv/$1"
   touch "$TEST_CALLS"
+  # The app's user 1001 exists, as on Mark's and the Rock's machines. A case changes TEST_USERS to test others.
+  printf 'nextjs:x:1001:1001::/nonexistent:/usr/sbin/nologin\n' >"$TEST_USERS"
 }
 nothing_written() {
   [[ -z "$(find "$work/systemd" -mindepth 1 -print -quit)" ]] || fail "units were written: $(find "$work/systemd" -mindepth 1)"
@@ -345,6 +376,39 @@ grep -Fxq "ConditionPathExists=!$quoted_path/.env" "$work/systemd/lesson3-first-
 verify_units
 fresh $'line\nbreak'
 refused services --school -- 'cannot use a folder name with a line break' /srv/content-manager
+nothing_written
+
+# ── The app's user 1001: the sockets name it, so systemd must find a user with that number ──────────
+# A new server has no user 1001. lesson3-app is made once, before any unit is written.
+fresh no-user-1001
+printf 'operator:x:1000:1000::/home/operator:/bin/bash\n' >"$TEST_USERS"
+services --school >"$work/uid-out"
+grep -Fxq 'useradd --system --uid 1001 --no-create-home --shell /usr/sbin/nologin -- lesson3-app' "$TEST_CALLS" \
+  || fail "no user 1001 was made: $(cat "$TEST_CALLS")"
+[[ "$(grep -c '^useradd' "$TEST_CALLS")" == 1 ]] || fail 'useradd ran more than once'
+[[ "$(grep -c 'created the system user lesson3-app' "$work/uid-out")" == 1 ]] \
+  || fail "the script did not say it made the user: $(cat "$work/uid-out")"
+# Running it again (and --refresh) changes nothing.
+: >"$TEST_CALLS"
+services --school >"$work/uid-out"
+! grep -q '^useradd' "$TEST_CALLS" || fail "a second run made the user again: $(cat "$TEST_CALLS")"
+! grep -q 'created the system user' "$work/uid-out" || fail 'a second run said it made the user'
+: >"$TEST_CALLS"
+services --refresh >/dev/null
+! grep -q '^useradd' "$TEST_CALLS" || fail "--refresh made the user again: $(cat "$TEST_CALLS")"
+# Uid 1001 exists under another name: nothing is made.
+fresh uid-1001-taken
+services --school >"$work/uid-out"
+! grep -q '^useradd' "$TEST_CALLS" || fail "made a user although uid 1001 exists: $(cat "$TEST_CALLS")"
+! grep -q 'created the system user' "$work/uid-out" || fail 'said it made a user although uid 1001 exists'
+# lesson3-app exists with another number: refused before anything is written.
+fresh app-user-other-uid
+printf 'lesson3-app:x:1002:1002::/nonexistent:/usr/sbin/nologin\n' >"$TEST_USERS"
+refused services --school -- 'lesson3-app exists with uid 1002' 'uid 1001'
+nothing_written
+printf 'nextjs:x:1001:1001::/nonexistent:/usr/sbin/nologin\nlesson3-app:x:1002:1002::/nonexistent:/usr/sbin/nologin\n' \
+  >"$TEST_USERS"
+refused services --updates -- 'lesson3-app exists with uid 1002' 'uid 1001'
 nothing_written
 
 # A failing systemctl stops the script with a message.
