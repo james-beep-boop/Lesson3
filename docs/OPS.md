@@ -1115,6 +1115,9 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
    should have a `premigrate-school-reset` label. The browser should open **Set up this school**.
 
 The boot log is `out/ops/first-start.log`. The host's hardware ID is in `out/ops/hardware-id`.
+The server retries recoverable start failures every 30 seconds, including after a power cut. If it
+still does not start, check `journalctl -u lesson3-school-boot.service` or
+`journalctl -u lesson3-first-start.service`, then read this boot log.
 Lesson3 uses the system UUID or, if it cannot read a usable UUID, the address of the first wired
 network adapter. If the boot log reports a missing image, load the pinned image and start
 `lesson3-first-start.service` if `.env` is absent or `lesson3-school-boot.service` if it exists.
