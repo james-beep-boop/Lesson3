@@ -265,6 +265,20 @@ for unit in "${units[@]}"; do
   [[ -f "$here/$unit" ]] || die "$here/$unit is missing. Update the whole program; do not copy single files into it."
   text[$unit]="$(render_unit "$unit")"
 done
+# The sockets name SocketUser=1001, the app container's user. systemd must find a user with that number,
+# or every socket fails with "status=217/USER". A new server has none, so make the system user the
+# sockets need. Only when a socket is written: the groups that write one are the school, backups and
+# updates groups.
+if (( school || backups || updates )); then
+  if app_entry="$(getent passwd lesson3-app)"; then
+    app_uid="$(cut -d: -f3 <<<"$app_entry")"
+    [[ "$app_uid" == 1001 ]] || die "A user lesson3-app exists with uid $app_uid, but the sockets need uid 1001. Rename or remove that user, then run the script again. Nothing was written."
+  fi
+  if ! getent passwd 1001 >/dev/null; then
+    useradd --system --uid 1001 --no-create-home --shell /usr/sbin/nologin -- lesson3-app
+    echo "install-services: created the system user lesson3-app with uid 1001, for the sockets."
+  fi
+fi
 if [[ -n "$login" ]]; then
   login_groups=" $(id -nG -- "$login") "
   if [[ "$login_groups" != *" docker "* ]]; then
