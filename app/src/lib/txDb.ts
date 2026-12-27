@@ -240,6 +240,18 @@ export async function lockUserForReference(source: TxSource, userId: number): Pr
 }
 
 /**
+ * Serialize a welcome preference write with account changes through commit. These writes change no
+ * key columns, so they can share the row with an import's uploader foreign-key lock (FOR KEY SHARE).
+ */
+export async function lockUserForWelcomePreference(
+  source: TxSource,
+  userId: number,
+): Promise<void> {
+  const db = await txDb(source, { requireTransaction: true })
+  await db.execute(sql`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR NO KEY UPDATE`)
+}
+
+/**
  * EVERY application-level advisory lock this project takes, in one registry.
  *
  * ⚑ ONE PLACE, SO A COLLISION IS VISIBLE. These keys used to live beside their callers — two in

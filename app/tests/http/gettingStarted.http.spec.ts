@@ -1,7 +1,21 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import { sql } from '@payloadcms/db-postgres'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { writePrepared } from '../../src/ingest/write'
+import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint'
+import { drizzleOf, rowsOf } from '../helpers/db'
+import {
+  createUserVerified,
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+  type RoleKey,
+} from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
-import { setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { whileRowLocked } from '../helpers/rowLocks'
 
 let fx: RoleFixture
 let subjectGradeId: number
@@ -25,15 +39,18 @@ async function readAccount(viewer: RoleKey, target: RoleKey) {
   return response.json()
 }
 
-const post = (action: string, role?: RoleKey, body?: object) =>
+const postAs = (action: string, token?: string, body?: object) =>
   fetch(url(`/api/getting-started/${action}`), {
     method: 'POST',
     headers: {
-      ...(role ? { Authorization: `JWT ${tokens[role]}` } : {}),
+      ...(token ? { Authorization: `JWT ${token}` } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   })
+
+const post = (action: string, role?: RoleKey, body?: object) =>
+  postAs(action, role && tokens[role], body)
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -156,18 +173,144 @@ describe('getting started over HTTP', () => {
     expect(await checklist()).toMatchObject({ finished: false, panelHidden: false })
   })
 
-  it('records reminders per account and completes the site welcome', async () => {
-    expect((await post('remind', 'siteAdmin')).status).toBe(200)
-    expect((await account('siteAdmin')).adminWelcomeDeferredAt).toBeTruthy()
-    expect((await account('siteAdmin')).siteWelcomeRead).toBe(false)
-    expect((await post('read-site', 'siteAdmin')).status).toBe(200)
-    expect((await checklist())?.finished).toBe(false)
-    expect((await account('siteAdmin')).siteWelcomeRead).toBe(true)
-    expect((await account('teacher')).siteWelcomeRead).toBe(false)
-    expect(await readAccount('siteAdmin', 'siteAdmin')).toMatchObject({
-      siteWelcomeRead: true,
-      adminWelcomeDeferredAt: expect.any(String),
-    })
+  const welcomeActions = ['remind', 'read-site'] as const
+
+  it.each(welcomeActions)(
+    'persists %s before the same administrator’s import commits',
+    async (action) => {
+      const { payload, subjectGrade, subject } = fx
+      const uploaderId = fx.users.siteAdmin.id
+      const title = `${MARK}Welcome during import ${action}`
+      const substrandId = action === 'remind' ? '99.2' : '99.3'
+      const taxonomy = { subject: subject.name, grade: subjectGrade.grade }
+      const content = minimalBundleContent()
+      const data = {
+        ...content,
+        title,
+        meta: {
+          ...content.meta,
+          ...taxonomy,
+          titleDoc: title,
+          substrand_id: substrandId,
+          substrand_name: title,
+        },
+      }
+      const before = await account('siteAdmin')
+      const expected =
+        action === 'remind'
+          ? { adminWelcomeDeferredAt: expect.any(String), siteWelcomeRead: before.siteWelcomeRead }
+          : { siteWelcomeRead: true, adminWelcomeDeferredAt: before.adminWelcomeDeferredAt }
+      expect(before).not.toMatchObject(expected)
+
+      const req = await createLocalReq({}, payload)
+      expect(await initTransaction(req)).toBe(true)
+      const deadline = new AbortController()
+      let saving: Promise<Response> | undefined
+      try {
+        const {
+          bundles: [imported],
+        } = await writePrepared(
+          payload,
+          [
+            {
+              name: `${action}.json`,
+              data,
+              subjectGrade: subjectGrade.id,
+              taxonomy,
+              substrandId,
+              existingPlanId: null,
+              binding: null,
+              identity: null,
+              warnings: [],
+              fingerprint: releaseFingerprint(data),
+            },
+          ],
+          { uploaderId, deferPrewarm: () => {} },
+          req,
+        )
+        expect(imported).toMatchObject({ official: true, semver: '1.0.0' })
+        // The import has written the uploader FK on its connection. Keep that transaction open
+        // until after the wire response and an independent read of the saved preference.
+        const plan = await payload.findByID({
+          collection: 'lesson-plans',
+          id: imported.id,
+          depth: 0,
+          req,
+        })
+        expect(plan).toMatchObject({
+          officialChangedBy: uploaderId,
+          officialChangeSource: 'upload',
+        })
+        saving = post(action, 'siteAdmin')
+        const response = await Promise.race([
+          saving,
+          delay(10_000, undefined, { signal: deadline.signal }),
+        ])
+        expect(response?.status, `${action} must complete before the import commits`).toBe(200)
+        expect(await readAccount('siteAdmin', 'siteAdmin')).toMatchObject(expected)
+        await commitTransaction(req)
+      } finally {
+        deadline.abort()
+        await killTransaction(req)
+        await saving
+      }
+
+      expect((await checklist())?.finished).toBe(false)
+      expect((await account('teacher')).siteWelcomeRead).toBe(false)
+    },
+  )
+
+  describe.each(welcomeActions)('%s while the caller loses access', (action) => {
+    it.each([
+      ['demoted', (id: number) => sql`DELETE FROM users_roles WHERE parent_id = ${id}`],
+      ['disabled', (id: number) => sql`UPDATE users SET sign_in_disabled = true WHERE id = ${id}`],
+      ['signed out', (id: number) => sql`DELETE FROM users_sessions WHERE _parent_id = ${id}`],
+    ] as const)(
+      'refuses a caller who is %s while waiting for the account lock',
+      async (change, revoke) => {
+        const { payload } = fx
+        const admin = await createUserVerified(payload, {
+          name: `${MARK}Waiting Administrator`,
+          email: `${MARK}${action}-${change.replace(' ', '-')}@example.com`.toLowerCase(),
+          password: fx.password,
+          roles: ['siteAdmin'],
+        })
+        const token = await login(admin.email, fx.password)
+        const readAdmin = () => payload.findByID({ collection: 'users', id: admin.id, depth: 0 })
+        const before = await readAdmin()
+        let saving: Promise<Response> | undefined
+        try {
+          await whileRowLocked(payload, 'users', admin.id, async (tx) => {
+            const [{ pid }] = rowsOf<{ pid: number }>(
+              await tx.execute(sql`SELECT pg_backend_pid() AS pid`),
+            )
+            await tx.execute(revoke(admin.id))
+            saving = postAs(action, token)
+            // Prove the request authenticated and reached the lock before committing the change.
+            await expect
+              .poll(
+                async () => {
+                  const waiters = await drizzleOf(payload).execute(sql`
+                    SELECT pid FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND ${pid} = ANY(pg_blocking_pids(pid))
+                  `)
+                  return rowsOf(waiters).length
+                },
+                { timeout: 10_000 },
+              )
+              .toBeGreaterThan(0)
+          })
+        } finally {
+          // Drain the request after the lock is released even when the barrier assertion fails.
+          await saving
+        }
+        expect((await saving)?.status).toBe(403)
+        expect(await readAdmin()).toMatchObject({
+          siteWelcomeRead: before.siteWelcomeRead,
+          adminWelcomeDeferredAt: before.adminWelcomeDeferredAt,
+        })
+      },
+    )
   })
 
   it('acknowledges the current grants together and refuses a batch containing a stale grant', async () => {

@@ -10,7 +10,7 @@ import { isSiteAdmin, isStaffUser, isSubjectAdminForAny } from '@/access'
 import { subjectAdminGrants } from '@/lib/adminWelcome'
 import { isManualSiteStep, type SubjectGrant } from '@/lib/gettingStarted'
 import { relId } from '@/lib/relId'
-import { lockRows, takeAdvisoryLock, txDb } from '@/lib/txDb'
+import { lockRows, lockUserForWelcomePreference, takeAdvisoryLock, txDb } from '@/lib/txDb'
 import { sql } from '@payloadcms/db-postgres'
 import type { User } from '@/payload-types'
 
@@ -73,7 +73,12 @@ export const gettingStartedEndpoint: Endpoint = {
           sql`UPDATE system_settings SET ${sql.identifier(column)} = ${action !== 'show'} WHERE getting_started_finished IS NOT TRUE`,
         )
       } else {
-        await lockRows(req, 'users', [Number(req.user.id)])
+        const userId = Number(req.user.id)
+        if (action === 'read-site' || action === 'remind') {
+          await lockUserForWelcomePreference(req, userId)
+        } else {
+          await lockRows(req, 'users', [userId])
+        }
         const caller = await refreshCaller(req)
         let data: Partial<User>
         if (action === 'read-site') {
