@@ -1090,6 +1090,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     framework, teacher reflection, and summary prompts separately.
                   </p>
                   <p>
+                    To compare two versions of a presentation, on the lesson’s row, choose{' '}
+                    <em>Presentation → Compare</em>. It appears when the presentation has more than
+                    one version. Then choose the two versions at the top of the page. In the
+                    presentation editor, <em>Compare to Official</em> compares your saved version
+                    with the Official one in a new tab. While you are editing, it is under{' '}
+                    <em>More</em>. Each slide has its own row. Red words on the left were removed.
+                    Green words on the right were added. Only the words on each slide and the
+                    teacher notes are compared. To check pictures or a check’s question, open each
+                    version.
+                  </p>
+                  <p>
                     To combine text, open a saved version and choose{' '}
                     <em>More → Combine versions</em>. This appears when the plan has at least two
                     versions and you have editing access. Choose another version and{' '}

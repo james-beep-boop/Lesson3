@@ -207,7 +207,7 @@ export function CandidateList({
                   {row.officialVersionId != null && row.lessonPlanId != null && (
                     <CompareToOfficialLink
                       className="btn"
-                      planId={row.lessonPlanId}
+                      parentId={row.lessonPlanId}
                       officialVersionId={row.officialVersionId}
                       candidateVersionId={row.id}
                     />

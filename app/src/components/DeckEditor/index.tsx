@@ -32,9 +32,12 @@ import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import NoteForLater from '../Discussions/NoteForLater'
 import {
   entryTabs,
+  groupName,
   slideCount,
   slideName,
   slidePreview,
+  TAB_LABELS,
+  tableRows,
   type DeckEntry,
   type DeckGroup,
   type DeckLeaf,
@@ -107,21 +110,22 @@ function FieldBox({
 }
 
 /** A table block's cells as a table, one box (or locked text) per cell. */
-function FieldTable({ group, lockedForm }: { group: DeckGroup; lockedForm: boolean }) {
-  const sparse: DeckLeaf[][] = []
-  for (const leaf of group.fields) {
-    const [row, column] = leaf.path.match(/\d+/g)!.slice(-2).map(Number)
-    ;(sparse[row!] ??= [])[column!] = leaf
-  }
-  // A row without cells has no fields. It keeps its place, so the other rows keep their numbers.
-  const rows = Array.from(sparse, (row) => row ?? [])
+function FieldTable({
+  heading,
+  rows,
+  lockedForm,
+}: {
+  heading: string
+  rows: DeckLeaf[][]
+  lockedForm: boolean
+}) {
   const width = Math.max(...rows.map((row) => row.length))
   return (
     // Focusable, so a keyboard can scroll a wide table that has no box in it.
     <div
       className="slide-editor__table"
       role="group"
-      aria-label={group.heading}
+      aria-label={heading}
       tabIndex={lockedForm ? 0 : undefined}
     >
       <table>
@@ -168,10 +172,9 @@ function FieldGroup({
   lockedForm: boolean
 }) {
   const [first] = group.fields
-  const alone = group.fields.length === 1 && !group.headingField
-  const heading = alone ? first!.label : group.heading
+  const heading = groupName(group)
   const headed = heading !== sectionHeading
-  const isTable = first?.path.includes('.cells.')
+  const table = tableRows(group)
   // In Teacher notes and on a slide's minutes, only administrators change what a teacher cannot.
   const locked = group.fields.filter((leaf) => lockedForm || !leaf.editable)
   const box = group.fields.length === 1 && !locked.length
@@ -188,8 +191,8 @@ function FieldGroup({
       {!lockedForm && locked.length > 0 && (
         <p className="slide-editor__hint">Locked. Only administrators can change this.</p>
       )}
-      {isTable ? (
-        <FieldTable group={group} lockedForm={lockedForm} />
+      {table ? (
+        <FieldTable heading={group.heading} rows={table} lockedForm={lockedForm} />
       ) : (
         group.fields.map((leaf) =>
           locked.includes(leaf) ? (
@@ -205,7 +208,7 @@ function FieldGroup({
           ),
         )
       )}
-      {!isTable &&
+      {!table &&
         group.fields.map(({ path, error, hint }) => (
           <React.Fragment key={path}>
             {error && !lockedForm && (
@@ -224,11 +227,9 @@ function FieldGroup({
   )
 }
 
-const TABS: { id: DeckTab; label: string }[] = [
-  { id: 'notes', label: 'Teacher notes' },
-  { id: 'words', label: 'Words on the slide' },
-  { id: 'details', label: 'Details' },
-]
+const TABS: { id: DeckTab; label: string }[] = (['notes', 'words', 'details'] as const).map(
+  (id) => ({ id, label: TAB_LABELS[id] }),
+)
 
 function TabContent({
   tab,

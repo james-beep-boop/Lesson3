@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * The two version pickers on the compare page. Selection navigates (GET — the page is a server
+ * The two version pickers on the lesson plan and presentation compare pages. Selection navigates (GET — the page is a server
  * component keyed on ?from/?to), so this is the only client piece of the compare view.
  */
 import React from 'react'
@@ -10,19 +10,19 @@ import { useRouter } from 'next/navigation'
 type CompareOption = { id: number; label: string }
 
 export default function ComparePickers({
-  planId,
+  path,
   options,
   fromId,
   toId,
 }: {
-  planId: number
+  /** The compare page's own address, without its query. */
+  path: string
   options: CompareOption[]
   fromId: number
   toId: number
 }) {
   const router = useRouter()
-  const go = (from: number, to: number) =>
-    router.push(`/lessons/${planId}/compare?from=${from}&to=${to}`)
+  const go = (from: number, to: number) => router.push(`${path}?from=${from}&to=${to}`)
 
   const opts = options.map((o) => (
     <option key={o.id} value={o.id}>

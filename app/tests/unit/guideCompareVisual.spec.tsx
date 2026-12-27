@@ -29,7 +29,7 @@ import React from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import ComparePickers from '@/app/(frontend)/lessons/[id]/compare/ComparePickers'
+import ComparePickers from '@/components/Compare/ComparePickers'
 import PageHeader from '@/components/PageHeader'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
@@ -212,7 +212,12 @@ describe('Guide + Compare visual system', () => {
     )
     render(
       <main className="app-main">
-        <ComparePickers planId={1} options={[{ id: 1, label: '1.0.0' }]} fromId={1} toId={1} />
+        <ComparePickers
+          path="/lessons/1/compare"
+          options={[{ id: 1, label: '1.0.0' }]}
+          fromId={1}
+          toId={1}
+        />
       </main>,
     )
     const pickers = screen.getAllByRole('combobox')

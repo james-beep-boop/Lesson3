@@ -53,7 +53,7 @@ import {
 } from './lessonAnchors'
 import { plural } from './plural'
 
-interface LogicalGroup {
+export interface LogicalGroup {
   /** Pairing key — stable across versions, unique within its document. */
   key: string
   /** Index/heading label, e.g. `Lesson 3 · Implementation framework`. */
@@ -63,6 +63,9 @@ interface LogicalGroup {
   /** The group's own slice of the document HTML: whole top-level nodes, in order. */
   html: string
 }
+
+/** One version's areas, document by document, in reading order. */
+export type DocumentAreas = { doc: string; areas: LogicalGroup[] }[]
 
 /** The generator's lesson banner (`sections.js` sectionA `fullHeader`), on the A table's first row. */
 const LESSON_HEADER = /^LESSON\s+(\d+)\b/
