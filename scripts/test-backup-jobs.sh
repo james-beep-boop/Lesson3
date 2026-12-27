@@ -17,9 +17,9 @@ mkdir "$tmp/disk/daily/folder-20261130T070000Z.dump.age"
 printf archive >"$tmp/disk/daily/not-a-dated-backup.dump.age"
 printf archive >"$tmp/disk/daily/lesson3..old-20261130T070000Z.dump.age"
 # Copies of Classroom Navigator's backup are not ours to list, check or restore.
-navigator=navigator-20261130T070000Z.tar.gz.age
+navigator_copy="navigator-20261130T070000Z.tar.gz.age"
 mkdir "$tmp/disk/navigator"
-printf archive | tee "$tmp/disk/navigator/$navigator" >"$tmp/disk/navigator/$backup"
+printf archive | tee "$tmp/disk/navigator/$navigator_copy" >"$tmp/disk/navigator/$backup"
 printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$tmp/disk/school-recovery-key.age"
 secret='a school test password'
 cat >"$tmp/scripts/backup-db.sh" <<'STUB'
@@ -92,7 +92,7 @@ for frame in 'unknown\n' 'backup-now extra\n' 'list\nextra\n' 'l\000ist\n' \
   "check /tmp/$backup\n%s\n" "check disk/../$backup\n%s\n" \
   "check disk/daily/$backup extra\n%s\n" "check $id\n%s\nextra\n" \
   "check $id\n%s" "check $id\n%s\r\n" \
-  "check disk/navigator/$navigator\n%s\n" "check disk/navigator/$backup\n%s\n" \
+  "check disk/navigator/$navigator_copy\n%s\n" "check disk/navigator/$backup\n%s\n" \
   'check disk/daily/lesson3-20261130T080000Z.dump.age\n%s\n'; do
   run refused < <(printf '%b' "${frame//%s/$secret}")
 done
@@ -288,6 +288,15 @@ ask() {
   printf '%s' "$answer" | sha256sum | cut -c1-64
 }
 case "$*" in
+  '-d -i '*' -o '*)
+    # A copy names the public key it is for, then holds the bytes. "damaged" stops part of the way through.
+    body="$(sed -n '2p' "$3" | base64 -d)"
+    [[ "$(ask "Enter passphrase for identity file \"$3\": ")" == "${body%%$'\n'*}" ]] \
+      || { echo 'age: error: failed to decrypt identity file: incorrect passphrase' >&2; exit 1; }
+    [[ "$(head -n1 "$6")" == "$(printf '%s\n' "${body#*$'\n'}" | age-keygen -y)" ]] \
+      || { echo 'age: error: no identity matched any of the recipients' >&2; exit 1; }
+    if [[ "$(tail -n +2 "$6")" == damaged ]]; then printf 'learners' >"$5"; exit 1; fi
+    tail -n +2 "$6" | base64 -d >"$5" ;;
   '-p -a')
     identity="$(cat)"
     first="$(ask 'Enter passphrase (leave empty to autogenerate a secure one): ')"
@@ -576,5 +585,37 @@ TEST_TIMER=1 job setup-ready 'setup-start\n'
 expect has "schedule"$'\t'"timer"
 expect lacks '^time'
 chmod 0755 "$school"
+
+# A technician unlocks one copy of Classroom Navigator's backup with the school's password, from the key
+# setup locked above. test-backup-store.sh does the same with the real age.
+copies="$school/disk/navigator"
+mkdir -p "$copies" "$tmp/unlocked"
+copy="navigator-20261209T100000Z.tar.gz"
+recipient="$(sed -n 's/^BACKUP_AGE_RECIPIENT_SCHOOL=//p' "$school/.env" | tail -n1)"
+printf 'learners and marks\0\377' >"$tmp/navigator-original"
+{ printf '%s\n' "$recipient"; base64 -w0 "$tmp/navigator-original"; } >"$copies/$copy.age"
+printf '%s\ndamaged' "$recipient" >"$copies/${copy/09T/10T}.age"
+printf 'age1another\n' >"$copies/${copy/09T/11T}.age"
+ln -s "$copies/$copy.age" "$copies/${copy/09T/12T}.age"
+unlock() { # password, file
+  "$BASH" "$here/lib/backup-password.sh" unlock-navigator "$school/disk" "$2" "$tmp/unlocked" \
+    <<<"$1" >"$tmp/output" 2>"$tmp/log"
+}
+nothing_unlocked() { [[ -z "$(ls -A "$tmp/unlocked")" ]]; }
+for attempt in "a wrong password|$copy.age" "$password|${copy/09T/10T}.age" "$password|${copy/09T/11T}.age" \
+  "$password|${copy/09T/12T}.age" "$password|${copy/09T/13T}.age" "$password|../school-recovery-key.age" "$password|"; do
+  if unlock "${attempt%%|*}" "${attempt#*|}"; then printf 'Unlocked: %s\n' "$attempt" >&2; exit 1; fi
+  expect nothing_unlocked
+  no_password "$password"
+done
+expect unlock "$password" "$copy.age"
+expect cmp "$tmp/navigator-original" "$tmp/unlocked/$copy"
+expect [ "$(stat -c %a "$tmp/unlocked/$copy") $(ls -A "$tmp/unlocked")" == "600 $copy" ]
+expect grep -qxF "The file is ready: $tmp/unlocked/$copy" "$tmp/output"
+no_password "$password"
+# A file that is already there is never replaced.
+printf 'other work' >"$tmp/unlocked/$copy"
+if unlock "$password" "$copy"; then printf 'An existing file was replaced.\n' >&2; exit 1; fi
+expect [ "$(cat "$tmp/unlocked/$copy")" == 'other work' ]
 
 printf 'Backup jobs shell checks passed.\n'

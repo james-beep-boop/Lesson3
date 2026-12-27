@@ -272,6 +272,27 @@ for group in 1 ''; do
   [[ "$(cat "$TEST_CALLS")" != *usermod* && "$output" != *ares-backup* ]] \
     || fail "the ares-backup group must be left alone: $output $(cat "$TEST_CALLS")"
 done
+# The repair in OPS.md adds the group and nothing else, so a service the technician turned off stays off.
+for groups in "$login docker" "$login docker ares-backup"; do
+  : >"$TEST_CALLS"
+  output="$(TEST_NAVIGATOR_GROUP=1 TEST_LOGIN_GROUPS="$groups" services --navigator-access --backup-login "$login")"
+  expected="usermod -aG ares-backup -- $login"
+  if [[ "$groups" == *ares-backup ]]; then expected=''; fi
+  [[ "$(cat "$TEST_CALLS")" == "$expected" && "$output" == *"No service was changed"* ]] \
+    || fail "--navigator-access must only add the group: $output $(cat "$TEST_CALLS")"
+done
+: >"$TEST_CALLS"
+for choices in "--navigator-access --backup-login $login" '--navigator-access' '--navigator-access --backup-login root' \
+  "--navigator-access --backup-timer --backup-login $login" "--navigator-access --start --backup-login $login"; do
+  group=1
+  if [[ "$choices" == "--navigator-access --backup-login $login" ]]; then group=''; fi
+  # shellcheck disable=SC2086 # The choices are separate words.
+  if TEST_NAVIGATOR_GROUP="$group" TEST_LOGIN_GROUPS="$login docker" services $choices >/dev/null 2>&1; then
+    fail "expected a refusal: $choices"
+  fi
+done
+[[ ! -s "$TEST_CALLS" ]] || fail "a refused --navigator-access changed something: $(cat "$TEST_CALLS")"
+diff -r "$work/systemd-before" "$work/systemd" || fail '--navigator-access changed the units'
 rm -rf "$work/systemd-before"
 
 # An update refreshes the installed groups and preserves their backup login and enabled state.

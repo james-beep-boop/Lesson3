@@ -181,6 +181,7 @@ no line when Classroom Navigator is not on the server. If this copy fails, our o
 | Classroom Navigator has not made a backup since … | It makes its backups at 13:00 and 23:30, and after the server starts if it missed one. Leave the server on at lunchtime. If the date stays old, check Classroom Navigator. |
 | Classroom Navigator's last backup failed: … | The problem is in Classroom Navigator. The rest of the line is its own message. |
 | Classroom Navigator's newest backup file is missing or damaged. | Wait for its next backup. If the line stays, check Classroom Navigator. |
+| Classroom Navigator's backup could not be copied. | Open **Technical details** on the same page and read the reason. The copy is saved only on a disk in this server or on a USB drive, never on a shared network folder. |
 | The server disk is nearly full, or the backup drive is nearly full. | Ask ARES at MarkK@AresEducation.org before you delete anything. |
 
 **To let the backup read Classroom Navigator's files,** run the services script once more, from the
@@ -189,12 +190,13 @@ installation folder. Use the login that owns the backups:
 ```bash
 cd /srv/content-manager
 BACKUP_LOGIN=replace-with-desktop-login
-sudo scripts/school/install-services.sh --school --backups --backup-timer --updates --backup-login "$BACKUP_LOGIN"
+sudo scripts/school/install-services.sh --navigator-access --backup-login "$BACKUP_LOGIN"
 ```
 
-It is safe to run again. It writes the same services as before and adds the login to the group
-`ares-backup`. **What you should see:** a line that says it added the login to the `ares-backup` group.
-The next hourly backup uses the new group. Then the line on **Manage → Backups** shows a new copy.
+This only adds the login to the group `ares-backup`. It changes no service, so a service you turned off
+stays off, and it is safe to run again. **What you should see:** a line that says the login can read
+Classroom Navigator's backups. The next hourly backup uses the new group. If you start backups yourself
+in a terminal, sign out and sign in again first. Then the line on **Manage → Backups** shows a new copy.
 
 ### Which key opens a backup
 
@@ -778,19 +780,20 @@ data, first unlock one of its files. Then follow Classroom Navigator's own resto
 2. Open the `navigator` folder on the drive (or in the disk backup folder, normally
    `/var/lib/lesson3-backups/navigator`). Pick a file. The date and time in its name are in UTC, three
    hours behind Kenya.
-3. Unlock the file into your home folder. Change the first two lines to the real backup folder and file
+3. Unlock the file into your home folder. Change `BACKUPS` and `FILE` to the real backup folder and file
    name:
 
    ```bash
+   cd /srv/content-manager
    BACKUPS=/media/lesson3-backup/lesson3-backups
-   FILE=navigator-20261227T100000Z.tar.gz
-   (umask 077 && age -d -i "$BACKUPS/school-recovery-key.age" -o "$HOME/$FILE" "$BACKUPS/navigator/$FILE.age") \
-     && echo "The file is ready: $HOME/$FILE"
+   FILE=navigator-20261227T100000Z.tar.gz.age
+   bash scripts/lib/backup-password.sh unlock-navigator "$BACKUPS" "$FILE" "$HOME"
    ```
 
-   Type the backup password when it asks. **What you should see:** `The file is ready`, and the file's
-   place. If you see an error instead, delete the new file in your home folder, because it may be
-   incomplete. Check the password, or pick another file.
+   Type the backup password when it asks. **What you should see:** `The file is ready:` and the file's
+   place. If the password is wrong or the copy is damaged, it says so and saves nothing. Then check the
+   password, or pick another file. If the power goes off during this step, delete any folder in your
+   home folder whose name starts with `navigator-unlock`.
 4. Follow Classroom Navigator's own restore steps with that `.tar.gz` file.
 5. The unlocked file holds learners' names and marks. Delete it from your home folder when Classroom
    Navigator works again.
@@ -1247,7 +1250,8 @@ with sudo, from the installation folder, in place of the command in step 4 of
 login to the `docker` group. The browser jobs, timer backups and the **Start fresh** backup all run
 as that login. First start gives the login ownership of the private `.env` and `out/ops`.
 When Classroom Navigator is already installed, the script also adds the login to its `ares-backup` group,
-so the backup can copy Navigator's files. If Navigator is installed later, run the same command again.
+so the backup can copy Navigator's files. If Navigator is installed later, follow
+[Classroom Navigator's backups](#classroom-navigators-backups).
 
 ```bash
 cd /srv/content-manager

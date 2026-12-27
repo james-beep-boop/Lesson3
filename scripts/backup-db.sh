@@ -397,13 +397,13 @@ fi
 # latest.json. Copy that one, encrypted to our keys, to navigator/ on the disk and the USB drive.
 # ⚑ LEARNERS' NAMES AND MARKS: never off-site and never to a `remote` destination.
 # ⚑ ANOTHER APP'S FOLDER: read only, and nothing in it is trusted. latest.json is matched, never run; only
-# an exact file name is accepted; links are refused; the checksum is taken of the bytes given to age.
+# an exact file name is accepted; links are refused; size and checksum are taken of the bytes given to age.
 # ⚑ OUR OWN BACKUP NEVER DEPENDS ON IT. It runs after ours, in a subshell with its own record.
 # Only the tests set BACKUP_NAVIGATOR_TEST_DIR.
 NAVIGATOR_DIR="${BACKUP_NAVIGATOR_TEST_DIR:-/var/lib/ares-cbe-backup}"
 NAVIGATOR_NAME_RE='navigator-[0-9]{8}T[0-9]{6}Z\.tar\.gz'
 NAVIGATOR_FILE='' NAVIGATOR_SIZE='' NAVIGATOR_HASH='' NAVIGATOR_CREATED='' NAVIGATOR_COPIED_AT=''
-NAVIGATOR_NEWEST=null NAVIGATOR_PROBLEM=''
+NAVIGATOR_NEWEST=null NAVIGATOR_PROBLEM='' NAVIGATOR_COPIES=()
 
 # False when Navigator is not on this server or has never made a backup. A folder we cannot look into
 # counts as present: that is a failure to report, not a server without Navigator.
@@ -442,39 +442,60 @@ navigator_denied() {
   die "Content Manager's backup can't read Classroom Navigator's backups. Ask the ARES technician."
 }
 
-# Opens $1 in Navigator's folder on NAVIGATOR_FD. Bash cannot open without following a link, so the open
-# file must afterwards be the very file, not a link, that has this name.
-open_navigator() {
-  local path="$NAVIGATOR_DIR/$1" opened named
-  STAGE=source
-  NAVIGATOR_PROBLEM="Classroom Navigator's backup folder is not an ordinary folder"
-  [[ -d "$NAVIGATOR_DIR" && ! -L "$NAVIGATOR_DIR" ]] || return 1
-  [[ -r "$NAVIGATOR_DIR" && -x "$NAVIGATOR_DIR" ]] || navigator_denied
-  NAVIGATOR_PROBLEM="$1 in Classroom Navigator's backup folder is missing or is not an ordinary file"
-  [[ -f "$path" && ! -L "$path" ]] || return 1
-  [[ -r "$path" ]] || navigator_denied
-  { exec {NAVIGATOR_FD}<"$path"; } 2>/dev/null || return 1
-  opened="$(stat -Lc '%d:%i:%f' "/proc/self/fd/$NAVIGATOR_FD")" || opened=unknown
-  named="$(stat -c '%d:%i:%f' -- "$path" 2>/dev/null)" || named=''
-  if [[ -f "/proc/self/fd/$NAVIGATOR_FD" && "$opened" == "$named" ]]; then return 0; fi
-  exec {NAVIGATOR_FD}<&-
-  return 1
-}
+# Writes the file $1 from Navigator's folder to stdout, at most $2 bytes. With "exact", the file must have
+# exactly $2 bytes and all of them must be written. Exit 2: missing or not an ordinary file, 3: may not be
+# read, 4: another size, or the read stopped early.
+# ⚑ ONE OPEN, THEN THE CHECKS, ON THAT DESCRIPTOR. Bash's own open follows links and waits for ever on a pipe,
+# and a check before it can be out of date. Perl is in every Debian and Ubuntu base system (perl-base).
+# shellcheck disable=SC2016 # Perl's variables, not the shell's.
+NAVIGATOR_READER='
+  use strict; use Fcntl; use Errno;
+  my ($folder, $name, $left, $exact) = @ARGV;
+  sub refuse { exit($!{EACCES} ? 3 : 2) }
+  sysopen(my $dir, $folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK) or refuse();
+  sysopen(my $file, "/proc/self/fd/" . fileno($dir) . "/$name", O_RDONLY | O_NOFOLLOW | O_NONBLOCK) or refuse();
+  my @stat = stat($file);
+  exit 2 unless @stat && -f _;
+  exit 4 if $exact && $stat[7] != $left;
+  while ($left > 0) {
+    my $read = sysread($file, my $bytes, $left < 65536 ? $left : 65536);
+    exit 4 unless defined $read;
+    last if $read == 0;
+    for (my $done = 0; $done < $read;) {
+      my $wrote = syswrite(STDOUT, $bytes, $read - $done, $done);
+      exit 5 unless defined $wrote;
+      $done += $wrote;
+    }
+    $left -= $read;
+  }
+  exit 4 if $exact && $left;
+'
+navigator_bytes() { perl -e "$NAVIGATOR_READER" "$NAVIGATOR_DIR" "$@"; }
 
 # Reads latest.json: one flat object of strings, numbers, true, false or null. Anything else is refused.
+# Needs LC_ALL=C, so every pattern sees the bytes as they are in the file.
 read_navigator() {
-  local string='"(([^"\\[:cntrl:]]|\\(["\\/bfnrt]|u[0-9A-Fa-f]{4}))*)"' pair short rest key value
-  local file='' size='' hash='' created='' last_error=null
+  local raw="$TMP/navigator-latest" status=0 bytes rest key value ws=$'[ \t\n\r]*' plain=$'[^"\\\x01-\x1f]'
+  local escape='\\(["\\/bfnrt]|u[0-9A-Fa-f]{4})' number='-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?'
+  local file='' size='' hash='' created='' last_error=null string pair short
   local time_re='^"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"$'
-  local number='-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?'
-  pair="^[[:space:]]*${string}[[:space:]]*:[[:space:]]*(${string}|${number}|true|false|null)[[:space:]]*([,}])"
-  short='^"([^"\\]|\\([^u]|u[0-9A-Fa-f]{4})){0,250}'
+  string="\"(($plain|$escape)*)\""
+  pair="^$ws$string$ws:$ws($string|$number|true|false|null)$ws([,}])"
+  # Up to 250 characters. One character is an escape, one ASCII byte, or the bytes of one UTF-8 character.
+  short=$'^"([]-\x7f\x20\x21\x23-\x5b]|[\xc2-\xf4][\x80-\xbf]+|'"$escape"'){0,250}'
   NAVIGATOR_NEWEST=null NAVIGATOR_FILE='' NAVIGATOR_CREATED=''
-  open_navigator latest.json || return 1
-  rest="$(head -c 8193 <&"$NAVIGATOR_FD" | tr -d '\0')"
-  exec {NAVIGATOR_FD}<&-
+  STAGE=source
+  NAVIGATOR_PROBLEM="latest.json in Classroom Navigator's backup folder is missing or is not an ordinary file"
+  navigator_bytes latest.json 8193 >"$raw" || status=$?
+  [[ "$status" != 3 ]] || navigator_denied
+  [[ "$status" == 0 ]] || return 1
   NAVIGATOR_PROBLEM="Classroom Navigator's latest.json cannot be understood"
-  (( ${#rest} <= 8192 )) && [[ "$rest" =~ ^[[:space:]]*\{ ]] || return 1
+  # Bash drops a NUL without saying so. Count the bytes in the file itself before the shell reads it.
+  bytes="$(tr -d '\0' <"$raw" | wc -c)"
+  [[ "$bytes" -le 8192 && "$bytes" == "$(wc -c <"$raw")" ]] || return 1
+  iconv -f UTF-8 -t UTF-8 <"$raw" >/dev/null 2>&1 || return 1
+  rest="$(<"$raw")"
+  [[ "$rest" =~ ^$ws\{ ]] || return 1
   rest="${rest#*\{}"
   while :; do
     [[ "$rest" =~ $pair ]] || return 1
@@ -487,9 +508,9 @@ read_navigator() {
       lastError) last_error="$value" ;;
     esac
     rest="${rest:${#BASH_REMATCH[0]}}"
-    [[ "${BASH_REMATCH[10]}" == , ]] || break
+    [[ "${BASH_REMATCH[11]}" == , ]] || break
   done
-  [[ "$rest" =~ ^[[:space:]]*$ && ( "$last_error" == null || "$last_error" == \"* ) ]] || return 1
+  [[ "$rest" =~ ^$ws$ && ( "$last_error" == null || "$last_error" == \"* ) ]] || return 1
   # Kept as the JSON text it was, so it needs no second escaping, and cut to 250 characters.
   if [[ "$last_error" == '""' ]]; then
     last_error=null
@@ -511,42 +532,86 @@ read_navigator() {
   NAVIGATOR_FILE="${BASH_REMATCH[1]}"
 }
 
+# ⚑ "disk" AND "usb" ARE ONLY WHAT THE SETTINGS SAY. A shared folder on the network can be mounted at either
+# path, or at navigator/ itself. Ask the kernel what is really there, and go on only for a disk in or on this
+# server, and for the USB destination only a USB drive (the browser backup's rule before it ejects one).
+check_navigator_storage() {
+  local folder="${DEST_ROOT%/}/navigator" device layers='' problem="not a disk in this server"
+  [[ -d "$folder" ]] || folder="$DEST_ROOT"
+  need findmnt; need lsblk
+  device="$(findmnt -T "$folder" -rn --nofsroot -o SOURCE)" || device=''
+  if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ && ! "$device" =~ ^/dev/(nbd|rbd|drbd) ]]; then
+    layers="$(lsblk -snro TYPE,TRAN -- "$device" 2>/dev/null)" || layers=''
+  fi
+  if [[ "$KIND" == usb ]]; then
+    problem="not a USB drive"
+    if [[ "$layers" =~ (^|$'\n')disk\ usb($|$'\n') ]]; then return 0; fi
+  elif [[ "$layers" =~ (^|$'\n')disk && ! "$layers" =~ (^|$'\n')disk\ (iscsi|fc|fcoe|tcp|rdma) ]]; then
+    return 0
+  fi
+  die "the backup folder is $problem, so Classroom Navigator's backup was not copied there"
+}
+
+# The names of our copies in navigator/, oldest first, in NAVIGATOR_COPIES. Other names are never ours.
+list_navigator() {
+  local path name
+  NAVIGATOR_COPIES=()
+  for path in "$WRITE_ROOT/navigator"/navigator-*; do
+    name="${path##*/}"
+    if [[ "$name" =~ ^$NAVIGATOR_NAME_RE\.age$ && -f "$path" && ! -L "$path" ]]; then NAVIGATOR_COPIES+=("$name"); fi
+  done
+}
+
 # Returns 1 only when Navigator's file is the problem, so the caller may read latest.json again.
 # ⚑ Its callers test its status, which turns `set -e` off in here: every step handles its own failure.
-store_navigator() {
-  local folder="$WRITE_ROOT/navigator" name="$NAVIGATOR_FILE.age" incoming hash_fd hash_pid status=0
+store_navigator() { # copies to keep
+  local folder="$WRITE_ROOT/navigator" name="$NAVIGATOR_FILE.age" incoming hash_fd hash_pid hashed=0 newer=0 copy
+  local -a status
   incoming="$folder/.incoming"
   STAGE=destination
   verify_destination
+  check_navigator_storage
   rm -f -- "$incoming" || die 'cannot remove an interrupted copy'
   if [[ -e "$folder/$name" || -L "$folder/$name" ]]; then
     [[ -f "$folder/$name" && ! -L "$folder/$name" && "$(stat -c %s -- "$folder/$name")" -gt "$NAVIGATOR_SIZE" ]] \
       || die "the copy already in navigator/ is damaged: $name"
     return 0
   fi
-  open_navigator "$NAVIGATOR_FILE" || return 1
-  NAVIGATOR_PROBLEM="$NAVIGATOR_FILE does not match the size and checksum in Classroom Navigator's latest.json"
-  if [[ "$(stat -Lc %s "/proc/self/fd/$NAVIGATOR_FD")" != "$NAVIGATOR_SIZE" ]]; then
-    exec {NAVIGATOR_FD}<&-
-    return 1
-  fi
+  # An older file than all the copies we keep would push out a newer one, or be deleted at once. Say so instead.
+  list_navigator
+  for copy in "${NAVIGATOR_COPIES[@]}"; do
+    if [[ "$copy" > "$name" ]]; then newer=$((newer + 1)); fi
+  done
+  (( newer < $1 )) || die "$NAVIGATOR_FILE is older than the copies already kept, so it was not copied"
   # age adds a header under 4 KiB and 16 bytes for each 64 KiB.
   check_space $((NAVIGATOR_SIZE + NAVIGATOR_SIZE / 4096 + 4096))
   mkdir -p -- "$folder" || die 'cannot make the navigator folder'
   STAGE=encrypt
   exec {hash_fd}> >(sha256sum >"$TMP/navigator-hash")
   hash_pid=$!
-  head -c "$NAVIGATOR_SIZE" <&"$NAVIGATOR_FD" | tee "/dev/fd/$hash_fd" |
-    age "${AGE_RECIPIENT_ARGS[@]}" -o "$incoming" || status=1
-  exec {hash_fd}>&- {NAVIGATOR_FD}<&-
-  wait "$hash_pid" || status=1
-  if [[ "$status" != 0 ]]; then
+  # The reader counts the bytes it sends, and the checksum is of that same stream.
+  navigator_bytes "$NAVIGATOR_FILE" "$NAVIGATOR_SIZE" exact | tee "/dev/fd/$hash_fd" |
+    age "${AGE_RECIPIENT_ARGS[@]}" -o "$incoming"
+  status=("${PIPESTATUS[@]}")
+  exec {hash_fd}>&-
+  wait "$hash_pid" || hashed=1
+  case "${status[0]}" in
+    2|3|4)
+      rm -f -- "$incoming"
+      STAGE=source
+      [[ "${status[0]}" != 3 ]] || navigator_denied
+      NAVIGATOR_PROBLEM="$NAVIGATOR_FILE in Classroom Navigator's backup folder is missing or is not an ordinary file"
+      [[ "${status[0]}" == 2 ]] || NAVIGATOR_PROBLEM="$NAVIGATOR_FILE does not have the size in Classroom Navigator's latest.json"
+      return 1 ;;
+  esac
+  if [[ "${status[*]}" != '0 0 0' || "$hashed" != 0 ]]; then
     rm -f -- "$incoming"
     die "could not encrypt Classroom Navigator's backup"
   fi
   if [[ "$(cut -d' ' -f1 "$TMP/navigator-hash")" != "$NAVIGATOR_HASH" ]]; then
     rm -f -- "$incoming"
     STAGE=source
+    NAVIGATOR_PROBLEM="$NAVIGATOR_FILE does not match the checksum in Classroom Navigator's latest.json"
     return 1
   fi
   STAGE=upload
@@ -555,6 +620,7 @@ store_navigator() {
     die "could not write Classroom Navigator's backup"
   fi
   verify_destination
+  check_navigator_storage
   if ! publish_new "$incoming" "$folder/$name"; then
     rm -f -- "$incoming"
     die "could not save Classroom Navigator's backup"
@@ -563,21 +629,14 @@ store_navigator() {
   NAVIGATOR_COPIED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 
-# Keeps $1 copies: the one just made and the newest others. The one just made is never deleted, even when
-# the server's clock was wrong and its name sorts first.
+# Keeps the newest $1 copies by the time in their names. store_navigator made sure the new one is among them.
 prune_navigator() {
-  local folder="$WRITE_ROOT/navigator" path name i remove
-  local -a others=()
-  for path in "$folder"/navigator-*; do
-    name="${path##*/}"
-    if [[ "$name" =~ ^$NAVIGATOR_NAME_RE\.age$ && "$name" != "$NAVIGATOR_FILE.age" && -f "$path" && ! -L "$path" ]]; then
-      others+=("$name")
-    fi
-  done
-  remove=$(( ${#others[@]} - $1 + 1 ))
+  local i remove
+  list_navigator
+  remove=$(( ${#NAVIGATOR_COPIES[@]} - $1 ))
   for ((i=0; i<remove; i++)); do
     verify_destination
-    rm -f -- "${folder:?}/${others[i]:?}" || return 1
+    rm -f -- "${WRITE_ROOT:?}/navigator/${NAVIGATOR_COPIES[i]:?}" || return 1
   done
 }
 
@@ -590,13 +649,15 @@ copy_navigator() (
     exit 0
   fi
   umask 077
+  export LC_ALL=C
+  need perl; need iconv
   keep="$(env_get BACKUP_NAVIGATOR_KEEP)"; keep="${keep:-7}"
   positive_int BACKUP_NAVIGATOR_KEEP "$keep"
   # Navigator may replace its files while we read them, so a problem with them gets one more try.
   read_navigator || read_navigator || die "$NAVIGATOR_PROBLEM"
   STAGE=destination
   open_local
-  store_navigator || { read_navigator && store_navigator; } || die "$NAVIGATOR_PROBLEM"
+  store_navigator "$keep" || { read_navigator && store_navigator "$keep"; } || die "$NAVIGATOR_PROBLEM"
   STAGE=record
   write_record success
   STAGE=done
@@ -1279,7 +1340,10 @@ if [[ "$COPIED_SCHOOL" == 1 && "$ANY_ERROR" == 0 && "$SUCCESS_COUNT" -gt 0 ]]; t
   printf 'backup-complete\n' >&3
 fi
 # After our own records and receipt, and before the USB drive is unmounted. ANY_ERROR stays as it was.
-if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 ]]; then copy_navigator_everywhere; fi
+# Not for the backup restore-db.sh takes before an undo: a restore of ours never touches navigator/.
+if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 && "$LABEL" != premigrate-prerestore-undo-* ]]; then
+  copy_navigator_everywhere
+fi
 if [[ "$BROWSER" == 1 && "$ANY_ERROR" == 0 ]]; then
   if [[ "$BROWSER_USB" == 1 ]]; then
     [[ -n "${FDS[usb]:-}" ]] || die 'the configured USB backup drive is not connected'

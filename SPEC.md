@@ -2998,11 +2998,13 @@ dates and charts come later.
     `/var/lib/ares-cbe-backup/latest.json`, to `navigator/<name>.age` on the server disk and the USB
     drive. It is encrypted to the same recipients and the newest `BACKUP_NAVIGATOR_KEEP` (default 7) are
     kept. The file holds learners' names and marks, so it never goes off-site or to a `remote`
-    destination. Navigator's folder is read only and untrusted: exact file name, plain files, no links,
-    and size and SHA-256 checked on the bytes that are encrypted. **Our own success never depends on
+    destination. The setting's name is not trusted for that: the folder must really be on a disk in the
+    server, or on a USB drive for the USB copy, never on a network share. Navigator's folder is read only
+    and untrusted: exact file name, plain files, no links, and size and SHA-256 checked on the bytes that
+    are encrypted. An older file never pushes out a newer copy; that is recorded as a failure. **Our own success never depends on
     it:** the result has its own record (`out/ops/backup/<disk|usb>/navigator.json`) and its own line on
     the Backups page, and changes neither our records nor the exit status. Our listing, pruning and
-    restore never touch `navigator/`.
+    restore never touch `navigator/`, and neither does the backup taken before an undo.
   - **One installation per destination:** `.lesson3-installation` at the destination root holds the
     installation UUID read through Postgres. Missing or invalid database identity prevents writes.
     First use adopts an unmarked destination, including existing older Lesson3 backups. A foreign,

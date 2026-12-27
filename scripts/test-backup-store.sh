@@ -228,4 +228,9 @@ upload_log | jq -es --arg id "$id_c" '
 store_log=$("${compose[@]}" logs --no-log-prefix store)
 if grep -Fqi navigator <<<"$store_log"; then fail "the store was asked about Classroom Navigator's backup"; fi
 if grep -Fq -- "$code" <<<"$store_log"; then fail 'the enrolment code escaped into store logs'; fi
+
+# The same school copy of Classroom Navigator's backup, with the real age and a password-locked school key.
+tools=lesson3-restore-probe-tools
+docker build --quiet --tag "$tools" --file "$root/scripts/lib/restore-probe-tools.Dockerfile" "$root/scripts/lib" >/dev/null
+bash "$root/scripts/test-backup-status.sh" --navigator-round-trip "$tools"
 echo 'Backup store integration test passed.'

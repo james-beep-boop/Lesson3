@@ -1091,11 +1091,14 @@ function navigatorFailureWords(stage: NavigatorFailure['stage'], kind: BackupDes
  * One line per destination for the copy of Classroom Navigator's backup, and none on a server without
  * Navigator. Problems are in the line itself, not under "More", so nobody has to open it to see them.
  *
- * ⚑ NAVIGATOR'S AGE IS JUDGED AT THE MOMENT THE SERVER LAST LOOKED, NOT NOW. After a weekend with the
- * server off, "has not made a backup" would otherwise show before our own hourly job had looked again.
+ * ⚑ NAVIGATOR'S AGE IS JUDGED NOW, like our own backups', not at the last look: if our hourly job stops, the
+ * line must still become overdue. After a weekend with the server off it can show until that job looks again.
  * The newest look counts for every line: a record for a USB drive no longer in use says nothing about today.
  */
-function navigatorEvidence(destinations: DestinationEvidence[]): {
+function navigatorEvidence(
+  destinations: DestinationEvidence[],
+  now: Date,
+): {
   statements: BackupStatement[]
   technical: BackupStatus['technical']
 } {
@@ -1117,10 +1120,7 @@ function navigatorEvidence(destinations: DestinationEvidence[]): {
       state: 'failed',
       text: [` ${CLASSROOM_APP_NAME}'s last backup failed: ${lastError.replace(/\.$/, '')}.`],
     })
-  if (
-    newest?.createdAt &&
-    Date.parse(look.at) - Date.parse(newest.createdAt) > NAVIGATOR_MAX_AGE_MS
-  )
+  if (newest?.createdAt && now.getTime() - Date.parse(newest.createdAt) > NAVIGATOR_MAX_AGE_MS)
     warnings.push({
       state: 'attention',
       text: [
@@ -1254,7 +1254,7 @@ function deriveDestinationBackupStatus(
     }
     technical.push(...result.technical.map((row) => ({ ...row, label: `${label}: ${row.label}` })))
   }
-  const navigator = navigatorEvidence(destinations)
+  const navigator = navigatorEvidence(destinations, now)
   statements.push(...navigator.statements)
   technical.push(...navigator.technical)
   statements.push(

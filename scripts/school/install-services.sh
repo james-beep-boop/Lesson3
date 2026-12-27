@@ -27,6 +27,10 @@ Choose one or more groups of services:
   --backup-timer  the school backup schedule (checks once an hour)
   --updates       updates from the browser
 
+Or, on its own with --backup-login:
+  --navigator-access  let the backup login read Classroom Navigator's backups, when Navigator was
+                      installed after Content Manager. It changes no service.
+
 Other choices:
   --backup-login LOGIN  the desktop login that owns the backups. Needed with --backups and
                         --backup-timer. With --school it also runs the "Start fresh" backup.
@@ -37,7 +41,7 @@ Other choices:
 EOF
 }
 
-school=0 backups=0 timer=0 updates=0 start=0 refresh=0 rock_test=0 login=
+school=0 backups=0 timer=0 updates=0 start=0 refresh=0 rock_test=0 navigator=0 login=
 while (( $# )); do
   case "$1" in
     --school) school=1 ;;
@@ -47,6 +51,7 @@ while (( $# )); do
     --start) start=1 ;;
     --refresh) refresh=1 ;;
     --rock-test) rock_test=1 ;;
+    --navigator-access) navigator=1 ;;
     --backup-login)
       [[ -n "${2:-}" ]] || die "Write the login after --backup-login."
       login="$2"
@@ -80,7 +85,11 @@ fi
 header="# Written by $here/install-services.sh."
 owner_header='# Trusted owner UID: '
 trusted_uid=0
-if (( refresh )); then
+if (( navigator )); then
+  if (( school + backups + timer + updates + start + refresh + rock_test )) || [[ -z "$login" ]]; then
+    die "Use --navigator-access with --backup-login LOGIN and nothing else."
+  fi
+elif (( refresh )); then
   if (( school + backups + timer + updates + start + rock_test )) || [[ -n "$login" ]]; then
     die "Use --refresh on its own."
   fi
@@ -178,6 +187,23 @@ if [[ -n "$login" ]]; then
   login_uid="$(id -u -- "$login" 2>/dev/null)" || login_uid=
   [[ "$login" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && "$login_uid" =~ ^[1-9][0-9]*$ ]] \
     || die "The backup login '$login' must be an existing login other than root."
+fi
+
+# Classroom Navigator's installer makes the ares-backup group. Its members may read Navigator's own backups,
+# which backup-db.sh copies. A service reads its login's groups each time it starts.
+add_navigator_access() {
+  if [[ " $(id -nG -- "$login") " != *" ares-backup "* ]] && getent group ares-backup >/dev/null; then
+    usermod -aG ares-backup -- "$login"
+    echo "install-services: added $login to the ares-backup group."
+  fi
+}
+if (( navigator )); then
+  # Only the group. A technician may have turned a service off on purpose, so no unit is written or enabled.
+  getent group ares-backup >/dev/null \
+    || die "There is no ares-backup group. Install Classroom Navigator first, then run this again. Nothing was changed."
+  add_navigator_access
+  echo "install-services: $login can read Classroom Navigator's backups. No service was changed."
+  exit 0
 fi
 
 # Each group: the units it writes, the units it enables, and those that run as the backup login.
@@ -285,12 +311,7 @@ if [[ -n "$login" ]]; then
     usermod -aG docker -- "$login"
     echo "install-services: added $login to the docker group."
   fi
-  # Classroom Navigator's installer makes this group. Its members may read Navigator's own backups, which
-  # backup-db.sh copies. A service reads its login's groups each time it starts.
-  if [[ "$login_groups" != *" ares-backup "* ]] && getent group ares-backup >/dev/null; then
-    usermod -aG ares-backup -- "$login"
-    echo "install-services: added $login to the ares-backup group."
-  fi
+  add_navigator_access
 fi
 for unit in "${units[@]}"; do
   contents="$header"$'\n'

@@ -972,7 +972,7 @@ describe('reading the records', () => {
       ...over,
     })
     const failure = (stage: string) => ({ at: hoursAgo(0), stage, reason: `the ${stage} reason` })
-    const lines = async (files: Partial<Record<'disk' | 'usb' | 'remote', unknown>>) => {
+    const lines = async (files: Partial<Record<'disk' | 'usb' | 'remote', unknown>>, now = NOW) => {
       vi.stubEnv('BACKUP_DISK_DIR', '/srv/backups')
       vi.stubEnv('BACKUP_RCLONE_REMOTE', '/media/usb')
       serve(
@@ -983,7 +983,7 @@ describe('reading the records', () => {
           ]),
         ),
       )
-      const status = await collectBackupStatus(NOW)
+      const status = await collectBackupStatus(now)
       return {
         shown: status.statements.filter(({ key }) => key.endsWith(':navigator')),
         technical: status.technical.filter(({ label }) => label.includes('Navigator')),
@@ -1032,14 +1032,9 @@ describe('reading the records', () => {
       )
     })
 
-    it('warns when the newest backup was more than 2 days old at the last look', async () => {
-      const aged = (createdAt: string, at = hoursAgo(0)) =>
-        lines({
-          disk: navigator({
-            lastAttempt: { at, outcome: 'success' },
-            newest: { createdAt, lastError: null },
-          }),
-        })
+    it('warns when the newest backup is more than 2 days old', async () => {
+      const aged = (createdAt: string) =>
+        lines({ disk: navigator({ newest: { createdAt, lastError: null } }) })
       const { shown } = await aged(hoursAgo(49))
       expect(shown[0].state).toBe('attention')
       expect(shown[0].value.slice(3)).toEqual([
@@ -1048,8 +1043,18 @@ describe('reading the records', () => {
         '. Leave the server on at lunchtime, or ask the ARES technician.',
       ])
       expect((await aged(hoursAgo(48))).shown[0].state).toBe('ok')
-      // The server was off for the weekend and has not looked again yet: nothing to warn about.
-      expect((await aged(hoursAgo(75), hoursAgo(70))).shown[0].state).toBe('ok')
+    })
+
+    it('becomes overdue as time passes, also when nothing has looked again', async () => {
+      const files = { disk: navigator(), usb: navigator() } // Navigator's backup was 2 hours old.
+      const after = async (hours: number) =>
+        (await lines(files, new Date(NOW.getTime() + hours * 3_600_000))).shown
+      expect((await after(46)).map(({ state }) => state)).toEqual(['ok', 'ok'])
+      for (const hours of [47, 24 * 30]) {
+        const shown = await after(hours)
+        expect(shown.map(({ state }) => state)).toEqual(['attention', 'attention'])
+        expect(flat(shown[0])).toContain('Classroom Navigator has not made a backup since')
+      }
     })
 
     it('uses the newest look for a USB drive that has been away', async () => {
