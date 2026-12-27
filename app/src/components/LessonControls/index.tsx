@@ -102,7 +102,7 @@ import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
 import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
-import CompareToOfficialLink from '../CompareToOfficialLink'
+import CompareToOfficialLink, { compareToOfficialHref } from '../CompareToOfficialLink'
 import { useMakeOfficial } from '../useMakeOfficial'
 import {
   focusField,
@@ -1314,6 +1314,17 @@ export default function LessonControls({
     }))
   }
 
+  // Offered while editing too, because Manage opens saved versions there. It compares what is saved, and
+  // only for a version the reader's own list has, which the page reads with.
+  const deckComparison =
+    isDeck &&
+    parentId != null &&
+    officialVersionId != null &&
+    sourceIsOfficial === false &&
+    versions.some((version) => version.id === Number(id))
+      ? { series: deckSeries, parentId, officialVersionId, candidateVersionId: Number(id) }
+      : null
+
   const recoveryWarning =
     draftScopeWarning || ['conflict', 'unavailable', 'notBackedUp'].includes(recovery.status.kind)
   const indicator = editing && canEdit && (
@@ -1547,20 +1558,8 @@ export default function LessonControls({
               )}
             </>
           )}
-          {/* Also while editing: Manage opens saved versions there. It compares what is saved, and only
-              for a version the reader's own list has, which the page reads with. */}
-          {isDeck &&
-            parentId != null &&
-            officialVersionId != null &&
-            sourceIsOfficial === false &&
-            versions.some((version) => version.id === Number(id)) && (
-              <CompareToOfficialLink
-                series={deckSeries}
-                parentId={parentId}
-                officialVersionId={officialVersionId}
-                candidateVersionId={Number(id)}
-              />
-            )}
+          {/* While editing it is in More: the bar has no room for one more button on a laptop. */}
+          {!editing && deckComparison && <CompareToOfficialLink {...deckComparison} />}
           {!isDeck && (
             <MoreMenu
               label="Preview"
@@ -1591,6 +1590,21 @@ export default function LessonControls({
                       label: discarding ? 'Discarding…' : 'Discard changes',
                       disabled: busy,
                       onSelect: () => void onDiscardChanges(),
+                    },
+                  ]
+                : []),
+              ...(editing && deckComparison
+                ? [
+                    {
+                      key: 'compare',
+                      label: 'Compare to Official ↗',
+                      ariaLabel: 'Compare to Official, opens in a new tab',
+                      onSelect: () =>
+                        window.open(
+                          compareToOfficialHref(deckComparison),
+                          '_blank',
+                          'noopener,noreferrer',
+                        ),
                     },
                   ]
                 : []),

@@ -3,6 +3,23 @@ import React from 'react'
 import { comparePath, planSeries, type VersionSeries } from '../lib/versionSeries'
 import NewTabLink from './NewTabLink'
 
+interface OfficialComparison {
+  series?: VersionSeries
+  /** The lesson plan's id, or the presentation's with `deckSeries`. */
+  parentId: number
+  officialVersionId: number
+  candidateVersionId: number
+}
+
+/** The comparison opened by this link, and by the presentation editor's More menu while editing. */
+export const compareToOfficialHref = ({
+  series = planSeries,
+  parentId,
+  officialVersionId,
+  candidateVersionId,
+}: OfficialComparison): string =>
+  `${comparePath(series, parentId)}?from=${officialVersionId}&to=${candidateVersionId}`
+
 /**
  * The shared inspection step beside candidate-version deletion controls, and beside a presentation's
  * version controls in its editor.
@@ -13,23 +30,13 @@ import NewTabLink from './NewTabLink'
  * unchanged Manage/editor context.
  */
 export default function CompareToOfficialLink({
-  series = planSeries,
-  parentId,
-  officialVersionId,
-  candidateVersionId,
   className = 'btn',
-}: {
-  series?: VersionSeries
-  /** The lesson plan's id, or the presentation's with `deckSeries`. */
-  parentId: number
-  officialVersionId: number
-  candidateVersionId: number
-  className?: string
-}) {
+  ...comparison
+}: OfficialComparison & { className?: string }) {
   return (
     <NewTabLink
       className={className}
-      href={`${comparePath(series, parentId)}?from=${officialVersionId}&to=${candidateVersionId}`}
+      href={compareToOfficialHref(comparison)}
       name="Compare to Official"
     />
   )

@@ -230,11 +230,27 @@ describe('comparing a presentation version with the Official one', () => {
   const compare = () =>
     screen.findByRole('link', { name: 'Compare to Official, opens in a new tab' })
 
-  it.each(['', 'edit=1'])('opens the presentation comparison in a new tab (%s)', async (search) => {
-    mocks.search = search
+  it('opens the presentation comparison in a new tab', async () => {
     render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
     expect((await compare()).getAttribute('href')).toBe('/decks/3/compare?from=99&to=1')
     expect((await compare()).getAttribute('target')).toBe('_blank')
+  })
+
+  // One more button makes the bar a line taller on a laptop (deckEditing.e2e, "the bar stays usable").
+  it('is in More, not in the bar, while editing', async () => {
+    mocks.search = 'edit=1'
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
+    await screen.findByText('Not Official')
+    expect(screen.queryByRole('link', { name: /^Compare to Official/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More ▾' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare to Official, opens in a new tab' }))
+    expect(open).toHaveBeenCalledWith(
+      '/decks/3/compare?from=99&to=1',
+      '_blank',
+      'noopener,noreferrer',
+    )
+    open.mockRestore()
   })
 
   it.each([

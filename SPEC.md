@@ -1060,10 +1060,12 @@ left, added words green on the right.
   under their own cache key and `DECK_COMPARE_FORMAT_VERSION`, which is bumped when the text of a row
   changes. Presentations also ask it to keep symbols such as `<` and emoji whole (`wholeSymbols`).
 - A person can compare the versions `deckVersionRead` lets them read. Someone signed out, or who can
-  read fewer than two versions, gets the not-found page.
+  read no version, gets the not-found page. A link naming a version they cannot read, such as a
+  deleted one, gets the "no longer available" notice, even when only one version is left. Otherwise a
+  person who can read only one version gets the not-found page.
 - *Compare* is in the lesson's **Presentation** menu when the viewer can read two or more versions.
   *Compare to Official* is in the presentation editor on a version that is not Official, and opens in
-  a new tab.
+  a new tab. It is a button when viewing, and in *More* while editing, where the bar has no room for it.
 
 A presentation version can also store teacher aids in system-only nested fields. ARES supplies
 `L<n>.aids.json`. Each handout has `kind`, `title` and `sections`. The `slide`, `intro`,
