@@ -23,7 +23,7 @@ export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
  *
  * 18 (2026-12): `related_topic_links.json` from upstream 6ac1e812, so the Lesson Sequence prints every
  * "Related topic" note Mark's does, and the final wording of the Compact Teacher Guide and Student Summary
- * Table (Mark's test report of 2026-12-26).
+ * Table, with their rows kept whole and the summary table's margins (Mark's test report of 2026-12-26).
  *
  * 17 (2026-12): upstream 77dd3241 keeps fitting table rows together and typesets bar digits as
  * Word formulas. HTML previews preserve the same digits as text (issue 1285).
