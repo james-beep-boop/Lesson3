@@ -62,6 +62,8 @@ const readVersion = (showHiddenFields?: boolean) => {
 type Read = { collection: string; showHiddenFields?: boolean }
 const payload = {
   logger: { error: vi.fn(), warn: vi.fn() },
+  // Saving the IDs writes the version's row, which the list's mark is made from.
+  db: { drizzle: { execute: async () => ({ rows: [{ mark: JSON.stringify(ids) }] }) } },
   find: async ({ collection, showHiddenFields }: Read) => ({
     docs:
       collection === 'lesson-bundle-versions'

@@ -93,7 +93,11 @@ it('chooses a newer partial phone release, reads file dates and keeps a broken Z
     const sources = await incomingSources(dir)
     const req = {
       user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
-      payload: { find: vi.fn(async () => ({ docs: [] })), secret: 'setup-spec' },
+      payload: {
+        find: vi.fn(async () => ({ docs: [] })),
+        db: { drizzle: { execute: async () => ({ rows: [] }) } },
+        secret: 'setup-spec',
+      },
     } as unknown as PayloadRequest
     const review = await reviewTeachingMaterials(req, sources)
     const phone = review.summary.sources.find(({ label }) => label === 'phone.zip')!

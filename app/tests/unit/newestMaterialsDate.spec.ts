@@ -8,7 +8,9 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Payload } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
+import { storeDeckSpec } from '../../src/decks/storage'
 import { installedMaterials, newestMaterialsDate } from '../../src/ingest/schoolSetup/installed'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 type Doc = Record<string, unknown>
 type Collections = Record<string, Doc[]>
@@ -121,6 +123,38 @@ it('agrees with the setup inventory across several plans, presentations and file
     .at(-1)
   expect(inventoryDate).toBe('2026-12-15')
   expect(await newestMaterialsDate(payload)).toBe(inventoryDate)
+})
+
+it('reads the presentations’ specs a few at a time, and only the Official ones (issue 1326)', async () => {
+  const collections = inventory()
+  const lessons = Array.from({ length: 20 }, (_, index) => index + 1)
+  collections['lesson-bundle-versions'][0].lessons = lessons.map((number) => ({ number }))
+  collections.decks = lessons.map((number) => ({
+    id: number,
+    lessonPlan: 1,
+    substrandId: 'S1',
+    lessonNumber: number,
+    officialVersion: 100 + number,
+  }))
+  const pilot = pilotDeckSpec()
+  collections['deck-versions'] = lessons.flatMap((number) => {
+    const spec = storeDeckSpec({ ...pilot, hero: { ...pilot.hero, art_id: `hero-${number}` } })
+    return [
+      { id: 100 + number, deck: number, author: number === 2 ? 7 : null, spec },
+      { id: 200 + number, deck: number, spec },
+    ]
+  })
+  const { payload, find } = payloadWith(collections)
+  const { arts } = await installedMaterials({ payload })
+  expect(arts.map(({ lesson, waiting }) => [lesson, waiting])).toEqual(
+    lessons.map((number) => [number, number === 2]),
+  )
+  arts.forEach(({ artIds, lesson }) => expect([...artIds][0]).toBe(`hero-${lesson}`))
+  const reads = find.mock.calls
+    .filter(([{ collection }]) => collection === 'deck-versions')
+    .map(([{ where }]) => (where!.id as { in: number[] }).in)
+  expect(Math.max(...reads.map((ids) => ids.length))).toBeLessThanOrEqual(8)
+  expect(reads.flat()).toEqual(lessons.map((number) => 100 + number))
 })
 
 it('reads only version dates and attachment fields for the phone check', async () => {

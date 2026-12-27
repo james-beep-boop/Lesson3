@@ -7,9 +7,10 @@ import {
   attachedLessonNumber,
   deckOnPlanVersion,
   lessonAttachmentSelect,
+  noAssessment,
 } from '../../lib/derivedLessonEffects'
 import { distinctIds, relId } from '../../lib/relId'
-import { poolDb, rowsOf } from '../../lib/txDb'
+import { poolDb, rowsOf, txDb, type DrizzleHandle } from '../../lib/txDb'
 import type { DeckVersion, LessonBundleVersion } from '../../payload-types'
 import { loadOfficialPlans } from '../aresUpload/plans'
 import type { IngestReq } from '../types'
@@ -64,8 +65,25 @@ function latestPlanDates(versions: PlanDate[]) {
   return dates
 }
 
+/**
+ * Payload's Postgres adapter joins nested arrays even when a group such as `spec` is omitted, so this
+ * is a scalar read. Preserve Payload's default order for tied dates.
+ */
+const readDeckHistory = async (db: DrizzleHandle) =>
+  rowsOf(
+    await db.execute(sql`
+      SELECT id, deck_id AS deck, author_id AS author, ares_release_date AS "aresReleaseDate",
+             setup_file_date AS "setupFileDate"
+      FROM deck_versions WHERE replaced_at IS NULL ORDER BY created_at DESC
+    `),
+  ) as DeckDate[]
+
+/** How many presentations' whole specs are in memory at once (issue 1326). */
+const SPECS_AT_ONCE = 8
+
 export async function installedMaterials(req: IngestReq) {
   const plans = await loadOfficialPlans(req)
+  const db = await txDb(req)
   const read = { pagination: false, depth: 0, req } as const
   const [planHistory, decks, versions, documents] = await Promise.all([
     req.payload.find({
@@ -77,16 +95,12 @@ export async function installedMaterials(req: IngestReq) {
         ...dateSelect,
         meta: { substrand_id: true },
         ...lessonAttachmentSelect,
+        ...noAssessment,
       },
       ...read,
     }),
     req.payload.find({ collection: 'decks', select: deckSelect, ...read }),
-    req.payload.find({
-      collection: 'deck-versions',
-      where: { replacedAt: { exists: false } },
-      select: { deck: true, spec: true, author: true, ...dateSelect },
-      ...read,
-    }),
+    readDeckHistory(db),
     req.payload.find({
       collection: 'supporting-files',
       select: {
@@ -102,15 +116,15 @@ export async function installedMaterials(req: IngestReq) {
   ])
   const byId = new Map(plans.map((plan) => [plan.id, plan]))
   const layouts = new Map(planHistory.docs.map((version) => [version.id, version]))
-  const deckVersions = new Map(versions.docs.map((version) => [version.id, version]))
-  const deckDates = latestDeckDates(versions.docs)
+  const deckVersions = new Map(versions.map((version) => [version.id, version]))
+  const deckDates = latestDeckDates(versions)
   const planDates = latestPlanDates(planHistory.docs)
   const materials: Material[] = plans.map((plan) => ({
     match: { kind: 'plan', plan },
     source: INSTALLED,
     ...(planDates.get(plan.id) ?? { date: null }),
   }))
-  const arts = []
+  const shown: { plan: (typeof plans)[number]; lesson: number; version: DeckDate }[] = []
   for (const deck of decks.docs) {
     const plan = byId.get(relId(deck.lessonPlan) ?? 0)
     const layout = layouts.get(plan?.official ?? 0)
@@ -122,9 +136,23 @@ export async function installedMaterials(req: IngestReq) {
       source: INSTALLED,
       ...(deckDates.get(deck.id) ?? recordedDate(version)),
     })
-    const spec = readDeckSpec(version.spec)
-    if (isObject(spec) && isObject(spec.hero) && Array.isArray(spec.slides)) {
-      arts.push({ plan, lesson, artIds: deckArtIds(spec), waiting: version.author != null })
+    shown.push({ plan, lesson, version })
+  }
+  const arts = []
+  for (let start = 0; start < shown.length; start += SPECS_AT_ONCE) {
+    const group = shown.slice(start, start + SPECS_AT_ONCE)
+    const { docs } = await req.payload.find({
+      collection: 'deck-versions',
+      where: { id: { in: group.map(({ version }) => version.id) } },
+      select: { spec: true },
+      ...read,
+    })
+    const specs = new Map(docs.map(({ id, spec }) => [id, spec]))
+    for (const { plan, lesson, version } of group) {
+      const spec = readDeckSpec(specs.get(version.id))
+      if (isObject(spec) && isObject(spec.hero) && Array.isArray(spec.slides)) {
+        arts.push({ plan, lesson, artIds: deckArtIds(spec), waiting: version.author != null })
+      }
     }
   }
   const attachments: { item: Material; id: number; title: string }[] = []
@@ -182,18 +210,15 @@ export async function newestMaterialsDate(payload: Payload): Promise<string | nu
         replacedAt: true,
         meta: { substrand_id: true },
         ...lessonAttachmentSelect,
-        // The adapter still joins arrays in an omitted group. An empty selection skips them here.
-        finalExplanation: {},
-        summaryTable: {},
+        ...noAssessment,
       },
       ...read,
     })
     return layouts.docs
   })
   const db = poolDb(payload)
-  // Payload's Postgres adapter still joins nested arrays when groups such as spec are omitted.
-  // Use scalar reads for the histories. Preserve Payload's default order for tied dates.
-  const [{ docs: plans }, layouts, planHistory, { docs: decks }, deckHistory, { docs: files }] =
+  // Scalar reads for the histories, as in readDeckHistory.
+  const [{ docs: plans }, layouts, planHistory, { docs: decks }, deckVersions, { docs: files }] =
     await Promise.all([
       officialPlans,
       officialLayouts,
@@ -204,11 +229,7 @@ export async function newestMaterialsDate(payload: Payload): Promise<string | nu
         FROM lesson_bundle_versions WHERE replaced_at IS NULL ORDER BY created_at DESC
       `),
       payload.find({ collection: 'decks', select: deckSelect, ...read }),
-      db.execute(sql`
-        SELECT id, deck_id AS deck, author_id AS author, ares_release_date AS "aresReleaseDate",
-               setup_file_date AS "setupFileDate"
-        FROM deck_versions WHERE replaced_at IS NULL ORDER BY created_at DESC
-      `),
+      readDeckHistory(db),
       payload.find({
         collection: 'supporting-files',
         select: { ...attachmentSelect, ...dateSelect },
@@ -218,7 +239,6 @@ export async function newestMaterialsDate(payload: Payload): Promise<string | nu
 
   const layoutsById = new Map(layouts.map((layout) => [layout.id, layout]))
   const planDates = latestPlanDates(rowsOf(planHistory) as PlanDate[])
-  const deckVersions = rowsOf(deckHistory) as DeckDate[]
   const deckDates = latestDeckDates(deckVersions)
   const deckVersionsById = new Map(deckVersions.map((version) => [version.id, version]))
   const layoutsByPlan = new Map<number, (typeof layouts)[number]>()
