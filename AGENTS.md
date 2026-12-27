@@ -121,7 +121,9 @@ features beyond the spec, and do not add a second language on the core path.
   Commands and paths appear only in technician sections. Simpler wording must still be true: check
   each sentence that states a fact against the code or screen it describes.
 - **Tests** live in `app/tests/{unit,int,http,e2e}` and run before declaring work done. Fixture-
-  writing suites (`test:http`, `test:rock`) never run against a live installation.
+  writing suites (`test:http`, `test:rock`) never run against a live installation. A unit spec that
+  reads a file outside `app/` needs a `:ro` line for that one file in `DEV_DEPS_RO_FILES`
+  (`scripts/lib/dev-env.sh`, which `scripts/in-deps.sh` mounts), never a folder.
 - `main` is protected: every change goes branch → PR → green `gate` → merge. Never force-push or
   rewrite published history. Deployment: `docs/ROCK5B-SETUP.md` (a new migration also needs rule 1
   of "Writing agentd issues"); origin/main is the source of truth.
