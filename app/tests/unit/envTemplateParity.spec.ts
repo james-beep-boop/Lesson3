@@ -707,6 +707,10 @@ describe('env template parity', () => {
     expect(analysis().rootTemplate.UPDATE_BROWSER_CONTROL).toBe('0')
   })
 
+  it('the root template sets the artifact cache to the 8 GiB default', () => {
+    expect(analysis().rootTemplate.ARTIFACT_CACHE_MAX_BYTES).toBe(String(8 * 1024 * 1024 * 1024))
+  })
+
   it('commented public-discovery examples do not replace the actual template default', () => {
     const actual = parseEnvFile(readFileSync(APP_TEMPLATE, 'utf8'))
     expect(analysis().appTemplate.PUBLIC_LIBRARY_ENABLED).toBe(actual.PUBLIC_LIBRARY_ENABLED)

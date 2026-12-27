@@ -31,16 +31,17 @@ afterEach(() => {
 
 it('measures the cache once a minute, and again after a failure', async () => {
   const MB = 1_048_576
-  usage.mockResolvedValueOnce({ usedBytes: 10 * MB, maxBytes: 512 * MB })
-  expect((await cacheRow()).value).toBe('10 MB used of 512 MB')
+  const CAP = 8192 * MB // the default 8 GiB cap, shown as whole megabytes
+  usage.mockResolvedValueOnce({ usedBytes: 10 * MB, maxBytes: CAP })
+  expect((await cacheRow()).value).toBe('10 MB used of 8192 MB')
   vi.setSystemTime(Date.now() + ARTIFACT_USAGE_TTL_MS - 1)
-  expect((await cacheRow()).value).toBe('10 MB used of 512 MB')
+  expect((await cacheRow()).value).toBe('10 MB used of 8192 MB')
   expect(usage).toHaveBeenCalledTimes(1)
 
   vi.setSystemTime(Date.now() + 1)
   usage.mockRejectedValueOnce(new Error('Cannot read the cache directory'))
   expect((await cacheRow()).status).toBe('unknown')
-  usage.mockResolvedValueOnce({ usedBytes: 20 * MB, maxBytes: 512 * MB })
-  expect((await cacheRow()).value).toBe('20 MB used of 512 MB')
+  usage.mockResolvedValueOnce({ usedBytes: 20 * MB, maxBytes: CAP })
+  expect((await cacheRow()).value).toBe('20 MB used of 8192 MB')
   expect(usage).toHaveBeenCalledTimes(3)
 })
