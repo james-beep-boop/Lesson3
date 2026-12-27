@@ -102,6 +102,7 @@ while IFS= read -r file; do
   fi
 done < <(find "$SANDBOX/tmp" -type f 2>/dev/null)
 [[ "\${FAIL_AGE:-}" == "1" && "\$1" != -d && " \$* " != *" age1ephemeralstub "* ]] && { cat >/dev/null; exit 4; }
+if [[ "\${FAIL_NAVIGATOR_AGE:-}" == 1 && "\$*" == */navigator/.incoming ]]; then head -c 5 >"\${*: -1}"; exit 4; fi
 decrypt=0; recipients=0; out=""; input=""
 while [[ \$# -gt 0 ]]; do
   case "\$1" in
@@ -457,11 +458,17 @@ if [[ "${1:-}" == --offsite-store ]]; then
   printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$SANDBOX/disk/school-recovery-key.age"
   printf 'BACKUP_RCLONE_REMOTE=%s\n' "$SANDBOX/usb" >"$SANDBOX/repo/.env"
   cp "$SANDBOX/repo/.env" "$SANDBOX/settings"
+  navigator_file=navigator-20261209T100000Z.tar.gz
+  mkdir "$SANDBOX/navigator"
+  printf 'learners and marks' >"$SANDBOX/navigator/$navigator_file"
+  printf '{"createdAt": "2026-12-09T10:00:00Z", "file": "%s", "schemaVersion": 1, "sha256": "%s", "sizeBytes": 18}\n' \
+    "$navigator_file" "$(sha256sum <"$SANDBOX/navigator/$navigator_file" | cut -d' ' -f1)" >"$SANDBOX/navigator/latest.json"
   school() {
     env -i TZ=UTC HOME="$SANDBOX/home" PATH="$SANDBOX/home/bin:/usr/bin:/bin" TMPDIR="$SANDBOX/tmp" \
       BACKUP_REPO_DIR="$SANDBOX/repo" TEST_INSTALLATION_ID="$school_id" TEST_ONLINE="${online:-1}" \
       BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${usb:-}" \
       BACKUP_BROWSER_CONTROL=1 BACKUP_OFFSITE_TEST_PORT="${port:-$store_port}" \
+      BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" \
       BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL="${school_recipient-age1school}" DUMP_EXTRA="${dump_extra:-0}" \
       bash "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
   }
@@ -508,6 +515,10 @@ if [[ "${1:-}" == --offsite-store ]]; then
   cp "$here/lib/"backup-{common,destinations,offsite}.sh "$SANDBOX/repo/scripts/lib/"
   sed -i 's@http://127\.0\.0\.1:[0-9]*@http://127.0.0.1:1@' "$config"
   port=1 usb="$SANDBOX/usb" school "$BACKUP"
+  # Classroom Navigator's file holds learners' names and marks: on the disk and the USB drive only.
+  for root in "$SANDBOX/disk" "$SANDBOX/usb"; do
+    base64 -d "$root/navigator/$navigator_file.age" | cmp - "$SANDBOX/navigator/$navigator_file"
+  done
   jq -e --arg copy "$(cat "$work/backup-name")" \
     '.lastAttempt.outcome == "notConnected" and .lastSuccess.filename == $copy' "$record" >/dev/null
   jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" >/dev/null
@@ -568,6 +579,11 @@ if [[ "${1:-}" == --offsite-store ]]; then
   online=0 school "$here/school/backup-job.sh" <<<list
   if grep -q 'offsite/' "$SANDBOX/receipt"; then exit 1; fi
   find "$store_folder" -type f -printf '%P\n' | sort | cmp "$work/online-files" -
+  # Many off-site runs later, the store has never seen it and no off-site record names it.
+  if [[ -n "$(find "$store_folder" "$SANDBOX/repo/out/ops/backup/offsite" -iname '*navigator*')" ]]; then
+    echo "Classroom Navigator's backup reached the off-site store" >&2
+    exit 1
+  fi
   echo 'Managed off-site backup passed.'
   exit 0
 fi
@@ -2030,6 +2046,311 @@ STUB
     fi
   fi
 done
+
+# ── Classroom Navigator's backup (issue 1331) ────────────────────────────────────────────────────────
+# The real step runs against a scratch folder standing in for /var/lib/ares-cbe-backup. In every refusal our
+# own backup must still be recorded as successful and nothing may be left in navigator/.
+prepare_navigator() {
+  prepare_case
+  USB="$SANDBOX/usb/lesson3-backups"
+  mkdir -p "$SANDBOX/navigator" "$USB"
+  : >"$USB/.lesson3-backup-volume"
+}
+# Makes a Navigator backup and names it in latest.json. Extra JSON fields can follow the stamp.
+navigator_backup() { # stamp [extra-json]
+  local file="navigator-$1.tar.gz" ts="$1"
+  printf 'learners and marks %s\0\377' "$1" >"$SANDBOX/navigator/$file"
+  navigator_latest "$file" "${ts:0:4}-${ts:4:2}-${ts:6:2}T${ts:9:2}:${ts:11:2}:${ts:13:2}Z" "${2:-}"
+}
+navigator_latest() { # file created-at [extra-json]
+  printf '{\n  "createdAt": "%s",\n  "file": "%s",\n  "schemaVersion": 12,\n  "sha256": "%s",\n  "sizeBytes": %s%s\n}\n' \
+    "$2" "$1" "$(sha256sum <"$SANDBOX/navigator/$1" | cut -d' ' -f1)" "$(stat -c %s "$SANDBOX/navigator/$1")" "${3:-}" \
+    >"$SANDBOX/navigator/latest.json"
+}
+run_navigator() { # backup-db.sh arguments
+  env -i TZ=UTC TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    PATH="$SANDBOX/home/bin:/usr/bin:/bin" BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${NAV_REMOTE-$USB}" \
+    BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL=age1school BACKUP_NAVIGATOR_KEEP="${NAV_KEEP:-}" \
+    BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" TEST_ONLINE="${TEST_ONLINE:-0}" \
+    FAIL_NAVIGATOR_AGE="${FAIL_NAVIGATOR_AGE:-}" TEST_INSTALLATION_ID=11111111-1111-1111-1111-111111111111 \
+    bash "$BACKUP" "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output" "$SANDBOX/receipt")"
+}
+nav_record() { jq -er "$2" "$SANDBOX/repo/out/ops/backup/$1/navigator.json" 2>/dev/null; } # destination jq-filter
+nav_names() { find "$1/navigator" -mindepth 1 -printf '%f\n' 2>/dev/null | LC_ALL=C sort | paste -sd' ' -; }
+own_success() { # destinations — our own daily backup is there and is the last thing its record says
+  local kind root
+  for kind in "$@"; do
+    root="$SANDBOX/disk"; [[ "$kind" == disk ]] || root="$USB"
+    jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/$kind/daily.json" >/dev/null || return 1
+    compgen -G "$root/daily/*.dump.age" >/dev/null || return 1
+  done
+}
+
+for absent in 'no folder' 'no latest.json'; do
+  prepare_navigator
+  [[ "$absent" == 'no latest.json' ]] || rmdir "$SANDBOX/navigator"
+  run_navigator
+  check "Navigator absent ($absent): our backup is as before, with no navigator folder" 'expected success and no copy' \
+    "$([[ $EXIT == 0 && ! -e "$SANDBOX/disk/navigator" && ! -e "$USB/navigator" ]] && own_success disk usb && echo 0 || echo 1)"
+  check "Navigator absent ($absent): recorded as not installed, without an error" 'expected notInstalled' \
+    "$([[ "$(nav_record disk '"\(.lastAttempt.outcome) \(.lastSuccess) \(.lastFailure)"')" == 'notInstalled null null' &&
+      "$OUTPUT" != *Navigator* ]] && echo 0 || echo 1)"
+done
+
+prepare_navigator
+navigator_backup 20261209T100000Z
+run_navigator
+copy=navigator-20261209T100000Z.tar.gz
+for root in "$SANDBOX/disk" "$USB"; do
+  check "Navigator's file on ${root##*/} decrypts to the same bytes" 'expected one copy with the original checksum' \
+    "$([[ "$(nav_names "$root")" == "$copy.age" ]] && base64 -d "$root/navigator/$copy.age" | cmp -s - "$SANDBOX/navigator/$copy" && echo 0 || echo 1)"
+  check "Navigator's copy on ${root##*/} is private" 'expected mode 600 in a 700 folder' \
+    "$(ok test "$(stat -c %a "$root/navigator" "$root/navigator/$copy.age" | paste -sd' ' -)" = '700 600')"
+done
+check "Navigator's copy is encrypted to both keys" 'expected both recipients' \
+  "$(ok test "$(grep -c '^age -r age1ares -r age1school -o .*/navigator/.incoming$' "$SANDBOX/calls")" = 2)"
+check "Navigator's copy is recorded and readable by the app" 'expected file, time, size and mode 644' \
+  "$([[ "$(nav_record usb '"\(.lastSuccess.filename) \(.lastSuccess.createdAt) \(.lastSuccess.sizeBytes) \(.lastAttempt.outcome) \(.lastFailure) \(.newest.lastError)"')" == \
+    "$copy.age 2026-12-09T10:00:00Z $(stat -c %s "$SANDBOX/navigator/$copy") success null null" &&
+    "$(stat -c %a "$SANDBOX/repo/out/ops/backup/usb/navigator.json")" == 644 ]] && own_success disk usb && echo 0 || echo 1)"
+before="$(stat -c '%i %y' "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator/$copy.age") $(nav_record disk .lastSuccess)"
+run_navigator
+check 'the same latest.json copies nothing the second time' 'expected untouched files, success record and no third encryption' \
+  "$([[ $EXIT == 0 && "$before" == "$(stat -c '%i %y' "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator/$copy.age") $(nav_record disk .lastSuccess)" &&
+    "$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")" == 2 ]] && echo 0 || echo 1)"
+: >"$USB/navigator/$copy.age"
+run_navigator
+check 'an emptied copy is reported, not counted as a backup' 'expected a USB failure only' \
+  "$([[ $EXIT == 0 && "$(nav_record usb .lastFailure.reason)" == *damaged* && "$(nav_record disk .lastAttempt.outcome)" == success ]] &&
+    own_success disk usb && echo 0 || echo 1)"
+
+# Eight files over eight runs. Other names in the folder are never touched, also when they look similar.
+prepare_navigator
+for day in 01 02 03 04 05 06 07 08; do
+  navigator_backup "202612${day}T100000Z"
+  run_navigator
+  [[ "$day" != 01 ]] || touch "$SANDBOX/disk/navigator/"{notes.txt,navigator-old.tar.gz.age,navigator-20250101T000000Z.tar.gz.age.bak}
+done
+kept="$(printf 'navigator-202612%sT100000Z.tar.gz.age ' 02 03 04 05 06 07 08)"
+check 'eight Navigator files leave the newest seven' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "${kept% }")"
+check 'only names of Navigator copies are deleted' "found: $(nav_names "$SANDBOX/disk")" \
+  "$(ok test "$(nav_names "$SANDBOX/disk")" = "navigator-20250101T000000Z.tar.gz.age.bak ${kept}navigator-old.tar.gz.age notes.txt")"
+check "Navigator's cleanup leaves our own copies to our own rules" 'expected one disk and seven USB daily copies' \
+  "$(ok test "$(archive_names "$SANDBOX/disk/daily" | wc -l) $(archive_names "$USB/daily" | wc -l)" = '1 7')"
+navigator_backup 20250101T100000Z
+NAV_KEEP=2 run_navigator
+check 'a copy made while the clock was wrong is not deleted at once' "found: $(nav_names "$USB")" \
+  "$(ok test "$(nav_names "$USB")" = 'navigator-20250101T100000Z.tar.gz.age navigator-20261208T100000Z.tar.gz.age')"
+navigator_backup 20261210T100000Z
+NAV_KEEP=0 run_navigator
+check 'BACKUP_NAVIGATOR_KEEP must be at least 1' 'expected a recorded failure and nothing deleted' \
+  "$([[ $EXIT == 0 && "$(nav_record usb .lastAttempt.stage)" == setup && "$(nav_names "$USB" | wc -w)" == 2 ]] && own_success disk usb && echo 0 || echo 1)"
+
+# Every refusal: a recorded failure for Navigator, nothing copied, and our own backup as good as ever.
+refused_navigator() { # label stage
+  run_navigator
+  check "Navigator refused ($1): our own backup is still a success" 'expected exit 0 and two daily successes' \
+    "$([[ $EXIT == 0 ]] && own_success disk usb && echo 0 || echo 1)"
+  check "Navigator refused ($1): recorded at $2, nothing copied" "record: $(nav_record disk .lastAttempt)" \
+    "$([[ "$(nav_record disk '"\(.lastAttempt.outcome) \(.lastFailure.stage) \(.lastSuccess)"')" == "failure $2 null" &&
+      "$(nav_record usb '.lastFailure.reason | length > 10')" == true && -z "$(nav_names "$SANDBOX/disk")$(nav_names "$USB")" &&
+      ! -e "$SANDBOX/repo/pwned" ]] && echo 0 || echo 1)"
+}
+good=20261209T100000Z
+for name in '../navigator-20261209T100000Z.tar.gz' '.navigator-20261209T100000Z.tar.gz' 'navigator-20261209T100000Z.tar.gz.part' \
+  'navigator-20261209T100000Z.tar.gz\n' 'navigator-2026.tar.gz' '/etc/passwd' '$(touch pwned)' ''; do
+  prepare_navigator; navigator_backup "$good"
+  # Bash replaces the text itself, so a name reaches latest.json exactly as written here.
+  latest="$(cat "$SANDBOX/navigator/latest.json")"
+  printf '%s\n' "${latest/"navigator-$good.tar.gz"/"$name"}" >"$SANDBOX/navigator/latest.json"
+  refused_navigator "name '$name'" source
+done
+i=0
+for json in '' '{' '{}' '[]' 'null' '{"file": "navigator-20261209T100000Z.tar.gz"' '{"file": navigator}' '{"createdAt": {"a": 1}}' \
+  '{"file": "a" "sha256": "b"}' '{"createdAt": "bad \x"}' '{"lastError": 5}' 'file=$(touch pwned)'; do
+  prepare_navigator; navigator_backup "$good"; i=$((i + 1))
+  printf '%s' "$json" >"$SANDBOX/navigator/latest.json"
+  refused_navigator "broken JSON $i" source
+done
+for change in 's/"sizeBytes": /&1/' 's/"sizeBytes": [0-9]*/"sizeBytes": 1/' 's/"sizeBytes": [0-9]*/"sizeBytes": "44"/' \
+  's/"sha256": "./"sha256": "x/' 's/"sha256": "[0-9a-f]*/&0/' 's/"createdAt": "2026/"createdAt": "last year/' '$s/$/ trailing/' \
+  "s/\"sha256\": \"[0-9a-f]*/\"sha256\": \"$(printf 'a%.0s' {1..64})/"; do
+  prepare_navigator; navigator_backup "$good"
+  sed -i "$change" "$SANDBOX/navigator/latest.json"
+  refused_navigator "latest.json changed by $change" source
+done
+for fault in 'file is a link' 'latest.json is a link' 'folder is a link' 'file is a folder' 'file is a pipe' 'file is gone' 'file changed, same size'; do
+  prepare_navigator; navigator_backup "$good"
+  file="$SANDBOX/navigator/navigator-$good.tar.gz"
+  case "$fault" in
+    'file is a link') mv "$file" "$SANDBOX/real"; ln -s "$SANDBOX/real" "$file" ;;
+    'latest.json is a link') mv "$SANDBOX/navigator/latest.json" "$SANDBOX/real"; ln -s "$SANDBOX/real" "$SANDBOX/navigator/latest.json" ;;
+    'folder is a link') mv "$SANDBOX/navigator" "$SANDBOX/real"; ln -s "$SANDBOX/real" "$SANDBOX/navigator" ;;
+    'file is a folder') rm "$file"; mkdir "$file" ;;
+    'file is a pipe') rm "$file"; mkfifo "$file" ;;
+    'file is gone') rm "$file" ;;
+    'file changed, same size') printf X | dd of="$file" conv=notrunc status=none ;;
+  esac
+  refused_navigator "$fault" source
+done
+if [[ "$EUID" -ne 0 ]]; then
+  for locked in folder latest.json file; do
+    prepare_navigator; navigator_backup "$good"
+    case "$locked" in
+      folder) path="$SANDBOX/navigator" ;;
+      latest.json) path="$SANDBOX/navigator/latest.json" ;;
+      file) path="$SANDBOX/navigator/navigator-$good.tar.gz" ;;
+    esac
+    chmod 000 "$path"
+    refused_navigator "unreadable $locked" access
+    chmod 700 "$path"
+    check "unreadable $locked: the reason is the one in OPS.md" 'expected the plain reason' \
+      "$([[ "$(nav_record disk .lastFailure.reason)" == "Content Manager's backup can't read Classroom Navigator's backups. Ask the ARES technician." ]] && echo 0 || echo 1)"
+  done
+fi
+prepare_navigator
+truncate -s 30M "$SANDBOX/navigator/navigator-$good.tar.gz"
+navigator_latest "navigator-$good.tar.gz" 2026-12-09T10:00:00Z
+# 10 MiB more than the 5 GiB kept free: room for our small test backup, not for Navigator's 30 MiB.
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+free=5253120
+case "$(readlink -f "$2")" in */usb/*) free=272384 ;; esac
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 99999999 0 %s 1%% /\n' "$free"
+EOF
+refused_navigator 'no room' space
+prepare_navigator; navigator_backup "$good"
+FAIL_NAVIGATOR_AGE=1 refused_navigator 'age stops part way' encrypt
+printf 'half a copy' >"$SANDBOX/disk/navigator/.incoming"
+run_navigator
+check 'the next run clears an interrupted copy and carries on' 'expected the copy, a success and the failure kept' \
+  "$([[ "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age" &&
+    "$(nav_record disk '"\(.lastAttempt.outcome) \(.lastFailure.stage)"')" == 'success encrypt' ]] && echo 0 || echo 1)"
+
+# Navigator finishes a new backup and deletes the old one just after we read latest.json.
+prepare_navigator; navigator_backup 20261208T100000Z
+cp -R "$SANDBOX/navigator" "$SANDBOX/older"
+navigator_backup "$good"
+mv "$SANDBOX/navigator" "$SANDBOX/newer"; mv "$SANDBOX/older" "$SANDBOX/navigator"
+rm "$SANDBOX/newer/navigator-20261208T100000Z.tar.gz"
+cat >"$SANDBOX/home/bin/stat" <<EOF
+#!/usr/bin/env bash
+/usr/bin/stat "\$@"
+status=\$?
+if [[ "\${*: -1}" == */latest.json && -d "$SANDBOX/newer" ]]; then
+  mv "$SANDBOX/navigator" "$SANDBOX/older"; mv "$SANDBOX/newer" "$SANDBOX/navigator"
+fi
+exit "\$status"
+EOF
+chmod +x "$SANDBOX/home/bin/stat"
+run_navigator
+check 'a file replaced while we read is found on the second try' "record: $(nav_record disk .lastAttempt)" \
+  "$([[ -d "$SANDBOX/older" && "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age" && "$(nav_record disk .lastAttempt.outcome)" == success ]] && echo 0 || echo 1)"
+
+prepare_navigator
+navigator_backup "$good" ',
+  "lastError": "No room: \"disk\" \u00e9 \\ full\n"'
+run_navigator
+check "Navigator's own lastError is recorded beside a good copy" 'expected the same text after decoding' \
+  "$([[ "$(nav_record disk '.lastAttempt.outcome + " " + .newest.createdAt')" == 'success 2026-12-09T10:00:00Z' ]] &&
+    nav_record usb '.newest.lastError == "No room: \"disk\" \u00e9 \\ full\n"' >/dev/null && echo 0 || echo 1)"
+navigator_backup "$good" ", \"lastError\": \"$(printf 'x\\"%.0s' {1..400})\""
+run_navigator
+check 'a very long lastError is cut without breaking the record' 'expected 250 characters' \
+  "$(ok test "$(nav_record disk '.newest.lastError | length')" = 250)"
+printf '{"lastError": "disk full"}' >"$SANDBOX/navigator/latest.json"
+run_navigator
+check 'lastError is kept when Navigator has no good backup to name' 'expected the error in the failure record' \
+  "$([[ "$(nav_record disk '"\(.lastAttempt.outcome) \(.newest.createdAt) \(.newest.lastError)"')" == 'failure null disk full' ]] && echo 0 || echo 1)"
+
+# ⚑ Learners' names and marks stay in the school: never to a remote such as Google Drive, never off-site.
+prepare_navigator; navigator_backup "$good"
+NAV_REMOTE=drive:backups run_navigator
+check "a Google Drive remote gets our backup and never Navigator's" 'expected the disk copy only' \
+  "$([[ $EXIT == 0 && "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age" && ! -e "$SANDBOX/repo/out/ops/backup/remote/navigator.json" ]] &&
+    compgen -G "$SANDBOX/cloud/backups/daily/*.dump.age" >/dev/null && [[ -z "$(find "$SANDBOX/cloud" -iname '*navigator*')" ]] &&
+    ! grep '^rclone' "$SANDBOX/calls" | grep -qi navigator && echo 0 || echo 1)"
+offsite_stub() {
+  mkdir -p "$SANDBOX/home/.config/rclone/lesson3-offsite"
+  : >"$SANDBOX/home/.config/rclone/lesson3-offsite/11111111-1111-1111-1111-111111111111.conf"
+  mv "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/rclone-stub"
+  # The off-site calls put global flags first. Drop them and use the cloud folder as the store.
+  cat >"$SANDBOX/home/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+while [[ ! "$1" =~ ^(lsf|cat|copy|copyto|mkdir|delete|deletefile)$ ]]; do shift; done
+exec rclone-stub "${@/kenya-lessons:/drive:store}"
+EOF
+  chmod +x "$SANDBOX/home/bin/rclone"
+}
+prepare_navigator; navigator_backup "$good"
+offsite_stub
+TEST_ONLINE=1 run_navigator --offsite-now
+check "an off-site run never sends or reads Navigator's file" "$OUTPUT" \
+  "$([[ $EXIT == 0 && -z "$(find "$SANDBOX/cloud" "$SANDBOX/disk" "$SANDBOX/repo" -iname '*navigator*' 2>/dev/null)" && "$CALLS" != *navigator* ]] &&
+    compgen -G "$SANDBOX/cloud/store/daily/*.dump.age" >/dev/null && echo 0 || echo 1)"
+
+for fault in none navigator; do
+  prepare_navigator; navigator_backup "$good"
+  [[ "$fault" == none ]] || rm "$SANDBOX/navigator/navigator-$good.tar.gz"
+  sed -i '2i if [[ "$*" == *"--nofsroot"* ]]; then echo /dev/test-usb; exit; fi' "$SANDBOX/home/bin/findmnt"
+  printf '#!/usr/bin/env bash\nprintf "part \\ndisk usb\\n"\n' >"$SANDBOX/home/bin/lsblk"
+  # The drive is gone after this, so note what it held.
+  printf '#!/usr/bin/env bash\nls "%s/navigator" >>"%s/at-eject" 2>/dev/null || true\n' "$USB" "$SANDBOX" >"$SANDBOX/home/bin/udisksctl"
+  chmod +x "$SANDBOX/home/bin/lsblk" "$SANDBOX/home/bin/udisksctl"
+  run_navigator --browser
+  expected="navigator-$good.tar.gz.age"; [[ "$fault" == none ]] || expected=''
+  check "Back up to USB (Navigator fault: $fault): the drive has Navigator's copy before it is removed" "at eject: $(cat "$SANDBOX/at-eject")" \
+    "$([[ $EXIT == 0 && "$(sort -u "$SANDBOX/at-eject")" == "$expected" ]] && grep -qx $'result\tusb' "$SANDBOX/receipt" && own_success usb && echo 0 || echo 1)"
+done
+
+# The hourly timer looks for a new Navigator file, also when none of our own backups is due.
+run_hourly() { NAV_REMOTE="${1-$USB}" run_navigator --if-due; }
+prepare_hourly() {
+  prepare_timer
+  USB="$SANDBOX/usb/lesson3-backups"
+  mkdir -p "$SANDBOX/navigator" "$USB"
+  : >"$USB/.lesson3-backup-volume"
+  for stream in daily weekly monthly; do set_due_record "$stream" '2026-12-09T21:00:00Z'; done
+  printf '11111111-1111-1111-1111-111111111111\n' | tee "$SANDBOX/disk/.lesson3-installation" >"$USB/.lesson3-installation"
+}
+prepare_hourly
+run_hourly
+check 'hourly, without Navigator: nothing is asked of the database' 'expected no docker call' \
+  "$([[ $EXIT == 0 && "$CALLS" != *docker* && "$(nav_record disk .lastAttempt.outcome)" == notInstalled ]] && echo 0 || echo 1)"
+navigator_backup "$good"
+run_hourly
+navigator_backup 20261209T140000Z
+run_hourly
+check "hourly: each new Navigator file is copied though our own backup is not due" 'expected two copies and no dump' \
+  "$([[ $EXIT == 0 && "$CALLS" != *pg_dump* && "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age navigator-20261209T140000Z.tar.gz.age" &&
+    "$(nav_names "$USB")" == "$(nav_names "$SANDBOX/disk")" ]] && echo 0 || echo 1)"
+cp "$SANDBOX/repo/out/ops/backup/disk/daily.json" "$SANDBOX/daily-before"
+navigator_backup 20261209T150000Z
+rm "$SANDBOX/navigator/navigator-20261209T150000Z.tar.gz"
+run_hourly
+check "hourly: Navigator's failure changes neither the exit status nor our own record" 'expected exit 0 and an identical record' \
+  "$([[ $EXIT == 0 && "$(nav_record disk .lastAttempt.outcome)" == failure ]] && cmp -s "$SANDBOX/daily-before" "$SANDBOX/repo/out/ops/backup/disk/daily.json" && echo 0 || echo 1)"
+navigator_backup 20261209T160000Z
+run_hourly "$SANDBOX/usb/away"
+check 'hourly, USB drive away: neutral for USB, and the last copy is kept in its record' 'expected notConnected with the newest file known' \
+  "$([[ $EXIT == 0 && "$(nav_record usb '"\(.lastAttempt.outcome) \(.lastSuccess.filename) \(.newest.createdAt)"')" == \
+    'notConnected navigator-20261209T140000Z.tar.gz.age 2026-12-09T16:00:00Z' && "$(nav_record disk .lastAttempt.outcome)" == success &&
+    ! -e "$SANDBOX/usb/away" ]] && echo 0 || echo 1)"
+navigator_backup 20261209T170000Z
+printf '22222222-2222-2222-2222-222222222222\n' >"$USB/.lesson3-installation"
+before="$(nav_names "$USB")"
+run_hourly
+check "hourly: another school's drive never receives Navigator's file" 'expected a destination failure and an unchanged drive' \
+  "$([[ $EXIT == 0 && "$(nav_record usb .lastAttempt.stage)" == destination && "$(nav_names "$USB")" == "$before" ]] && echo 0 || echo 1)"
+prepare_hourly; navigator_backup "$good"
+offsite_stub
+TEST_ONLINE=1 run_hourly
+check "hourly, with an off-site copy due: Navigator's file reaches the disk and USB, never the store" "$OUTPUT" \
+  "$([[ $EXIT == 0 && "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age" && "$(nav_names "$USB")" == "navigator-$good.tar.gz.age" &&
+    -z "$(find "$SANDBOX/cloud" "$SANDBOX/repo/out/ops/backup/offsite" -iname '*navigator*')" ]] &&
+    compgen -G "$SANDBOX/cloud/store/daily/*.dump.age" >/dev/null && compgen -G "$SANDBOX/cloud/store/monthly/*.dump.age" >/dev/null &&
+    ! grep '^rclone' "$SANDBOX/calls" | grep -qi navigator && echo 0 || echo 1)"
 
 echo
 printf 'backup status: %d passed, %d failed\n' "$pass" "$fail"

@@ -16,6 +16,10 @@ ln -s "$tmp/disk/daily/$backup" "$tmp/disk/daily/alias-20261130T070000Z.dump.age
 mkdir "$tmp/disk/daily/folder-20261130T070000Z.dump.age"
 printf archive >"$tmp/disk/daily/not-a-dated-backup.dump.age"
 printf archive >"$tmp/disk/daily/lesson3..old-20261130T070000Z.dump.age"
+# Copies of Classroom Navigator's backup are not ours to list, check or restore.
+navigator=navigator-20261130T070000Z.tar.gz.age
+mkdir "$tmp/disk/navigator"
+printf archive | tee "$tmp/disk/navigator/$navigator" >"$tmp/disk/navigator/$backup"
 printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$tmp/disk/school-recovery-key.age"
 secret='a school test password'
 cat >"$tmp/scripts/backup-db.sh" <<'STUB'
@@ -88,6 +92,7 @@ for frame in 'unknown\n' 'backup-now extra\n' 'list\nextra\n' 'l\000ist\n' \
   "check /tmp/$backup\n%s\n" "check disk/../$backup\n%s\n" \
   "check disk/daily/$backup extra\n%s\n" "check $id\n%s\nextra\n" \
   "check $id\n%s" "check $id\n%s\r\n" \
+  "check disk/navigator/$navigator\n%s\n" "check disk/navigator/$backup\n%s\n" \
   'check disk/daily/lesson3-20261130T080000Z.dump.age\n%s\n'; do
   run refused < <(printf '%b' "${frame//%s/$secret}")
 done

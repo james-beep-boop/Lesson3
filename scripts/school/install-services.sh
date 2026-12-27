@@ -285,6 +285,12 @@ if [[ -n "$login" ]]; then
     usermod -aG docker -- "$login"
     echo "install-services: added $login to the docker group."
   fi
+  # Classroom Navigator's installer makes this group. Its members may read Navigator's own backups, which
+  # backup-db.sh copies. A service reads its login's groups each time it starts.
+  if [[ "$login_groups" != *" ares-backup "* ]] && getent group ares-backup >/dev/null; then
+    usermod -aG ares-backup -- "$login"
+    echo "install-services: added $login to the ares-backup group."
+  fi
 fi
 for unit in "${units[@]}"; do
   contents="$header"$'\n'

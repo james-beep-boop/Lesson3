@@ -218,11 +218,14 @@ expect 403 --config - --header 'Content-Type: application/json' --data "$body" "
 mkdir "$scratch/school"
 bash "$root/scripts/test-backup-status.sh" --offsite-store \
   "$scratch/school" "${base##*:}" "$BACKUP_STORE_DIR/$id_c" <<<"$code"
+# Its school had a Classroom Navigator backup throughout. No upload to the store may have named it.
+if [[ -n "$(find "$BACKUP_STORE_DIR" -iname '*navigator*')" ]]; then fail "Classroom Navigator's backup is in the store"; fi
 bash "$root/scripts/test-restore-db.sh" --offsite-store "$scratch/school" "$id_c"
 upload_log | jq -es --arg id "$id_c" '
   all(.[]; .bytes <= 100000000) and
   any(.[]; .installationId == $id and .bytes == 90000000)
 ' >/dev/null
 store_log=$("${compose[@]}" logs --no-log-prefix store)
+if grep -Fqi navigator <<<"$store_log"; then fail "the store was asked about Classroom Navigator's backup"; fi
 if grep -Fq -- "$code" <<<"$store_log"; then fail 'the enrolment code escaped into store logs'; fi
 echo 'Backup store integration test passed.'

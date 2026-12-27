@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import { decodeCachedJson } from '../generator/cacheCodecs'
 import { KENYA_TIME_ZONE } from './formatDate'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from './productName'
 import { mb } from './systemFacts'
 import { nairobiDay } from './termDates'
 
@@ -40,7 +41,7 @@ export interface BackupStatement {
     | 'contact'
     | 'recoveryKey'
     | 'restore'
-    | `${BackupDestination}:${'freshness' | 'routine' | 'lastAttempt'}`
+    | `${BackupDestination}:${'freshness' | 'routine' | 'lastAttempt' | 'navigator'}`
   label: string
   state: StatementState
   value: Text
@@ -202,6 +203,65 @@ const isLegacyRecord = (value: unknown): value is LegacyRecord =>
   isBounded(value.filename, 512) &&
   Number.isSafeInteger(value.encryptedBytes) &&
   (value.encryptedBytes as number) > 0
+
+const NAVIGATOR_STAGES = [...FAILURE_STAGES, 'access', 'source'] as const
+
+interface NavigatorFailure {
+  at: string
+  stage: (typeof NAVIGATOR_STAGES)[number]
+  reason: string
+}
+
+/**
+ * `navigator.json`: the copy of Classroom Navigator's own backup (issue 1331), on the disk and the USB
+ * drive only. `newest` is what Navigator said about its backups when `backup-db.sh` last looked.
+ */
+interface NavigatorRecord {
+  version: 1
+  stream: 'navigator'
+  lastSuccess: {
+    completedAt: string
+    filename: string
+    createdAt: string
+    sizeBytes: number
+  } | null
+  lastAttempt:
+    | { at: string; outcome: 'success' | 'notConnected' | 'notInstalled' }
+    | ({ outcome: 'failure' } & NavigatorFailure)
+  lastFailure: NavigatorFailure | null
+  newest: { createdAt: string | null; lastError: string | null } | null
+}
+
+const isNavigatorFailure = (value: unknown): value is NavigatorFailure =>
+  isObject(value) &&
+  isIsoUtcSeconds(value.at) &&
+  NAVIGATOR_STAGES.includes(value.stage as NavigatorFailure['stage']) &&
+  typeof value.reason === 'string' &&
+  value.reason.length <= 1_024
+
+const isNavigatorRecord = (value: unknown): value is NavigatorRecord => {
+  if (!isObject(value) || value.version !== 1 || value.stream !== 'navigator') return false
+  const { lastSuccess, lastAttempt, lastFailure, newest } = value
+  return (
+    (lastSuccess === null ||
+      (isObject(lastSuccess) &&
+        isIsoUtcSeconds(lastSuccess.completedAt) &&
+        isIsoUtcSeconds(lastSuccess.createdAt) &&
+        isBounded(lastSuccess.filename, 512) &&
+        Number.isSafeInteger(lastSuccess.sizeBytes) &&
+        (lastSuccess.sizeBytes as number) > 0)) &&
+    isObject(lastAttempt) &&
+    isIsoUtcSeconds(lastAttempt.at) &&
+    (lastAttempt.outcome === 'failure'
+      ? isNavigatorFailure(lastAttempt)
+      : ['success', 'notConnected', 'notInstalled'].includes(lastAttempt.outcome as string)) &&
+    (lastFailure === null || isNavigatorFailure(lastFailure)) &&
+    (newest === null ||
+      (isObject(newest) &&
+        (newest.createdAt === null || isIsoUtcSeconds(newest.createdAt)) &&
+        (newest.lastError === null || isBounded(newest.lastError, 1_024))))
+  )
+}
 
 const JOURNAL_STATES = [
   'staging',
@@ -940,6 +1000,8 @@ interface DestinationEvidence {
   kind: BackupDestination
   records: StreamRecord[]
   legacy: LegacyRecord | null
+  /** Never for `remote`: Navigator's file holds learners' names and marks. */
+  navigator: NavigatorRecord | null
 }
 
 /** Old files are relocated once by backup-db.sh. The app reads one directory layout only. */
@@ -947,7 +1009,7 @@ export async function collectBackupEvidence(settings: BackupSettings) {
   const [destinations, journal, setup] = await Promise.all([
     Promise.all(
       BACKUP_DESTINATIONS.map(async (kind) => {
-        const [files, legacy] = await Promise.all([
+        const [files, legacy, navigator] = await Promise.all([
           Promise.all(
             BACKUP_STREAMS.map(async (stream) => {
               const record = await read(
@@ -958,8 +1020,16 @@ export async function collectBackupEvidence(settings: BackupSettings) {
             }),
           ),
           read(join(BACKUP_RECORD_DIR, kind, 'backup-status.json'), isLegacyRecord),
+          kind === 'remote'
+            ? null
+            : read(join(BACKUP_RECORD_DIR, kind, 'navigator.json'), isNavigatorRecord),
         ])
-        return { kind, records: files.filter((r): r is StreamRecord => r !== null), legacy }
+        return {
+          kind,
+          records: files.filter((r): r is StreamRecord => r !== null),
+          legacy,
+          navigator,
+        }
       }),
     ),
     readRestoreJournal(),
@@ -997,6 +1067,122 @@ const isSetupReceipt = (value: unknown): value is SetupReceipt =>
   isIsoUtcSeconds(value.completedAt)
 
 const PER_DESTINATION = new Set<BackupStatement['key']>(['freshness', 'routine', 'lastAttempt'])
+
+const NAVIGATOR_MAX_AGE_MS = 2 * DAY_MS
+const ASK_TECHNICIAN = 'Ask the ARES technician.'
+
+/** Why the last copy of Navigator's backup failed, in words for the school. */
+function navigatorFailureWords(stage: NavigatorFailure['stage'], kind: BackupDestination): string {
+  switch (stage) {
+    case 'access':
+      return `${PRODUCT_NAME}'s backup can't read ${CLASSROOM_APP_NAME}'s backups. ${ASK_TECHNICIAN}`
+    case 'source':
+      return `${CLASSROOM_APP_NAME}'s newest backup file is missing or damaged. ${ASK_TECHNICIAN}`
+    case 'space':
+      return kind === 'usb'
+        ? `The backup drive is nearly full. ${ASK_TECHNICIAN}`
+        : `The server disk is nearly full. ${ASK_TECHNICIAN}`
+    default:
+      return `${CLASSROOM_APP_NAME}'s backup could not be copied. ${ASK_TECHNICIAN}`
+  }
+}
+
+/**
+ * One line per destination for the copy of Classroom Navigator's backup, and none on a server without
+ * Navigator. Problems are in the line itself, not under "More", so nobody has to open it to see them.
+ *
+ * ⚑ NAVIGATOR'S AGE IS JUDGED AT THE MOMENT THE SERVER LAST LOOKED, NOT NOW. After a weekend with the
+ * server off, "has not made a backup" would otherwise show before our own hourly job had looked again.
+ * The newest look counts for every line: a record for a USB drive no longer in use says nothing about today.
+ */
+function navigatorEvidence(destinations: DestinationEvidence[]): {
+  statements: BackupStatement[]
+  technical: BackupStatus['technical']
+} {
+  const found = destinations.flatMap(({ kind, navigator }) =>
+    navigator ? [{ kind, record: navigator }] : [],
+  )
+  const statements: BackupStatement[] = []
+  const technical: BackupStatus['technical'] = []
+  if (!found.length) return { statements, technical }
+  const { lastAttempt: look, newest } = found.reduce((a, b) =>
+    b.record.lastAttempt.at > a.record.lastAttempt.at ? b : a,
+  ).record
+  if (look.outcome === 'notInstalled') return { statements, technical }
+
+  const warnings: { state: StatementState; text: Text }[] = []
+  const lastError = newest?.lastError?.replace(/\s+/g, ' ').trim()
+  if (lastError)
+    warnings.push({
+      state: 'failed',
+      text: [` ${CLASSROOM_APP_NAME}'s last backup failed: ${lastError.replace(/\.$/, '')}.`],
+    })
+  if (
+    newest?.createdAt &&
+    Date.parse(look.at) - Date.parse(newest.createdAt) > NAVIGATOR_MAX_AGE_MS
+  )
+    warnings.push({
+      state: 'attention',
+      text: [
+        ` ${CLASSROOM_APP_NAME} has not made a backup since `,
+        { at: newest.createdAt, dayOnly: true },
+        '. Leave the server on at lunchtime, or ask the ARES technician.',
+      ],
+    })
+
+  for (const { kind, record } of found) {
+    const { lastAttempt: attempt, lastSuccess: copy } = record
+    if (attempt.outcome === 'notInstalled') continue
+    const place = kind === 'disk' ? 'Disk' : 'USB'
+    const problems = [
+      ...(attempt.outcome === 'failure'
+        ? [
+            {
+              state: 'failed' as const,
+              text: [` The last try failed. ${navigatorFailureWords(attempt.stage, kind)}`],
+            },
+          ]
+        : []),
+      ...warnings,
+    ]
+    statements.push({
+      key: `${kind}:navigator`,
+      label: `${place} copy of ${CLASSROOM_APP_NAME}`,
+      state: problems.some(({ state }) => state === 'failed')
+        ? 'failed'
+        : problems.length
+          ? 'attention'
+          : copy
+            ? 'ok'
+            : 'unknown',
+      value: [
+        ...(copy
+          ? [`${CLASSROOM_APP_NAME}: last copy `, { at: copy.completedAt }, '.']
+          : [`${CLASSROOM_APP_NAME}: no copy yet.`]),
+        ...problems.flatMap(({ text }) => text),
+      ],
+      detail: copy
+        ? [`This copy holds ${CLASSROOM_APP_NAME}'s work up to `, { at: copy.createdAt }, '.']
+        : undefined,
+    })
+    if (copy)
+      technical.push({
+        label: `${place}: ${CLASSROOM_APP_NAME}: last copy`,
+        value: `made by ${CLASSROOM_APP_NAME} ${kenyaTime(copy.createdAt)}; copied ${kenyaTime(copy.completedAt)}; ${copy.filename}, ${mb(copy.sizeBytes)}`,
+      })
+    technical.push({
+      label: `${place}: ${CLASSROOM_APP_NAME}: last attempt`,
+      value: `${kenyaTime(attempt.at)}: ${
+        attempt.outcome === 'failure'
+          ? `failure at ${attempt.stage}: ${attempt.reason}`
+          : attempt.outcome === 'notConnected'
+            ? 'not connected'
+            : attempt.outcome
+      }`,
+    })
+  }
+  return { statements, technical }
+}
 
 /** Each destination has its own finding: a fresh disk never hides an overdue USB. */
 function deriveDestinationBackupStatus(
@@ -1068,6 +1254,9 @@ function deriveDestinationBackupStatus(
     }
     technical.push(...result.technical.map((row) => ({ ...row, label: `${label}: ${row.label}` })))
   }
+  const navigator = navigatorEvidence(destinations)
+  statements.push(...navigator.statements)
+  technical.push(...navigator.technical)
   statements.push(
     ...common.statements.filter((s) => s.key !== 'restore' && !PER_DESTINATION.has(s.key)),
   )

@@ -2993,6 +2993,16 @@ dates and charts come later.
     `.lesson3-backup-volume` sentinel, and retain its mount identity through the copy. An unsafe
     mount or a missing sentinel on a mounted drive is an error. A drive only protects against fire
     or theft when someone takes it away from the server.
+  - **Classroom Navigator's backup (2026-12-27, #1331).** After its own copies, and at each hourly timer
+    run even when none of ours is due, `backup-db.sh` copies Navigator's newest backup, named by
+    `/var/lib/ares-cbe-backup/latest.json`, to `navigator/<name>.age` on the server disk and the USB
+    drive. It is encrypted to the same recipients and the newest `BACKUP_NAVIGATOR_KEEP` (default 7) are
+    kept. The file holds learners' names and marks, so it never goes off-site or to a `remote`
+    destination. Navigator's folder is read only and untrusted: exact file name, plain files, no links,
+    and size and SHA-256 checked on the bytes that are encrypted. **Our own success never depends on
+    it:** the result has its own record (`out/ops/backup/<disk|usb>/navigator.json`) and its own line on
+    the Backups page, and changes neither our records nor the exit status. Our listing, pruning and
+    restore never touch `navigator/`.
   - **One installation per destination:** `.lesson3-installation` at the destination root holds the
     installation UUID read through Postgres. Missing or invalid database identity prevents writes.
     First use adopts an unmarked destination, including existing older Lesson3 backups. A foreign,

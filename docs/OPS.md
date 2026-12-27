@@ -161,6 +161,41 @@ Once the school has set up backups, each new backup can be opened by two keys: A
 the **school's recovery key**, which is locked with the backup password on the recovery sheet. The
 locked school key is saved beside the backups as `school-recovery-key.age`.
 
+### Classroom Navigator's backups
+<a id="classroom-navigators-backups"></a>
+
+Classroom Navigator makes its own backup file on the same server. After each of our backups, and once
+an hour while the server is on, Content Manager looks for a new one. It locks the file with the same
+keys as our backups and saves it in a folder named `navigator`, on the server's disk and on the USB
+drive. One USB drive and one backup password then cover both programs. The newest seven copies are kept
+in each place.
+
+The file holds learners' names and marks. It never goes to an online store.
+
+**Manage → Backups** shows a line for each place, such as "Classroom Navigator: last copy …". There is
+no line when Classroom Navigator is not on the server. If this copy fails, our own backup still counts.
+
+| The line says | What to do |
+| --- | --- |
+| Content Manager's backup can't read Classroom Navigator's backups. | The backup login is not yet in Classroom Navigator's group. This happens when Content Manager was installed first. Follow the steps under this table. |
+| Classroom Navigator has not made a backup since … | It makes its backups at 13:00 and 23:30, and after the server starts if it missed one. Leave the server on at lunchtime. If the date stays old, check Classroom Navigator. |
+| Classroom Navigator's last backup failed: … | The problem is in Classroom Navigator. The rest of the line is its own message. |
+| Classroom Navigator's newest backup file is missing or damaged. | Wait for its next backup. If the line stays, check Classroom Navigator. |
+| The server disk is nearly full, or the backup drive is nearly full. | Ask ARES at MarkK@AresEducation.org before you delete anything. |
+
+**To let the backup read Classroom Navigator's files,** run the services script once more, from the
+installation folder. Use the login that owns the backups:
+
+```bash
+cd /srv/content-manager
+BACKUP_LOGIN=replace-with-desktop-login
+sudo scripts/school/install-services.sh --school --backups --backup-timer --updates --backup-login "$BACKUP_LOGIN"
+```
+
+It is safe to run again. It writes the same services as before and adds the login to the group
+`ares-backup`. **What you should see:** a line that says it added the login to the `ares-backup` group.
+The next hourly backup uses the new group. Then the line on **Manage → Backups** shows a new copy.
+
 ### Which key opens a backup
 
 Open **Manage → Backups** and read the **School recovery key** line. It shows how the server locks
@@ -733,6 +768,36 @@ makes a backup of it first.
 see where it stopped, then `scripts/restore-db.sh --resume` to finish it safely. Only one recovery can
 run at a time.
 
+### Restore Classroom Navigator's backup
+<a id="restore-classroom-navigators-backup"></a>
+
+Restoring Content Manager never touches Classroom Navigator's data. To put back Classroom Navigator's
+data, first unlock one of its files. Then follow Classroom Navigator's own restore steps.
+
+1. Plug in the backup drive. Sign in on the server as the login that owns the backups.
+2. Open the `navigator` folder on the drive (or in the disk backup folder, normally
+   `/var/lib/lesson3-backups/navigator`). Pick a file. The date and time in its name are in UTC, three
+   hours behind Kenya.
+3. Unlock the file into your home folder. Change the first two lines to the real backup folder and file
+   name:
+
+   ```bash
+   BACKUPS=/media/lesson3-backup/lesson3-backups
+   FILE=navigator-20261227T100000Z.tar.gz
+   (umask 077 && age -d -i "$BACKUPS/school-recovery-key.age" -o "$HOME/$FILE" "$BACKUPS/navigator/$FILE.age") \
+     && echo "The file is ready: $HOME/$FILE"
+   ```
+
+   Type the backup password when it asks. **What you should see:** `The file is ready`, and the file's
+   place. If you see an error instead, delete the new file in your home folder, because it may be
+   incomplete. Check the password, or pick another file.
+4. Follow Classroom Navigator's own restore steps with that `.tar.gz` file.
+5. The unlocked file holds learners' names and marks. Delete it from your home folder when Classroom
+   Navigator works again.
+
+A copy made before the current school key was set up needs a different key: see
+[Which key opens a backup](#which-key-opens-a-backup).
+
 ## Prepare a machine for another school
 <a id="preparing-a-machine-for-another-school--give-it-its-own-installation-id"></a>
 
@@ -1181,6 +1246,8 @@ with sudo, from the installation folder, in place of the command in step 4 of
 [Preparing an ARES image](#preparing-an-ares-image), and before first boot. The script adds the
 login to the `docker` group. The browser jobs, timer backups and the **Start fresh** backup all run
 as that login. First start gives the login ownership of the private `.env` and `out/ops`.
+When Classroom Navigator is already installed, the script also adds the login to its `ares-backup` group,
+so the backup can copy Navigator's files. If Navigator is installed later, run the same command again.
 
 ```bash
 cd /srv/content-manager
@@ -1865,6 +1932,7 @@ Change the retention defaults in `.env`.
 | Weekly | 1 (`BACKUP_DISK_WEEKLY_KEEP`) | 3 (`BACKUP_WEEKLY_KEEP`) |
 | Monthly | 1 (`BACKUP_DISK_MONTHLY_KEEP`) | 3 (`BACKUP_MONTHLY_KEEP`) |
 | One older monthly copy, up to 183 days old | `BACKUP_DISK_LONG_KEEP_DAYS` | `BACKUP_LONG_KEEP_DAYS` |
+| Classroom Navigator's backups (never online) | 7 (`BACKUP_NAVIGATOR_KEEP`) | 7 on USB (the same setting) |
 | Pre-update | Latest 1 (`BACKUP_DISK_PREMIGRATE_KEEP`) | 90 days (`BACKUP_PREMIGRATE_RETENTION_DAYS`) |
 
 After keeping the newest monthly copies, the script keeps the oldest remaining copy within the
