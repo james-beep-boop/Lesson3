@@ -57,7 +57,7 @@ async function readSetupProgress(payload: Payload, settings: SystemSetting) {
       ...base,
       cleanupWarnings: prep.cleanupWarnings as CleanupWarning[] | undefined,
       state: failedCount ? 'renderFailed' : pending.size ? 'preparing' : 'ready',
-      progress: teachingMaterialsProgress(done, total, Date.now() - Date.parse(prep.startedAt)),
+      progress: teachingMaterialsProgress(done, total),
       done,
       total,
     } as const
