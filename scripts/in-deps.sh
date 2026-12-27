@@ -154,6 +154,8 @@ fi
 #     guard already exists for.
 #   - `scripts/restore-db.sh` (2026-10-21) — the same spec: Manage → System → Backups reads the restore
 #     journal that script writes, across the same mount.
+#   - `deploy/online/compose.template.yaml` (2026-12-27) — `postgresJit.spec.ts`: the release bundle
+#     that school servers run must keep Postgres' `jit=off`, like `docker-compose.yml` (issue 1325).
 # If a spec needs another, add another `:ro` line — one file, never the workspace.
 dev_deps_mounts
 exec docker run --rm \
@@ -162,6 +164,7 @@ exec docker run --rm \
   -v "$PWD/USER_GUIDE.md:/repo/USER_GUIDE.md:ro" \
   -v "$PWD/docs/OPS.md:/repo/docs/OPS.md:ro" \
   -v "$PWD/docker-compose.yml:/repo/docker-compose.yml:ro" \
+  -v "$PWD/deploy/online/compose.template.yaml:/repo/deploy/online/compose.template.yaml:ro" \
   -v "$PWD/scripts/backup-db.sh:/repo/scripts/backup-db.sh:ro" \
   -v "$PWD/scripts/restore-db.sh:/repo/scripts/restore-db.sh:ro" \
   -v "$PWD/scripts/test-restore-db-stack.sh:/repo/scripts/test-restore-db-stack.sh:ro" \

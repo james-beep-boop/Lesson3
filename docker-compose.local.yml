@@ -46,6 +46,9 @@ services:
     #     `pg_blocking_pids`.
     command:
       - postgres
+      # Replaces the base file's command, so repeat its jit=off (issue 1325): local timing must match schools.
+      - -c
+      - jit=off
       - -c
       - idle_in_transaction_session_timeout=120000
       - -c

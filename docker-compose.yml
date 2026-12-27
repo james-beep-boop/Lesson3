@@ -130,6 +130,13 @@ services:
     # Pin the current PostgreSQL 16 patch and its multi-architecture index. Major upgrades require a
     # dump/restore rehearsal; patch refreshes are deliberate changes rather than a moving tag.
     image: postgres:16.16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    # ⚑ jit=off (issue 1325). Payload's queries for presentations and lesson plans are large (many
+    # nested arrays), and once the tables hold a full grade their cost estimate passes
+    # jit_above_cost, so PostgreSQL compiles every such query before running it. That costs more than
+    # it saves: Mark's image test (2026-12-27) loaded 522 of 771 presentations in 54 minutes with JIT
+    # on, and the whole import in 7 minutes with it off. docker-compose.local.yml replaces this
+    # command and must keep jit=off too; tests/unit/postgresJit.spec.ts pins this one.
+    command: ['postgres', '-c', 'jit=off']
     restart: unless-stopped
     logging: *default-logging
     environment:

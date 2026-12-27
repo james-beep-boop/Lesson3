@@ -136,7 +136,7 @@ stack() { # stack <name>
   CONTAINERS+=("$pg")
   docker run -d --name "$pg" --memory 512m --cpus 1 --tmpfs /var/lib/postgresql/data:rw \
     -e POSTGRES_USER=lesson3 -e POSTGRES_PASSWORD=bench -e POSTGRES_DB=lesson3 \
-    "$PG_IMAGE" >/dev/null
+    "$PG_IMAGE" -c jit=off >/dev/null
   local i
   # Over TCP: during initdb the image runs a socket-only temporary server that would answer early.
   for i in $(seq 60); do
