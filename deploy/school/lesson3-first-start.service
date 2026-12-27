@@ -4,13 +4,18 @@ Requires=docker.service
 After=docker.service
 RequiresMountsFor=/srv/lesson3
 ConditionPathExists=!/srv/lesson3/.env
+StartLimitIntervalSec=0
 
 [Service]
-Type=oneshot
+Type=exec
+RemainAfterExit=yes
 # scripts/school/install-services.sh puts the real installation folder in every path in this file.
 Environment=LESSON3_INSTALL_DIR=/srv/lesson3
 ExecStart=/srv/lesson3/scripts/school/first-start.sh
 TimeoutStartSec=15min
+Restart=on-failure
+RestartSec=30s
+RestartPreventExitStatus=78
 
 [Install]
 WantedBy=multi-user.target

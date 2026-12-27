@@ -22,6 +22,7 @@ hardware_pattern='^(dmi:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|mac:[0-9a-f]{2
 mkdir -p "$ops" out/resource-library
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" | tee -a "$ops/first-start.log"; }
 fail() { log "$*" >&2 || true; exit 1; }
+fail_permanent() { log "$* Automatic retries have stopped. A technician must fix this." >&2 || true; exit 78; }
 trap 'fail "First start stopped at line $LINENO. Check this installation and run the boot service again."' ERR
 exec 9>.first-start.lock
 flock 9
@@ -102,14 +103,14 @@ wait_for_postgres() {
   local expected="$1" container mount
   container="$(compose ps --all -q postgres 2>/dev/null)" || fail "Cannot find the Postgres container."
   if [[ -z "$container" ]]; then
-    quiet_compose up -d --no-build --pull never --wait --wait-timeout 90 postgres \
+    quiet_compose up -d --no-build --pull never --wait --wait-timeout 600 postgres \
       || fail "Postgres did not start. Check Docker on this server."
     container="$(compose ps --all -q postgres 2>/dev/null)" || fail "Cannot find the Postgres container."
   fi
   mount="$(postgres_mount "$container")" || fail "Cannot check the volume attached to Postgres."
-  [[ "${mount%%|*}" == "$expected" ]] || fail "Postgres is attached to an unexpected database volume."
+  [[ "${mount%%|*}" == "$expected" ]] || fail_permanent "Postgres is attached to an unexpected database volume. Check the .env volume setting and ask your technician to restore the expected database volume."
   if [[ "$mount" != *'|healthy' ]]; then
-    quiet_compose start --wait --wait-timeout 90 postgres || fail "Postgres did not become ready."
+    quiet_compose up -d --no-build --pull never --wait --wait-timeout 600 postgres || fail "Postgres did not become ready after 10 minutes. Check Docker and the database disk."
   fi
 }
 
@@ -173,7 +174,7 @@ finish_start() {
 
   if [[ -n "$previous" && ! -f "$pending/previous.env" ]]; then
     [[ -f .env && "$(key LESSON3_PGDATA_VOLUME .env)" == "$previous" ]] \
-      || fail "The previous database's .env is missing. Recover it before starting Lesson3."
+      || fail_permanent "The previous database's .env is missing. Ask your technician to recover it before starting Lesson3."
     quiet_compose stop app postgres || fail "Cannot stop the previous Lesson3 installation."
     mv -T .env "$pending/previous.env"
     sync -f .
@@ -182,7 +183,7 @@ finish_start() {
     local volumes
     volumes="$(list_volumes)" || exit 1
     if grep -Fxq -e "$volume" -e "$(cache_volume "$volume")" <<<"$volumes"; then
-      fail "A database or cache volume already exists without its .env. Recover its settings before starting Lesson3."
+      fail_permanent "A database or cache volume already exists without its .env. Ask your technician to recover its settings before starting Lesson3."
     fi
     LESSON3_URL=http://ares.local:3001 LESSON3_SCHOOL_VOLUME="$volume" \
       ./install.sh --prepare-only >/dev/null 2>&1 || fail "Could not prepare the school's .env."
@@ -213,7 +214,7 @@ finish_start() {
 
   # This is the only path that can switch a Postgres container to a different volume. It is
   # still private while migrations mint the Installation ID and we bind it to the saved hardware.
-  quiet_compose up -d --no-build --pull never --wait --wait-timeout 90 postgres \
+  quiet_compose up -d --no-build --pull never --wait --wait-timeout 600 postgres \
     || fail "Postgres did not start. The saved settings will be used on the next attempt."
   wait_for_postgres "$volume"
   quiet_compose run --rm --no-deps -T --pull never migrate || fail "Database setup did not finish."
@@ -267,7 +268,7 @@ fi
 [[ -f .env && "$(key LESSON3_APP_RESTART .env)" == on-failure ]] \
   || fail "An existing .env belongs to an installation outside this first-start process."
 volume="$(key LESSON3_PGDATA_VOLUME .env)"
-[[ "$volume" =~ $volume_pattern ]] || fail "The .env names an unexpected database volume."
+[[ "$volume" =~ $volume_pattern ]] || fail_permanent "The .env names an unexpected database volume. Ask your technician to correct .env."
 [[ "$(key LESSON3_ARTIFACT_VOLUME .env)" == "$(cache_volume "$volume")" ]] \
   || fail "The .env names an unexpected render cache volume."
 # ⚑ AN UPDATE OR A GO-BACK THAT STOPPED THE APP IS FINISHED BY ITS OWN COMMAND, NEVER BY A REBOOT (#848).
@@ -286,7 +287,7 @@ for journal in .update-pending .go-back-pending; do
 done
 prepare_backups
 volumes="$(list_volumes)" || exit 1
-grep -Fxq "$volume" <<<"$volumes" || fail "The database volume in .env is missing."
+grep -Fxq "$volume" <<<"$volumes" || fail_permanent "The database volume in .env is missing. Ask your technician to restore the database volume or correct .env."
 wait_for_postgres "$volume"
 
 # If the approved operation stopped the app, the browser cannot safely take over yet. Resume on

@@ -17,6 +17,17 @@ bundle="$tmp/lesson3-deploy"
 for file in "$root/deploy/school/"*; do cmp "$file" "$bundle/scripts/school/${file##*/}"; done
 grep -Fxq 'ConditionPathExists=!/srv/lesson3/.env' "$bundle/scripts/school/lesson3-first-start.service"
 grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/school/lesson3-school-boot.service"
+grep -Fxq 'Restart=on-failure' "$bundle/scripts/school/lesson3-school-boot.service"
+grep -Fxq 'RestartSec=30s' "$bundle/scripts/school/lesson3-school-boot.service"
+grep -Fxq 'StartLimitIntervalSec=0' "$bundle/scripts/school/lesson3-school-boot.service"
+grep -Fxq 'RestartPreventExitStatus=78' "$bundle/scripts/school/lesson3-school-boot.service"
+grep -Fxq 'Restart=on-failure' "$bundle/scripts/school/lesson3-first-start.service"
+grep -Fxq 'RestartSec=30s' "$bundle/scripts/school/lesson3-first-start.service"
+grep -Fxq 'StartLimitIntervalSec=0' "$bundle/scripts/school/lesson3-first-start.service"
+grep -Fxq 'RestartPreventExitStatus=78' "$bundle/scripts/school/lesson3-first-start.service"
+if rg -n --glob '!test-first-start.sh' '(^|[[:space:]])start[[:space:]].*--wait' "$root/deploy" "$root/scripts"; then
+  fail 'Docker Compose start must not use --wait'
+fi
 [[ -x "$bundle/scripts/school/backup-job.sh" ]]
 [[ -x "$bundle/scripts/school/update-job.sh" ]]
 grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-update-jobs.socket"
@@ -73,12 +84,14 @@ case "$*" in
     if [[ -f "$state/mounted" ]]; then echo postgres-container; fi ;;
   'inspect '*)
     if [[ "$fault" == wrong-mount ]]; then echo 'someone-elses-volume|healthy'
+    elif [[ "$fault" == delayed-postgres && ! -f "$state/postgres-healthy" ]]; then echo "$(<"$state/mounted")|starting"
     else printf '%s|healthy\n' "$(<"$state/mounted")"; fi ;;
-  'compose up -d --no-build --pull never --wait --wait-timeout 90 postgres')
+  'compose up -d --no-build --pull never --wait --wait-timeout 600 postgres')
     test_volume="$(volume)"
     [[ -n "$test_volume" ]]
     mkdir -p "$state/volumes/$test_volume"
     printf '%s\n' "$test_volume" >"$state/mounted"
+    [[ "$fault" != delayed-postgres ]] || touch "$state/postgres-healthy"
     if [[ "$fault" == postgres-up ]]; then
       cat .env >&2 # Simulate a diagnostic that includes secret values.
       exit 1
@@ -173,6 +186,13 @@ refused() {
   if "$@" >mock/output 2>&1; then fail "unexpected success ($reason)"; fi
   grep -Fq "$reason" mock/output || fail "the error did not mention $reason"
 }
+refused_with_status() {
+  local reason="$1" expected="$2" status=0
+  shift 2
+  "$@" >mock/output 2>&1 || status=$?
+  [[ "$status" == "$expected" ]] || fail "expected exit status $expected, got $status ($reason)"
+  grep -Fq "$reason" mock/output || fail "the error did not mention $reason"
+}
 new_hardware() { printf '%s\n' "$new_id" >"$LESSON3_SYS_DIR/class/dmi/id/product_uuid"; }
 secret() { sed -n "s/^$1=//p" "${2:-.env}"; }
 no_secret() {
@@ -204,6 +224,13 @@ boot
 cmp .env "$tmp/first.env"
 cmp out/ops/first-start.log "$tmp/first.log"
 no_start_or_stop
+
+# An existing container can still be starting after boot. Compose up --wait waits for its health.
+rm -f mock/app-running mock/postgres-healthy
+: >mock/calls
+TEST_FAULT=delayed-postgres boot
+grep -Fxq 'compose up -d --no-build --pull never --wait --wait-timeout 600 postgres' mock/calls
+[[ -f mock/postgres-healthy && -f mock/app-running ]] || fail 'the boot did not wait for Postgres to become healthy'
 
 cat >"$tmp/bin/id" <<'STUB'
 #!/usr/bin/env bash
@@ -400,7 +427,11 @@ for fault in read-database wrong-mount; do
   cp .env "$tmp/protected.env"
   new_hardware
   : >mock/calls
-  TEST_FAULT="$fault" refused 'database' ./scripts/school/first-start.sh
+  if [[ "$fault" == wrong-mount ]]; then
+    TEST_FAULT="$fault" refused_with_status 'unexpected database volume' 78 ./scripts/school/first-start.sh
+  else
+    TEST_FAULT="$fault" refused 'database' ./scripts/school/first-start.sh
+  fi
   cmp .env "$tmp/protected.env"
   no_start_or_stop
   [[ ! -e .first-start-pending ]]
