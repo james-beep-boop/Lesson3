@@ -327,6 +327,34 @@ dev_deps_mounts() {
   )
 }
 
+# ⚑ THE ONLY LIST OF FILES A UNIT SPEC MAY READ FROM OUTSIDE `app/`. Each entry is mounted read-only
+# at the same path under `/repo` (`LESSON3_REPO_ROOT`) by `scripts/in-deps.sh`, and copied to a temporary
+# folder at the same paths by `.agentd/coder-check.sh`, so the coder's check sees exactly what agentd's
+# check sees. A spec that reads any other repo file fails in both, with ENOENT.
+#
+# ⚑ ONE FILE PER ENTRY, NEVER A FOLDER. A directory mount would put `.git`, and the GITHUB_TOKEN a
+# checkout persists in it, inside a container running third-party dev dependencies. To read another
+# file, add another line here.
+DEV_DEPS_RO_FILES=(
+  .env.example                          # envTemplateParity.spec.ts: the root template
+  USER_GUIDE.md                         # guideParity.spec.ts: the in-app /guide page and this file state the same rules
+  docs/OPS.md                           # guideParity.spec.ts and technicianGuide.spec.ts: the technician's steps
+  docker-compose.yml                    # backupStatusPathParity.spec.ts: the backup path compose mounts
+  scripts/backup-db.sh                  # backupStatusPathParity.spec.ts: writes the backup record
+  scripts/restore-db.sh                 # backupStatusPathParity.spec.ts: writes the restore journal
+  scripts/test-restore-db-stack.sh      # restoreStackScript.spec.ts
+  deploy/online/compose.template.yaml   # postgresJit.spec.ts: the release bundle keeps jit=off (issue 1325)
+)
+
+# The `-v` arguments that mount DEV_DEPS_RO_FILES. Sets an array, as dev_deps_mounts does.
+dev_deps_ro_mounts() {
+  DEV_DEPS_RO_MOUNTS=()
+  local f
+  for f in "${DEV_DEPS_RO_FILES[@]}"; do
+    DEV_DEPS_RO_MOUNTS+=(-v "$PWD/$f:/repo/$f:ro")
+  done
+}
+
 # The compose network is DERIVED, not hardcoded. `lesson3_default` appears in no compose file — it is
 # implicit in the project name, so a `COMPOSE_PROJECT_NAME` override silently breaks a literal.
 # `scripts/deploy.sh` goes to the same trouble for the same reason.
