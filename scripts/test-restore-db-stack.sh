@@ -53,6 +53,7 @@ docker image inspect "$APP_IMAGE" >/dev/null 2>&1 || die "image $APP_IMAGE not f
 docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMAGE not found (see USAGE)"
 # A second installation (its own Postgres cluster and file volume) stands in for a second school site.
 PROJECT2="$PROJECT-site2"
+NOTES_STORE="$PROJECT-notes-store"
 for p in "$PROJECT" "$PROJECT2"; do
   [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$p")" ]] \
     || die "containers already exist under project $p; remove them first (docker compose -p $p down -v)"
@@ -64,6 +65,7 @@ docker build -q -t "$TOOLS_IMAGE" -f "$ROOT/scripts/lib/restore-probe-tools.Dock
 SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 teardown() {
   docker rm -f "$PROJECT-setup-tools" >/dev/null 2>&1 || true
+  docker rm -f "$NOTES_STORE" >/dev/null 2>&1 || true
   T docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TOOLS_IMAGE" \
     docker compose -p "$PROJECT2" down -v --remove-orphans >/dev/null 2>&1 || true
@@ -449,7 +451,6 @@ check "disk restore retains the unit and lesson IDs on plan A and its Official v
   WHERE p.title = 'Probe plan A' AND p.ares_unit_id = 'ARES-U-00000606'
     AND v.meta_unit_id = p.ares_unit_id AND ids.lesson_id = 'ARES-L-00000606'
     AND l.lesson_id = ids.lesson_id;")" 1
-sql postgres 'DROP DATABASE probe_disk_check;' >/dev/null
 restore "" --from "daily/$B1" --into probe_remote_check
 check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "remote restore holds plan A" eq "$(sql probe_remote_check 'SELECT count(*) FROM lesson_plans;')" 1
@@ -651,6 +652,178 @@ OUTPUT="$(site_backup "$SITE/own-backups" 2>&1)"; EXIT=$?
 check "site 2: its own backup folder succeeds" ok_exit
 check "site 2: the second school's pool contains its own encrypted file" eq \
   "$(T2 age -d -i "$SANDBOX/keys/identity" "$SITE/own-backups/files/$HASH.age")" "supporting PDF"
+
+if in_part 1; then
+  say "Notes for later round trip through the real off-site store, disk and USB"
+  # Use the already restored disk drill as the source so the live fixture stays untouched.
+  NOTES_MARKER="learner-name-probe-$INSTALLATION_ID"
+  sql probe_disk_check "
+    UPDATE system_settings SET features_online_school = TRUE;
+    INSERT INTO discussion_topics (title, body, author_id, uid, origin_installation)
+      SELECT 'Off-site topic', 'Shared discussion', id, gen_random_uuid()::text, '$INSTALLATION_ID'
+      FROM users WHERE email = 'probe-admin@restore.test';
+    INSERT INTO messages (sender_id, recipient_id, body, uid, origin_installation)
+      SELECT id, id, 'Shared message', gen_random_uuid()::text, '$INSTALLATION_ID'
+      FROM users WHERE email = 'probe-admin@restore.test';
+    WITH note AS (
+      INSERT INTO feedback_notes (owner_id, client_note_id, ref_plan_id, ref_deck_id, text, written_at, source, posted_topic_id)
+      SELECT u.id, 'offsite-note-probe', p.id, d.id, '$NOTES_MARKER', now(), 'classroom-manager', t.id
+      FROM users u, lesson_plans p, decks d, discussion_topics t
+      WHERE u.email = 'probe-admin@restore.test' AND p.title = 'Probe plan A' AND t.title = 'Off-site topic'
+      RETURNING id
+    )
+    INSERT INTO feedback_notes_tags (\"order\", parent_id, value) SELECT 1, id, 'idea' FROM note;
+    CREATE TABLE feedback_notes_future_text (note_id integer REFERENCES feedback_notes, text text);
+    INSERT INTO feedback_notes_future_text SELECT id, '$NOTES_MARKER-child' FROM feedback_notes;
+    CREATE TABLE _feedback_notes_v (id serial PRIMARY KEY, version_text text);
+    INSERT INTO _feedback_notes_v (version_text) VALUES ('$NOTES_MARKER-version');
+    CREATE TABLE _feedback_notes_v_text (version_id integer REFERENCES _feedback_notes_v, text text);
+    INSERT INTO _feedback_notes_v_text SELECT id, '$NOTES_MARKER-history-child' FROM _feedback_notes_v;
+  " -v ON_ERROR_STOP=1 >/dev/null || die "could not seed private notes and shared communication"
+
+  check "no retained table references a private note table" eq "$(sql probe_disk_check "
+    SELECT count(*) FROM pg_constraint k JOIN pg_class parent ON parent.oid = k.confrelid
+    JOIN pg_class child ON child.oid = k.conrelid
+    WHERE k.contype = 'f' AND parent.relname ~ '^_?feedback_notes'
+      AND child.relname !~ '^_?feedback_notes';")" 0
+
+  docker build -q -t "$NOTES_STORE" "$ROOT/deploy/backup-store" >/dev/null ||
+    die "could not build the isolated backup store"
+  docker run -d --name "$NOTES_STORE" --network "${PROJECT}_default" \
+    --tmpfs /data:mode=0700,uid=1000,gid=1000 --tmpfs /tmp:mode=1777 \
+    -e BACKUP_STORE_MIN_FREE_BYTES=1000000 "$NOTES_STORE" >/dev/null ||
+    die "could not start the isolated backup store"
+  mkdir -p "$SANDBOX/notes-copies"
+  notes_probe="$(cat <<'EOF'
+store="$1"; id="$2"; marker="$3"; copies="$4"
+export HOME="$copies/home"
+export BACKUP_DB_NAME=probe_disk_check
+export BACKUP_SKIP_OFFSITE=1
+export BACKUP_DISK_DIR="$copies/disk"
+export BACKUP_RCLONE_REMOTE=/probe-usb
+export BACKUP_USB_MIN_FREE_BYTES=1048576
+umask 077
+: >/probe-usb/.lesson3-backup-volume
+for ((attempt=0; attempt<30; attempt++)); do
+  if curl -fsS "http://$store:8080/health" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+curl -fsS "http://$store:8080/health" >/dev/null
+login="$(printf '{"installationId":"%s","schoolName":"Notes Probe","schoolCode":"ARES-S0134"}' "$id" |
+  docker exec -i "$store" node admin.mjs enrol)"
+read -r user password <<<"$(node - 3<<<"$login" <<'JS'
+const { username, password } = JSON.parse(require('node:fs').readFileSync(3, 'utf8'))
+console.log(username, password)
+JS
+)"
+pass="$(printf '%s\n' "$password" | rclone obscure -)"
+config="$HOME/.config/rclone/lesson3-offsite/$id.conf"
+mkdir -p "${config%/*}"
+cat >"$config" <<CONFIG
+[dav]
+type = webdav
+url = http://$store:8080/dav/$id/
+vendor = rclone
+user = $user
+pass = $pass
+[kenya-lessons]
+type = chunker
+remote = dav:
+chunk_size = 90000000B
+fail_hard = true
+CONFIG
+export BACKUP_AGE_RECIPIENT_SCHOOL="$(age-keygen -y keys/wrong)"
+# The retention limit applies to both old names and names that mark the omission.
+mkdir -p "$copies/expired/daily"
+for suffix in '' -without-notes; do
+  old="$copies/expired/daily/$BACKUP_DB_NAME-20260101T000000Z$suffix.dump.age"
+  printf 'expired backup' >"$old"
+  : >"$old.files"
+  sha256sum <"$old.files" | cut -d' ' -f1 >"$old.files.sha256"
+done
+rclone --config "$config" copy "$copies/expired" kenya-lessons:
+BACKUP_DAILY_KEEP=1 bash scripts/backup-db.sh --offsite-now
+bash scripts/backup-db.sh
+rclone --config "$config" copy kenya-lessons: "$copies/download"
+for old in "$copies/expired/daily/"*; do
+  if [[ -e "$copies/download/daily/${old##*/}" ]]; then
+    echo "Off-site retention kept expired backup or file list: ${old##*/}" >&2
+    exit 1
+  fi
+done
+
+dump_sql() {
+  age -d -i keys/identity "$1" | tar -xOf - database.dump >"$copies/database.dump"
+  docker compose exec -T postgres pg_restore --file=- <"$copies/database.dump" >"$copies/database.sql"
+}
+for local_root in "$BACKUP_DISK_DIR" /probe-usb; do
+  dump_sql "$local_root"/daily/*.dump.age
+  grep -Fq "${marker}"$'\t' "$copies/database.sql"
+  grep -Fq "${marker}-child" "$copies/database.sql"
+  grep -Fq "${marker}-version" "$copies/database.sql"
+  grep -Fq "${marker}-history-child" "$copies/database.sql"
+  grep -Fq 'COPY public.feedback_notes_tags ' "$copies/database.sql"
+done
+
+dump_sql "$copies/download"/daily/*.dump.age
+docker compose exec -T postgres pg_restore --list <"$copies/database.dump" >"$copies/toc"
+# A TABLE DATA entry exists even for an empty table. Catch any future notes table without
+# assuming that a fixture knows the columns needed to insert a row into it.
+awk '$4 == "TABLE" && $5 == "DATA" && $7 ~ /^_?feedback_notes/ { print; failed = 1 } END { exit failed }' "$copies/toc"
+for object in "$copies/download/files/"*.age; do
+  age -d -i keys/identity "$object" >"$copies/pool-object"
+  if grep -aFq "$marker" "$copies/pool-object"; then
+    echo 'Private note marker in the downloaded file pool' >&2
+    exit 1
+  else
+    [[ $? == 1 ]]
+  fi
+done
+if grep -aFq "$marker" "$copies/database.sql"; then
+  echo 'Private note marker in the downloaded database dump' >&2
+  exit 1
+else
+  [[ $? == 1 ]]
+fi
+chown -R --reference="$copies" "$copies/download"
+EOF
+  )"
+  OUTPUT="$(T_ENV="--network ${PROJECT}_default --tmpfs /probe-usb:rw,size=128m" \
+    T bash -euo pipefail -c "$notes_probe" _ "$NOTES_STORE" "$INSTALLATION_ID" "$NOTES_MARKER" \
+    "$SANDBOX/notes-copies" </dev/null 2>&1)"; EXIT=$?
+  check "the downloaded dump and file pool omit all notes while disk and USB keep them" ok_exit
+
+  # A technician can bring the downloaded archive and pool to another server. The terminal
+  # should show the notice even though it opens a local file.
+  NOTES_NOTICE='Notes for later are kept only at the school, so they are not in this copy.'
+  OUTPUT="$(T2 env BACKUP_REPO_DIR="$SITE" AGE_IDENTITY="$SANDBOX/keys/identity" bash "$SANDBOX/scripts/restore-db.sh" \
+    --local-file "$SANDBOX/notes-copies/download/daily/"*.dump.age --into probe_offsite_check 2>&1)"; EXIT=$?
+  check "the downloaded copy restores into a clean database on site 2" ok_exit
+  check "the restore reports the omission before loading rows and after verification" eq \
+    "$(awk -v notice="$NOTES_NOTICE" '
+      $0 == notice { n++ }
+      /restoring into/ && n == 1 { before = 1 }
+      /RESTORE DRILL PASSED/ && n == 1 { restored = 1 }
+      END { print before, restored, n }
+    ' <<<"$OUTPUT")" "1 1 2"
+  restored_sql() { dc2 exec -T postgres psql -X -U lesson3 -d probe_offsite_check -v ON_ERROR_STOP=1 -tAc "$1" 2>&1; }
+  check "the off-site restore retains plans, versions, presentations, accounts, discussions and messages" eq \
+    "$(restored_sql "SELECT (SELECT count(*) FROM lesson_plans), (SELECT count(*) FROM lesson_bundle_versions),
+      (SELECT count(*) FROM decks), (SELECT count(*) FROM deck_versions),
+      (SELECT count(*) FROM users WHERE email = 'probe-admin@restore.test'),
+      (SELECT count(*) FROM discussion_topics WHERE body = 'Shared discussion'),
+      (SELECT count(*) FROM messages WHERE body = 'Shared message');")" "1|1|1|1|1|1|1"
+  check "the notes schema restores with every notes table empty" eq \
+    "$(restored_sql "SELECT (SELECT count(*) FROM feedback_notes), (SELECT count(*) FROM feedback_notes_tags),
+      (SELECT count(*) FROM feedback_notes_future_text), (SELECT count(*) FROM _feedback_notes_v),
+      (SELECT count(*) FROM _feedback_notes_v_text);")" "0|0|0|0|0"
+  OUTPUT="$(dc2 run --rm --no-deps -T -e DATABASE_URI=postgres://lesson3:probe_password@postgres:5432/probe_offsite_check \
+    migrate npx payload run scripts/restore-check.ts 2>&1)"; EXIT=$?
+  check "the app reads and renders the off-site restored content" ok_exit
+  check "the app rendered a lesson version" has "RESTORE_CHECK_OK"
+  docker rm -f "$NOTES_STORE" >/dev/null || die "could not stop the isolated backup store"
+fi
+sql postgres 'DROP DATABASE probe_disk_check;' >/dev/null
 dc2 down -v --remove-orphans >/dev/null 2>&1
 mkdir -p "$SANDBOX/local-copy/daily"
 cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/local-copy/daily/$B1"

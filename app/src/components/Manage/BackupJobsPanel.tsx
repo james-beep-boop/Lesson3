@@ -10,7 +10,7 @@ import type {
   BackupRecentResponse,
   RestoreJobResult,
 } from '../../lib/backupJobProtocol'
-import { backupDate, isRestoreJob } from '../../lib/backupJobProtocol'
+import { backupDate, backupWithoutNotes, isRestoreJob } from '../../lib/backupJobProtocol'
 import type { RestoreControl } from '../../lib/restoreControl'
 import { runBackupJob } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
@@ -53,6 +53,8 @@ function size(bytes: number): string {
 }
 
 const restartMessage = 'The program is restarting. This page reloads by itself'
+const notesOmissionNotice =
+  'Notes for later are kept only at the school, so they are not in this copy.'
 const restoreResults: Record<RestoreJobResult, string> = {
   incomplete: 'No job result was recorded. Check the restore state.',
   'restore-finished': 'The recovery step finished.',
@@ -105,6 +107,12 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   const journal = recent?.restore?.journal
   const hasJournal = !!journal
   const receipt = recent?.restore?.receipt
+  const restoredWithoutNotes = journal
+    ? journal.notesOmitted &&
+      ['provisional', 'accepted', 'live-check-failed'].includes(journal.state)
+    : receipt?.job === 'restore' &&
+      receipt.result === 'restore-finished' &&
+      backupWithoutNotes(receipt.target)
   const restoring = !!restorePending || !!active?.restoreId || recent?.restore?.running === true
   const busy = loading || !!active || watched !== undefined || restoring
   const poll = !!active || watched !== undefined || restoring
@@ -314,6 +322,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                       <p>
                         Work saved after {formatKenyaDateTime(choice.at)} (Kenya time) will be lost.
                       </p>
+                      {backupWithoutNotes(choice.id) && <p>{notesOmissionNotice}</p>}
                       {journal?.canUndo && (
                         <p>After this restore, you can only undo the latest restore.</p>
                       )}
@@ -447,6 +456,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           {receipt.job === 'restore' && <> · {receipt.target}</>}
         </p>
       )}
+      {restoredWithoutNotes && <p>{notesOmissionNotice}</p>}
       {recent?.jobs.length ? (
         <ul>
           {recent.jobs.map((job) => (
