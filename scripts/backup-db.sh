@@ -871,8 +871,8 @@ TS="${COVERS_UNTIL//[-:]/}"
 SCOPE_SUFFIX=""
 if [[ "$OFFSITE" == 1 ]]; then
   # Notes can contain learners' names. Keep the schema, but omit data from the whole collection,
-  # including any tables a later migration adds under the same prefix.
-  DUMP_OPTIONS+=( '--exclude-table-data=*.feedback_notes*' )
+  # including future child tables and Payload's underscore-prefixed version tables.
+  DUMP_OPTIONS+=( '--exclude-table-data=*.feedback_notes*' '--exclude-table-data=*._feedback_notes*' )
   SCOPE_SUFFIX="$WITHOUT_NOTES_SUFFIX"
 fi
 NAME="${DB_NAME}-${TS}${LABEL:+-$LABEL}${SCOPE_SUFFIX}.dump.age"

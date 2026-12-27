@@ -89,3 +89,34 @@ it.each([
   await screen.findByText(/The recovery step finished/)
   expect(Boolean(screen.queryByText(notesNotice))).toBe(warns)
 })
+
+it.each([
+  { state: 'provisional', notesOmitted: true, warns: true },
+  { state: 'accepted', notesOmitted: true, warns: true },
+  { state: 'undone', notesOmitted: true, warns: false },
+  { state: 'undo-swapped', notesOmitted: true, warns: false },
+  { state: 'staging', notesOmitted: true, warns: false },
+  { state: 'provisional', notesOmitted: undefined, warns: false },
+])('uses the $state journal (notes omitted: $notesOmitted) over an old receipt', async (row) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      json({
+        jobs: [],
+        restore: {
+          receipt: {
+            job: 'restore',
+            target: `offsite/daily/${marked}`,
+            at: '2026-12-27T05:00:00Z',
+            actor: 'School administrator',
+            result: 'restore-finished',
+          },
+          journal: { state: row.state, notesOmitted: row.notesOmitted },
+        },
+      }),
+    ),
+  )
+  render(<BackupJobsPanel usb={false} />)
+  await screen.findByText(/The recovery step finished/)
+  expect(Boolean(screen.queryByText(notesNotice))).toBe(row.warns)
+})

@@ -675,13 +675,17 @@ if in_part 1; then
     INSERT INTO feedback_notes_tags (\"order\", parent_id, value) SELECT 1, id, 'idea' FROM note;
     CREATE TABLE feedback_notes_future_text (note_id integer REFERENCES feedback_notes, text text);
     INSERT INTO feedback_notes_future_text SELECT id, '$NOTES_MARKER-child' FROM feedback_notes;
+    CREATE TABLE _feedback_notes_v (id serial PRIMARY KEY, version_text text);
+    INSERT INTO _feedback_notes_v (version_text) VALUES ('$NOTES_MARKER-version');
+    CREATE TABLE _feedback_notes_v_text (version_id integer REFERENCES _feedback_notes_v, text text);
+    INSERT INTO _feedback_notes_v_text SELECT id, '$NOTES_MARKER-history-child' FROM _feedback_notes_v;
   " -v ON_ERROR_STOP=1 >/dev/null || die "could not seed private notes and shared communication"
 
   check "no retained table references a private note table" eq "$(sql probe_disk_check "
     SELECT count(*) FROM pg_constraint k JOIN pg_class parent ON parent.oid = k.confrelid
     JOIN pg_class child ON child.oid = k.conrelid
-    WHERE k.contype = 'f' AND starts_with(parent.relname, 'feedback_notes')
-      AND NOT starts_with(child.relname, 'feedback_notes');")" 0
+    WHERE k.contype = 'f' AND parent.relname ~ '^_?feedback_notes'
+      AND child.relname !~ '^_?feedback_notes';")" 0
 
   docker build -q -t "$NOTES_STORE" "$ROOT/deploy/backup-store" >/dev/null ||
     die "could not build the isolated backup store"
@@ -756,6 +760,8 @@ for local_root in "$BACKUP_DISK_DIR" /probe-usb; do
   dump_sql "$local_root"/daily/*.dump.age
   grep -Fq "${marker}"$'\t' "$copies/database.sql"
   grep -Fq "${marker}-child" "$copies/database.sql"
+  grep -Fq "${marker}-version" "$copies/database.sql"
+  grep -Fq "${marker}-history-child" "$copies/database.sql"
   grep -Fq 'COPY public.feedback_notes_tags ' "$copies/database.sql"
 done
 
@@ -763,7 +769,7 @@ dump_sql "$copies/download"/daily/*.dump.age
 docker compose exec -T postgres pg_restore --list <"$copies/database.dump" >"$copies/toc"
 # A TABLE DATA entry exists even for an empty table. Catch any future notes table without
 # assuming that a fixture knows the columns needed to insert a row into it.
-awk '$4 == "TABLE" && $5 == "DATA" && $7 ~ /^feedback_notes/ { print; failed = 1 } END { exit failed }' "$copies/toc"
+awk '$4 == "TABLE" && $5 == "DATA" && $7 ~ /^_?feedback_notes/ { print; failed = 1 } END { exit failed }' "$copies/toc"
 for object in "$copies/download/files/"*.age; do
   age -d -i keys/identity "$object" >"$copies/pool-object"
   if grep -aFq "$marker" "$copies/pool-object"; then
@@ -809,7 +815,8 @@ EOF
       (SELECT count(*) FROM messages WHERE body = 'Shared message');")" "1|1|1|1|1|1|1"
   check "the notes schema restores with every notes table empty" eq \
     "$(restored_sql "SELECT (SELECT count(*) FROM feedback_notes), (SELECT count(*) FROM feedback_notes_tags),
-      (SELECT count(*) FROM feedback_notes_future_text);")" "0|0|0"
+      (SELECT count(*) FROM feedback_notes_future_text), (SELECT count(*) FROM _feedback_notes_v),
+      (SELECT count(*) FROM _feedback_notes_v_text);")" "0|0|0|0|0"
   OUTPUT="$(dc2 run --rm --no-deps -T -e DATABASE_URI=postgres://lesson3:probe_password@postgres:5432/probe_offsite_check \
     migrate npx payload run scripts/restore-check.ts 2>&1)"; EXIT=$?
   check "the app reads and renders the off-site restored content" ok_exit

@@ -107,12 +107,12 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   const journal = recent?.restore?.journal
   const hasJournal = !!journal
   const receipt = recent?.restore?.receipt
-  const restoredWithoutNotes =
-    (journal?.notesOmitted &&
-      ['provisional', 'accepted', 'live-check-failed'].includes(journal.state)) ||
-    (receipt?.job === 'restore' &&
+  const restoredWithoutNotes = journal
+    ? journal.notesOmitted &&
+      ['provisional', 'accepted', 'live-check-failed'].includes(journal.state)
+    : receipt?.job === 'restore' &&
       receipt.result === 'restore-finished' &&
-      backupWithoutNotes(receipt.target))
+      backupWithoutNotes(receipt.target)
   const restoring = !!restorePending || !!active?.restoreId || recent?.restore?.running === true
   const busy = loading || !!active || watched !== undefined || restoring
   const poll = !!active || watched !== undefined || restoring
