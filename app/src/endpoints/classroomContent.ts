@@ -19,6 +19,7 @@ import {
   classroomPlanTag,
   matchingAresReleases,
   readClassroomDecks,
+  readClassroomPresentations,
   readClassroomUnits,
 } from '../lib/classroomContent'
 import {
@@ -89,9 +90,18 @@ async function rateLimit(req: PayloadRequest) {
   return ok ? null : busy(retryAfterSec)
 }
 
-async function current(req: PayloadRequest) {
+// One list is made at a time (issue 1326). A caller that waited reads for itself what it may see, and
+// takes the kept tags the one before it worked out. Only the REST route loads this module.
+let lastList: Promise<unknown> = Promise.resolve()
+function current(req: PayloadRequest): Promise<Response> {
+  const list = lastList.then(() => makeList(req))
+  lastList = list.catch(() => {})
+  return list
+}
+
+async function makeList(req: PayloadRequest) {
   const units = await readClassroomUnits(req)
-  const decks = await readClassroomDecks(req, units)
+  const decks = await readClassroomPresentations(req, units)
   const gradeIds = distinctIds(units.map(({ plan }) => relId(plan.subjectGrade)))
   const [planScopes, documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
     classroomPlanScopes(
@@ -124,13 +134,12 @@ async function current(req: PayloadRequest) {
   ])
   const gradesById = new Map(grades.map((grade) => [grade.id, grade]))
   const presentationEntry = async (entry: (typeof decks)[number]) => {
-    const artifacts = await classroomDeckArtifacts(req, entry)
-    const checks = await preparedDeckChecks(req, artifacts)
+    const checks = await preparedDeckChecks(req, entry.files)
     return [
       entry.lessonId,
       {
         version: entry.version.semver,
-        tag: artifacts.tag,
+        tag: entry.files.tag,
         matchesAresRelease: deckReleases.has(entry.version.id),
         ready: checks !== null,
         // Every presentation has teacher notes (issue 1315). The field stays: it is in the contract.
@@ -140,7 +149,8 @@ async function current(req: PayloadRequest) {
     ] as const
   }
   const presentations = new Map<string, Awaited<ReturnType<typeof presentationEntry>>[1]>()
-  // Bound the picture lookups when the school has hundreds of presentations.
+  // Bound the file reads when the school has hundreds of presentations. They are never kept: a file
+  // can be prepared or evicted at any time.
   const batchSize = 8
   for (let start = 0; start < decks.length; start += batchSize) {
     const batch = await Promise.all(decks.slice(start, start + batchSize).map(presentationEntry))

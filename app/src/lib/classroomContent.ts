@@ -1,17 +1,27 @@
 import { createHash } from 'node:crypto'
+import { sql } from '@payloadcms/db-postgres'
 import type { PayloadRequest, Where } from 'payload'
 
 import { deckDownloadArtifacts } from '../decks/downloadArtifacts'
 import { deckBuildInputs, deckInputFields } from '../decks/renderVersion'
 import { versionScope } from '../generator/exportArtifacts'
 import { CLASSROOM_KEYS_SLUG } from './classroomManager'
-import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
+import {
+  deckOnPlanVersion,
+  lessonAttachmentSelect,
+  lessonKeysAt,
+  noAssessment,
+} from './derivedLessonEffects'
 import { CLASSROOM_APP_NAME } from './productName'
 import { distinctIds, relId } from './relId'
 import { compareVersionOrder } from './semver'
+import { poolDb, rowsOf, sqlIdList } from './txDb'
 import { notReplaced } from './versionReadAccess'
+import { deckSeries, planSeries } from './versionSeries'
 
 const versionFields = { semver: true, round: true, releaseFingerprint: true } as const
+/** How many presentations' whole contents are in memory at once. */
+const READ_AT_ONCE = 8
 const missingIds = new Set<string>()
 
 function warnMissingId(req: PayloadRequest, planId: number, rowId?: string | number) {
@@ -51,6 +61,7 @@ export async function readClassroomUnits(req: PayloadRequest, where?: Where) {
     select: {
       ...versionFields,
       ...lessonAttachmentSelect,
+      ...noAssessment,
       lessonPlan: true,
       title: true,
       meta: { substrand_id: true, filePrefix: true },
@@ -85,9 +96,9 @@ export async function readClassroomUnits(req: PayloadRequest, where?: Where) {
 
 type Unit = Awaited<ReturnType<typeof readClassroomUnits>>[number]
 
-export async function readClassroomDecks(req: PayloadRequest, units: Unit[], lessonId?: string) {
+/** The presentations this caller can read that have an Official version, each on its lesson. */
+async function officialDecks(req: PayloadRequest, units: Unit[], lessonId?: string) {
   if (!units.length) return []
-  const read = contentRead(req)
   const byPlan = new Map(units.map((unit) => [unit.plan.id, unit]))
   const { docs: decks } = await req.payload.find({
     collection: 'decks',
@@ -99,9 +110,9 @@ export async function readClassroomDecks(req: PayloadRequest, units: Unit[], les
       substrandId: true,
       officialVersion: true,
     },
-    ...read,
+    ...contentRead(req),
   })
-  const shown = decks.flatMap((deck) => {
+  return decks.flatMap((deck) => {
     const unit = byPlan.get(relId(deck.lessonPlan) ?? 0)
     const attached = unit && deckOnPlanVersion(deck, unit.version)
     const lesson = attached && unit.lessons.find((row) => row.number === attached.lessonNumber)
@@ -109,6 +120,12 @@ export async function readClassroomDecks(req: PayloadRequest, units: Unit[], les
       ? [{ deck: attached, unit, lessonId: lesson.lessonId }]
       : []
   })
+}
+
+type OfficialDeck = Awaited<ReturnType<typeof officialDecks>>[number]
+
+/** ⚑ Whole presentations: at most {@link READ_AT_ONCE} of them, or a full grade fills the memory. */
+async function withDeckInputs<T extends OfficialDeck>(req: PayloadRequest, shown: T[]) {
   const ids = distinctIds(shown.map(({ deck }) => relId(deck.officialVersion)))
   if (!ids.length) return []
   // The accessible deck's Official pointer is the grant. Its spec and aids are system-only build
@@ -117,7 +134,7 @@ export async function readClassroomDecks(req: PayloadRequest, units: Unit[], les
     collection: 'deck-versions',
     where: { and: [{ id: { in: ids } }, notReplaced] },
     select: { ...versionFields, deck: true, createdAt: true, ...deckInputFields },
-    ...read,
+    ...contentRead(req),
     overrideAccess: true,
     showHiddenFields: true,
   })
@@ -127,6 +144,10 @@ export async function readClassroomDecks(req: PayloadRequest, units: Unit[], les
     return version && relId(version.deck) === entry.deck.id ? [{ ...entry, version }] : []
   })
 }
+
+/** One lesson's Official presentation, with everything its files are built from. */
+export const readClassroomDecks = async (req: PayloadRequest, units: Unit[], lessonId: string) =>
+  withDeckInputs(req, await officialDecks(req, units, lessonId))
 
 export async function classroomDeckArtifacts(
   req: PayloadRequest,
@@ -146,6 +167,101 @@ export async function classroomDeckArtifacts(
   }
 }
 
+type DeckFiles = { tag: string; pptxKey: string; pdfKey: string }
+type KeptFiles = { inputs: string; files: DeckFiles }
+/**
+ * Each presentation's tag and cache keys, by presentation, with a mark of what they were made from.
+ * They are the same for every caller, and only {@link readClassroomPresentations} hands them out,
+ * after the caller's own reads: a kept entry never shows a presentation the caller cannot read.
+ */
+const keptFiles = new Map<number, KeptFiles>()
+
+/**
+ * What can change under a version ID or a lesson: a version's row and its handouts' rows (an upload
+ * can add document IDs to both), and the lesson plan's stored pictures. `xmin` is the transaction
+ * that last wrote a row, so raw SQL that leaves `updated_at` alone counts too.
+ */
+async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds: number[]) {
+  const db = poolDb(req.payload)
+  const [versions, pictures] = await Promise.all([
+    // Payload would join every slide even when `spec` is not selected.
+    db.execute(sql`
+      SELECT v.id, v.deck_id AS deck, v.semver, v.round::float8 AS round,
+             v.release_fingerprint AS "releaseFingerprint",
+             concat_ws(':', v.xmin::text, (
+               SELECT md5(string_agg(concat_ws('.', a.id, a.xmin::text), ',' ORDER BY a.id))
+               FROM deck_versions_aids a WHERE a._parent_id = v.id
+             )) AS mark
+      FROM deck_versions v
+      WHERE v.id IN (${sqlIdList(versionIds)}) AND v.replaced_at IS NULL
+    `),
+    db.execute(sql`
+      SELECT f.lesson_plan_id AS plan,
+             md5(string_agg(concat_ws('.', f.id, f.xmin::text), ',' ORDER BY f.id)) AS mark
+      FROM supporting_files f
+      WHERE f.lesson_plan_id IN (${sqlIdList(planIds)}) AND f.kind = 'deck-art'
+      GROUP BY f.lesson_plan_id
+    `),
+  ])
+  type VersionRow = VersionOrder & { deck: number; mark: string }
+  return {
+    versions: new Map((rowsOf(versions) as VersionRow[]).map((row) => [row.id, row])),
+    pictures: new Map(rowsOf(pictures).map(({ plan, mark }) => [plan, mark])),
+  }
+}
+
+/**
+ * Every Official presentation the caller can read, with its tag and cache keys. Whole presentations
+ * are read only when something they are made from changed, a few at a time (issue 1326).
+ */
+export async function readClassroomPresentations(req: PayloadRequest, units: Unit[]) {
+  const shown = await officialDecks(req, units)
+  if (!shown.length) return []
+  // ⚑ Marks first, contents after: a change in between is then kept under the old mark and read again.
+  const marks = await deckInputMarks(
+    req,
+    distinctIds(shown.map(({ deck }) => relId(deck.officialVersion))),
+    distinctIds(shown.map(({ unit }) => unit.plan.id)),
+  )
+  const entries = shown.flatMap((entry) => {
+    const { deck, unit } = entry
+    const version = marks.versions.get(relId(deck.officialVersion) ?? 0)
+    if (version?.deck !== deck.id) return []
+    const lesson = unit.version.lessons?.findIndex(({ number }) => number === deck.lessonNumber)
+    const inputs = JSON.stringify([
+      version.id,
+      version.mark,
+      unit.version.id,
+      deck.lessonNumber,
+      lessonKeysAt(unit.version, lesson ?? -1),
+      unit.plan.id,
+      marks.pictures.get(unit.plan.id),
+    ])
+    return [{ ...entry, version, inputs }]
+  })
+  const kept = ({ deck, inputs }: (typeof entries)[number]) => {
+    const found = keptFiles.get(deck.id)
+    return found?.inputs === inputs ? found.files : undefined
+  }
+  const changed = entries.filter((entry) => !kept(entry))
+  for (let start = 0; start < changed.length; start += READ_AT_ONCE) {
+    const group = await withDeckInputs(req, changed.slice(start, start + READ_AT_ONCE))
+    await Promise.all(
+      group.map(async (entry) => {
+        // Keep the three strings only: `render` holds on to the whole presentation.
+        const { tag, pptxKey, pdfKey } = await classroomDeckArtifacts(req, entry)
+        keptFiles.set(entry.deck.id, { inputs: entry.inputs, files: { tag, pptxKey, pdfKey } })
+      }),
+    )
+  }
+  return entries.flatMap((entry) => {
+    const files = kept(entry)
+    return files
+      ? [{ deck: entry.deck, lessonId: entry.lessonId, version: entry.version, files }]
+      : []
+  })
+}
+
 // Tags are quoted entity-tags so the list value can be used verbatim as the ETag.
 function changeTag(prefix: string, ...keys: string[]) {
   return `"${prefix}-${createHash('sha256').update(JSON.stringify(keys)).digest('hex')}"`
@@ -163,7 +279,7 @@ export async function classroomPlanScopes(
   const { docs } = await req.payload.find({
     collection: 'lesson-bundle-versions',
     where: { id: { in: versionIds } },
-    select: { meta: { unitId: true, documents: true } },
+    select: { meta: { unitId: true, documents: true }, ...noAssessment },
     depth: 0,
     pagination: false,
     overrideAccess: true,
@@ -192,29 +308,23 @@ export async function matchingAresReleases(
 ): Promise<Set<number>> {
   const imported = officials.filter(({ version }) => version.releaseFingerprint)
   if (!imported.length) return new Set()
-  const parentKey = collection === 'lesson-bundle-versions' ? 'lessonPlan' : 'deck'
+  const { versionsTable, parentColumn } =
+    collection === 'lesson-bundle-versions' ? planSeries : deckSeries
   // The newer release may be private. Read only provenance metadata, and expose just a boolean.
-  const { docs } = await req.payload.find({
-    collection,
-    where: {
-      and: [
-        { [parentKey]: { in: imported.map(({ parentId }) => parentId) } },
-        { releaseFingerprint: { exists: true } },
-        notReplaced,
-      ],
-    },
-    select: { ...versionFields, [parentKey]: true },
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-    req,
-  })
+  // Payload would join every slide of every release even when `spec` is not selected.
+  const rows = rowsOf(
+    await poolDb(req.payload).execute(sql`
+      SELECT id, ${sql.identifier(parentColumn)} AS parent, semver, round::float8 AS round
+      FROM ${sql.identifier(versionsTable)}
+      WHERE ${sql.identifier(parentColumn)} IN (${sqlIdList(imported.map(({ parentId }) => parentId))})
+        AND release_fingerprint IS NOT NULL AND replaced_at IS NULL
+      ORDER BY created_at DESC
+    `),
+  ) as (VersionOrder & { parent: number })[]
   const newest = new Map<number, VersionOrder>()
-  for (const row of docs) {
-    const parent = relId('lessonPlan' in row ? row.lessonPlan : 'deck' in row ? row.deck : null)
-    if (parent == null) continue
-    const previous = newest.get(parent)
-    if (!previous || compareVersionOrder(row, previous) > 0) newest.set(parent, row)
+  for (const row of rows) {
+    const previous = newest.get(row.parent)
+    if (!previous || compareVersionOrder(row, previous) > 0) newest.set(row.parent, row)
   }
   return new Set(
     imported

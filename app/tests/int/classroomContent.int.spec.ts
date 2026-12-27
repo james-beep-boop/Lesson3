@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
@@ -9,6 +10,8 @@ import config from '../../src/payload.config'
 import { pilotV2Release, randomIdSeed, stubArt } from '../helpers/pilotV2Fixture'
 import { minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { AGENTD_SANDBOX_SKIP, inAgentdSandbox } from '../helpers/agentdSandbox'
+import { drizzleOf } from '../helpers/db'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const renderVersion = vi.hoisted(() => ({ bump: 0 }))
 vi.mock('../../src/generator/renderVersion', async (load) => {
@@ -55,7 +58,13 @@ async function current() {
       lessonPlan: { tag: string }
       lessons: {
         lessonId: string
-        presentation: { ready: boolean; checks: DeckCheckPosition[] | null } | null
+        presentation: {
+          version: string
+          tag: string
+          matchesAresRelease: boolean
+          ready: boolean
+          checks: DeckCheckPosition[] | null
+        } | null
       }[]
     }[]
   }
@@ -109,6 +118,108 @@ it('keeps the tag stable between reads and saves, and follows the pointer and re
   expect(await tag()).not.toBe(initialTag)
   renderVersion.bump = 0
   expect(await tag()).toBe(initialTag)
+})
+
+it('reads a presentation once for callers together, and again whenever its files would change', async () => {
+  const { payload } = fx
+  const db = drizzleOf(payload)
+  const content = minimalBundleContent()
+  const planVersion = await payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      title: fx.plan.title,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '2.1.0',
+      meta: { ...content.meta, unitId },
+      lessons: [{ ...content.lessons[0]!, lessonId, number: 1 }],
+    } as never,
+  })
+  await payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { aresUnitId: unitId, aresLessons: [{ lessonId }], officialVersion: planVersion.id },
+  })
+  const deck = await payload.create({
+    collection: 'decks',
+    data: {
+      title: 'Kept tags',
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: content.meta.substrand_id,
+      lessonNumber: 1,
+      importFingerprint: 'fixture',
+    },
+  })
+  const spec = pilotDeckSpec()
+  const deckVersion = (semver: string) =>
+    payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver,
+        spec: storeDeckSpec(spec),
+      } as never,
+    })
+  const point = (id: number) =>
+    payload.update({ collection: 'decks', id: deck.id, data: { officialVersion: id } })
+  const presentation = async () =>
+    (await current()).units
+      .find((unit) => unit.unitId === unitId)!
+      .lessons.find((lesson) => lesson.lessonId === lessonId)!.presentation!
+  const first = await deckVersion('1.0.0')
+  await point(first.id)
+
+  const find = vi.spyOn(payload, 'find')
+  const contentReads = () =>
+    find.mock.calls.filter(
+      ([{ collection, select }]) =>
+        collection === 'deck-versions' && select && 'spec' in select && select.spec,
+    ).length
+  try {
+    const together = await Promise.all([presentation(), presentation(), presentation()])
+    expect(together[0]).toMatchObject({ version: '1.0.0', matchesAresRelease: false })
+    for (const answer of together) expect(answer).toEqual(together[0])
+    expect(contentReads()).toBe(1)
+
+    // A picture, then document IDs written to the same version by SQL, as an upload writes them.
+    const [[title, data]] = await stubArt(spec)
+    await writeImportAttachment(
+      { payload },
+      { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 1, title },
+      { data, name: `${title}.png`, size: data.length, mimetype: 'image/png' },
+      [],
+    )
+    const withPicture = await presentation()
+    expect(withPicture.tag).not.toBe(together[0]!.tag)
+    await db.execute(sql`
+      UPDATE deck_versions SET spec_documents_presentation = ${`ARES-D-${seed}02`},
+        spec_documents_teacher_notes = ${`ARES-D-${seed}03`} WHERE id = ${first.id}
+    `)
+    const withIds = await presentation()
+    expect(withIds.tag).not.toBe(withPicture.tag)
+    expect(await presentation()).toEqual(withIds)
+    expect(contentReads()).toBe(3)
+
+    // Another Official version, then a newer ARES release waiting behind the first.
+    const second = await deckVersion('1.0.1')
+    await point(second.id)
+    expect(await presentation()).toMatchObject({ version: '1.0.1' })
+    expect((await presentation()).tag).not.toBe(withIds.tag)
+    await point(first.id)
+    await db.execute(
+      sql`UPDATE deck_versions SET release_fingerprint = 'first' WHERE id = ${first.id}`,
+    )
+    expect(await presentation()).toEqual({ ...withIds, matchesAresRelease: true })
+    await db.execute(
+      sql`UPDATE deck_versions SET release_fingerprint = 'second' WHERE id = ${second.id}`,
+    )
+    expect(await presentation()).toEqual(withIds)
+  } finally {
+    find.mockRestore()
+  }
 })
 
 it('lists both parts of an Official check once prewarm has prepared the presentation', async ({
