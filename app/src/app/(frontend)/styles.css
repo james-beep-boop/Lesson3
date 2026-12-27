@@ -1047,6 +1047,18 @@ summary.strand-head::before,
   /* style-scale-exception: the suite's name is fixed at 30px here, 24px on a phone (issue 1244). */
   font-size: 30px;
 }
+/* The icon beside both the name and the line under it. */
+.login-brandbar__name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--app-space-2);
+}
+.login-brandbar__name .brand__icon {
+  grid-row: span 2;
+  width: 60px;
+  height: 60px;
+}
 .login-brandbar__line {
   margin: 0.25rem 0 0;
   color: var(--app-on-accent);
@@ -1228,6 +1240,13 @@ summary.strand-head::before,
 .login-footer p {
   margin: 0;
 }
+/* Below this width the whole line no longer fits between the icon and the logos in a wide font, and a
+   second row would make the header taller. */
+@media (max-width: 960px) {
+  .login-brandbar__more {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .login-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -1245,22 +1264,35 @@ summary.strand-head::before,
     flex-direction: column;
     align-items: stretch;
     gap: var(--app-space-1);
+    /* 8px less than the other headers, so that the icon and name, and the line, each stay on one row at
+       320px in a wide font. The logos add the 8px back. */
+    padding-inline: 12px;
     text-align: center;
   }
   .login-brandbar .brand {
+    justify-content: center;
     /* style-scale-exception: see the 30px above. */
     font-size: 24px;
   }
-  .login-brandbar__line {
-    /* A little into the header's padding, so the line stays on one row at 320px in a wide font. */
-    margin: 0 -8px;
-    font-size: var(--app-secondary-size);
+  /* The icon and the name share a row, centred together; the line goes under them. */
+  .login-brandbar__name {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: var(--app-space-1);
   }
-  .login-brandbar__more {
-    display: none;
+  .login-brandbar .brand__icon {
+    width: 36px;
+    height: 36px;
+  }
+  .login-brandbar__line {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: var(--app-secondary-size);
   }
   .login-brandbar__logos {
     justify-content: space-between;
+    margin-inline: 8px;
   }
   .login-brandbar__logos img {
     height: 30px;
@@ -3625,7 +3657,13 @@ summary.strand-head::before,
   padding: 0.4rem 1.25rem 0;
 }
 /* On a computer (900px and up) the dialog is wider and the drawings are drawn at the page's own size (see
-   `.tour-diagram`, below), so their text is the page's text. Phones keep the narrower dialog and scale. */
+   `.tour-diagram`, below), so their text is the page's text. Phones keep the narrower dialog and scale.
+   In between, the drawn header needs a little more width, or its menu words break (issue 1305). */
+@media (min-width: 641px) {
+  .modal--tour {
+    max-width: 34rem;
+  }
+}
 @media (min-width: 900px) {
   .modal--tour {
     max-width: 44rem;

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { SUITE_NAME } from '@/lib/productName'
 import AppVersion from './AppVersion'
+import BrandIcon from './Brand/BrandIcon'
 import OutsideSiteLink from './OutsideSiteLink'
 
 /* Plain <img>: the school's own files, shown as they are. The width and height are the files' own, so
@@ -33,7 +34,8 @@ export default function AuthPageFrame({
   return (
     <div className="login-page">
       <header className="app-header suite-header login-brandbar">
-        <div>
+        <div className="login-brandbar__name">
+          <BrandIcon />
           <span className="brand">{SUITE_NAME}</span>
           <p className="login-brandbar__line">
             Guided CBE lessons and classroom tools

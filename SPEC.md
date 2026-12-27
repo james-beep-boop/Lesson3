@@ -2858,10 +2858,13 @@ dates and charts come later.
   - Every signed-in page, Manage and the editors: a blue-to-teal header with a green line under it,
     **BORESHA LEARNING** in small capitals over **Content Manager**, and white links, dot, badges and
     focus outline. The home link's accessible name is Content Manager.
+  - The Boresha Learning icon (issue 1305), a blue B in a green graduation cap on a white tile, is at the
+    left of every header, 44px. Beside the sign-in pages' name and line it is 60px, and on a phone 36px. It
+    is decoration (empty `alt`). The proxy lets the file through while a copied school waits for its choice.
   - Sign in, Create an account, First sign-in and Forgot password: the same header without the green line,
-    with Boresha Learning, one line about it (shorter on a phone), and the ARES Education and SeaVuria
+    with Boresha Learning, one line about it (shorter at 960px and narrower), and the ARES Education and SeaVuria
     logos. Each logo opens its site in a new tab; on an Offline school it is not a link.
-  - The browser tab icon and the Word, PDF and PowerPoint files keep their own colours.
+  - The browser tab icon (the plain white B on blue) and the Word, PDF and PowerPoint files keep their own colours.
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing
   installations have no name and display no placeholder. A Site Administrator sets it through

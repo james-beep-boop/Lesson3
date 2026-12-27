@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { SITE_ICONS } from '@/app/siteIcons'
+import BrandIcon from '@/components/Brand/BrandIcon'
 import { SUITE_NAME } from '@/lib/productName'
 import { robotsMetadata } from '@/lib/searchEngineIndexing'
 import '../app-frontend.scss'
@@ -17,7 +18,10 @@ export default function PasswordChangeLayout({ children }: { children: ReactNode
     <html lang="en">
       <body>
         <header className="app-header suite-header login-brandbar">
-          <span className="brand">{SUITE_NAME}</span>
+          <span className="brand">
+            <BrandIcon />
+            {SUITE_NAME}
+          </span>
         </header>
         <main className="login">{children}</main>
       </body>

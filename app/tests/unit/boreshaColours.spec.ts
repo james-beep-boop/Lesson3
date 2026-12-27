@@ -124,14 +124,41 @@ describe('contrast (WCAG AA, 4.5:1)', () => {
 
 describe('the header', () => {
   it.each([
-    ['app/(frontend)/layout.tsx', 'app-header suite-header'],
-    ['components/SiteShellBoundary.tsx', 'app-header suite-header'],
-    ['components/AdminHeaderMenu/index.tsx', 'lp-admin-header suite-header'],
-    ['components/AuthPageFrame.tsx', 'app-header suite-header login-brandbar'],
-    ['app/(password-change)/layout.tsx', 'app-header suite-header login-brandbar'],
-    ['app/(school-recovery)/copied-server/page.tsx', 'app-header suite-header login-brandbar'],
-  ])('%s takes the shared look', (path, classes) => {
-    expect(read(path)).toContain(`<header className="${classes}">`)
+    ['app/(frontend)/layout.tsx', 'app-header suite-header', 'Wordmark'],
+    ['components/SiteShellBoundary.tsx', 'app-header suite-header', 'Wordmark'],
+    ['components/AdminHeaderMenu/index.tsx', 'lp-admin-header suite-header', 'Wordmark'],
+    ['components/AuthPageFrame.tsx', 'app-header suite-header login-brandbar', 'BrandIcon'],
+    ['app/(password-change)/layout.tsx', 'app-header suite-header login-brandbar', 'BrandIcon'],
+    [
+      'app/(school-recovery)/copied-server/page.tsx',
+      'app-header suite-header login-brandbar',
+      'BrandIcon',
+    ],
+  ])('%s takes the shared look and the icon', (path, classes, icon) => {
+    const header = read(path).split(`<header className="${classes}">`)[1]?.split('</header>')[0]
+    expect(header).toContain(`<${icon} />`)
+  })
+
+  it('has the icon on a white tile: 44px, and on the sign-in pages 60px or 36px (issue 1305)', () => {
+    const tile = (property: string) => declared(chrome, '.brand__icon', property)
+    expect([tile('width'), tile('height'), tile('padding')]).toEqual(['44px', '44px', '2px'])
+    expect(tile('box-sizing')).toBe('border-box')
+    expect(tile('border-radius')).toBe('var(--app-radius)')
+    expect(tile('background')).toBe('var(--app-surface)')
+    const sizes: string[][] = []
+    frontend.walkRules(/\.brand__icon$/, (rule) => {
+      const media = rule.parent?.type === 'atrule' ? (rule.parent as postcss.AtRule).params : ''
+      rule.walkDecls(/^(width|height)$/, (decl) => {
+        sizes.push([media, rule.selector, decl.prop, decl.value])
+      })
+    })
+    const phone = '(max-width: 760px)'
+    expect(sizes).toEqual([
+      ['', '.login-brandbar__name .brand__icon', 'width', '60px'],
+      ['', '.login-brandbar__name .brand__icon', 'height', '60px'],
+      [phone, '.login-brandbar .brand__icon', 'width', '36px'],
+      [phone, '.login-brandbar .brand__icon', 'height', '36px'],
+    ])
   })
 
   it('has the gradient and the green line, from one rule on both surfaces', () => {

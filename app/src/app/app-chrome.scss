@@ -27,15 +27,32 @@
   border-bottom: 4px solid var(--app-green);
   background: var(--app-header-bg);
 }
-/* The names at the left (`Brand/Wordmark.tsx`): the suite in small capitals over the product. */
+/* The icon and the names at the left (`Brand/Wordmark.tsx`): the suite in small capitals over the
+   product. */
 .brand {
   display: inline-flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--app-space-1);
   color: var(--app-on-accent);
   font-size: var(--app-section-title-size);
   font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
+}
+/* The icon file has no background or margin of its own, so the white tile adds them (issue 1305). */
+.brand__icon {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+}
+.brand__names {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
 }
 .brand__suite {
   font-size: var(--app-label-size);
