@@ -99,6 +99,27 @@ export function onCommit(source: TxSource, work: () => void): void {
   }
 }
 
+/**
+ * {@link onCommit} for short work the committer must see done: `commitTransaction` returns only once
+ * `work` has finished, so a reader right after the commit sees its result. A failed commit still
+ * rejects and `work` never runs. `work` must not throw: catch and log inside it, because a failure
+ * here would otherwise look like a failed commit of data that is already committed.
+ */
+export function onCommitAwaited(source: TxSource, work: () => Promise<void>): void {
+  const id = source.transactionID
+  if (id == null) {
+    void work()
+    return
+  }
+  if (id instanceof Promise) throw new Error('onCommitAwaited: the transaction is still starting')
+  const sessions = (source.payload.db as unknown as { sessions?: Record<string, CommitSession> })
+    .sessions
+  const session = sessions?.[String(id)]
+  if (!session) throw new Error(`onCommitAwaited: transactionID ${id} has no drizzle session`)
+  const resolve = session.resolve
+  session.resolve = () => Promise.resolve(resolve()).then(work)
+}
+
 type CommitSession = { resolve: () => unknown }
 
 /**

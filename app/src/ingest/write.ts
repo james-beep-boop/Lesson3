@@ -13,7 +13,17 @@ import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { relId } from '../lib/relId'
 import { replaceSeries } from '../lib/replaceSeries'
 import { nextMajorForPlan } from '../lib/semver'
-import { lockRows, takeAdvisoryLock } from '../lib/txDb'
+import { sql } from '@payloadcms/db-postgres'
+
+import {
+  lockRows,
+  onCommitAwaited,
+  poolDb,
+  rowsOf,
+  sqlIdList,
+  takeAdvisoryLock,
+  txDb,
+} from '../lib/txDb'
 import { planSeries } from '../lib/versionSeries'
 import { IngestError } from './errors'
 import { addVersionDocumentIds, adoptVersionIdentity, newLessonBindings } from './planIdentity'
@@ -92,7 +102,9 @@ export async function writePrepared(
   const req: IngestReq = {
     payload,
     transactionID: transaction?.transactionID,
-    context: { [OFFICIAL_UPLOAD_CONTEXT]: upload?.uploaderId ?? null },
+    // ⚑ The uploader is recorded after the commit (`recordUploaderAfterCommit`), never inside the
+    // write: a foreign key to the uploader's account would hold that row for the whole transaction.
+    context: { [OFFICIAL_UPLOAD_CONTEXT]: null },
   }
   const restamped: RestampedVersion[] = []
   let written: { bundles: IngestResult[]; created: CreatedTaxonomy[] }
@@ -427,6 +439,11 @@ export async function writePrepared(
         warnings,
       })
     }
+    await recordUploaderAfterCommit(
+      req,
+      results.map(({ id }) => id),
+      upload?.uploaderId,
+    )
     if (!transaction) await commitTransaction(req)
     upload?.recordCreatedTaxonomy?.(created)
     written = {
@@ -440,4 +457,52 @@ export async function writePrepared(
   if (!transaction)
     for (const { id, official } of restamped) await replaceVersionArtifacts(req, id, official)
   return { ...written, restamped }
+}
+
+/**
+ * Record the uploader on the plans this write moved, once its transaction has committed (issue 1346).
+ *
+ * ⚑ WHY NOT INSIDE THE WRITE. `official_changed_by_id` references `users`, so writing it takes
+ * `FOR KEY SHARE` on the uploader's account row until the commit. A school's first import is one
+ * transaction of 6 to 10 minutes, and Payload saves a user (the new session of a sign-in, the welcome
+ * window's choice) as `INSERT … ON CONFLICT (id) DO UPDATE SET id = …`, which takes the row lock that
+ * waits for that share lock. The administrator who started the import could not sign in or close the
+ * welcome window until it ended (Mark's reports on coordination #297). The write stamps "uploaded by
+ * nobody" instead, and this sets the uploader only on rows still exactly as the write left them, so a
+ * later Official change is never re-attributed. A failure leaves the plan as an upload without an
+ * uploader, which every reader already handles; it is logged.
+ */
+async function recordUploaderAfterCommit(
+  req: IngestReq,
+  planIds: number[],
+  uploaderId: number | null | undefined,
+) {
+  if (uploaderId == null || planIds.length === 0) return
+  const ids = [...new Set(planIds)]
+  const rows = rowsOf(
+    await (
+      await txDb(req)
+    ).execute(sql`
+      SELECT id, official_changed_at::text AS "changedAt" FROM lesson_plans
+      WHERE id IN (${sqlIdList(ids)})
+        AND official_change_source = 'upload' AND official_changed_by_id IS NULL
+        AND official_changed_at IS NOT NULL
+    `),
+  ) as { id: number; changedAt: string }[]
+  if (rows.length === 0) return
+  const { payload } = req
+  onCommitAwaited(req, async () => {
+    try {
+      for (const { id, changedAt } of rows) {
+        await poolDb(payload).execute(sql`
+          UPDATE lesson_plans
+          SET official_changed_by_id = (SELECT id FROM users WHERE id = ${uploaderId})
+          WHERE id = ${id} AND official_change_source = 'upload'
+            AND official_changed_by_id IS NULL AND official_changed_at = ${changedAt}::timestamptz
+        `)
+      }
+    } catch (err) {
+      payload.logger.error({ err, uploaderId }, 'Could not record who uploaded the lesson plans')
+    }
+  })
 }
