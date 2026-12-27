@@ -3,6 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { redirect } from 'next/navigation'
 
 import { isSiteAdmin } from '@/access'
+import BrandIcon from '@/components/Brand/BrandIcon'
 import { COPIED_SERVER_PATH, readCopiedSchool } from '@/lib/copiedServer'
 import { formatDay } from '@/lib/formatDate'
 import { getSessionBeforePasswordChange } from '@/lib/session'
@@ -32,7 +33,10 @@ export default async function CopiedServerPage() {
   return (
     <>
       <header className="app-header suite-header login-brandbar">
-        <span className="brand">{PRODUCT_NAME}</span>
+        <span className="brand">
+          <BrandIcon />
+          {PRODUCT_NAME}
+        </span>
       </header>
       <main className={styles.page}>
         <h1 className="title-accent">This server was set up before</h1>

@@ -115,5 +115,7 @@ export async function proxy(request: NextRequest): Promise<Response> {
 export const config = {
   // robots.txt depends only on the environment, so it stays out of the startup and copied-server
   // gates: crawlers get the plain-text policy even while the site cannot start (issue 873).
-  matcher: ['/((?!api/|_next/static/|favicon\\.ico$|icon\\.svg$|icon-32\\.png$|robots\\.txt$).*)'],
+  matcher: [
+    '/((?!api/|_next/static/|favicon\\.ico$|icon\\.svg$|icon-32\\.png$|logos/boresha-icon\\.svg$|robots\\.txt$).*)',
+  ],
 }

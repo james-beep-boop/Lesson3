@@ -401,6 +401,9 @@ for (const [width, height] of [
       'Message someone directly',
     ])
     expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+    // The drawn header has the icon at every width, scaled with the drawing (issue 1305).
+    const icon = await box(page, '.tour-band .brand__icon')
+    expect(icon.width).toBeCloseTo(width < 900 ? 44 * 0.8 : 44, 0)
     if (width === 360) {
       await test.info().attach('tour-overview-360x740', {
         body: await page.screenshot({ animations: 'disabled' }),

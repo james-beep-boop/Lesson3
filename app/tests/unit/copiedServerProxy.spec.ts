@@ -78,6 +78,8 @@ it('matches documents and prefetches while keeping REST bodies out of Next’s p
     '/favicon.ico',
     '/icon.svg',
     '/icon-32.png',
+    // The copied-server page's own header shows it (issue 1305).
+    '/logos/boresha-icon.svg',
     '/robots.txt',
   ]) {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false)

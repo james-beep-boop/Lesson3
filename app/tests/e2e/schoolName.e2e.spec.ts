@@ -96,7 +96,13 @@ for (const width of [1280, 390]) {
       await expect
         .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalHeight))
         .toBe(136)
-    await expect(page.locator('.login-brandbar__more')).toBeVisible({ visible: width > 760 })
+    const icon = page.locator('.login-brandbar .brand__icon')
+    await expect
+      .poll(() => icon.evaluate((el) => (el as HTMLImageElement).naturalHeight))
+      .toBeGreaterThan(0)
+    const size = width > 760 ? 60 : 36
+    expect(await icon.boundingBox()).toMatchObject({ width: size, height: size })
+    await expect(page.locator('.login-brandbar__more')).toBeVisible({ visible: width > 960 })
     for (const [name, href] of [
       ['ARES Education', 'https://areseducation.org'],
       ['SeaVuria', 'https://www.seavuria.org'],
@@ -127,6 +133,13 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     await page.goto(`${BASE}/login`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    // The icon and the name are on one row, centred together (issue 1305).
+    const icon = (await page.locator('.login-brandbar .brand__icon').boundingBox())!
+    const name = (await page.locator('.login-brandbar .brand').boundingBox())!
+    expect([icon.width, icon.height]).toEqual([36, 36])
+    expect(name.height, 'the name is on one row').toBeLessThan(36)
+    expect(name.x).toBeGreaterThanOrEqual(icon.x + icon.width)
+    expect((icon.x + name.x + name.width) / 2).toBeCloseTo(width / 2, 0)
     const line = (await page.locator('.login-brandbar__line').boundingBox())!
     expect(line.height, 'the line is on one row').toBeLessThan(30)
     expect(line.x + line.width / 2, 'and centred').toBeCloseTo(width / 2, 0)

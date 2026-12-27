@@ -11,6 +11,23 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-26 (David, with Mark) — The Boresha Learning icon is in every header; the browser tab keeps the plain B (#1305)
+
+Mark chose the icon: a blue B wearing a green graduation cap with a gold tassel
+(markknit/cbe-coordination-system#413). It stands on a white tile at the left of every header.
+
+- **The browser tab icon stays the plain white B on blue.** At 16px the tassel disappears. Do not replace
+  `icon.svg`, `icon-32.png` or `favicon.ico` with the new icon.
+- **The icon is decoration:** its `alt` is empty, because the name is written beside it. The home link is
+  still called "Content Manager".
+- **The proxy lets `/logos/boresha-icon.svg` through,** like the tab icons. While a copied school waits for
+  its choice, every other address leads to the copied-server page, which shows the icon itself.
+- **The end of the sign-in line, "for secondary STEM.", now hides at 960px and narrower** (it was 760px).
+  Beside the icon it would wrap to a second row there and make the header taller.
+- **On a phone the welcome tour's drawn header has the icon and names above the menu,** as the real header
+  does. It used to hide the names there, which would have hidden the icon too.
+- **The "This site isn't ready yet" page shows the icon.** Its policy now allows images from this server only.
+
 ## 2026-12-25 (David, with Mark) — Boresha Learning colours on every page, and logos on the sign-in pages (#1244)
 
 Content Manager and Classroom Navigator now look like one product. Every page takes Mark's colours: a

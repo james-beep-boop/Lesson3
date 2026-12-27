@@ -79,6 +79,17 @@ describe('Payload startup response', () => {
   })
 })
 
+it('shows the icon in the header of the startup page, and its policy lets the icon load (issue 1305)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  getPayload.mockRejectedValueOnce(new Error('database down'))
+  const response = (await payloadStartupResponse())!
+  expect(response.headers.get('content-security-policy')).toContain("; img-src 'self';")
+  // The proxy lets this address through while the site cannot start (`copiedServerProxy.spec.ts`).
+  expect(await response.text()).toMatch(
+    /<header class="brand">\s*<img class="icon" src="\/logos\/boresha-icon\.svg" alt="" width="44" height="44">/,
+  )
+})
+
 describe('the startup page and search engines (issue 873)', () => {
   const original = process.env.SEARCH_ENGINE_INDEXING
   afterEach(() => {

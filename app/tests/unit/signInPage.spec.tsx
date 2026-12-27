@@ -169,6 +169,17 @@ describe('sign-in page wording and top bar', () => {
     ])
   })
 
+  it.each([
+    ['sign-in', () => LoginPage({ searchParams: Promise.resolve({}) })],
+    ['first sign-in', FirstSignInPage],
+    ['forgot password', ForgotPasswordPage],
+  ])('%s: has the icon before the name, with an empty alt (issue 1305)', async (_name, page) => {
+    expect(renderToStaticMarkup(await page())).toContain(
+      '<img class="brand__icon" src="/logos/boresha-icon.svg" alt="" width="44" height="44"/>' +
+        '<span class="brand">Boresha Learning</span>',
+    )
+  })
+
   it('shows the logos without links on an Offline school (issue 897)', async () => {
     school.online = false
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
@@ -208,13 +219,13 @@ describe('sign-in page wording and top bar', () => {
 })
 
 describe('sign-in page stylesheet', () => {
-  it('drops only the end of the line on a phone, and never hides the logos', () => {
+  it('drops only the end of the line on a narrow screen, and never hides the logos or the icon', () => {
     const hidden: string[][] = []
     postcss.parse(frontendCss).walkDecls('display', (decl) => {
       const rule = decl.parent as postcss.Rule
-      if (decl.value !== 'none' || !rule.selector.includes('login-brandbar')) return
+      if (decl.value !== 'none' || !/login-brandbar|brand__icon/.test(rule.selector)) return
       hidden.push([(rule.parent as postcss.AtRule).params, rule.selector])
     })
-    expect(hidden).toEqual([['(max-width: 760px)', '.login-brandbar__more']])
+    expect(hidden).toEqual([['(max-width: 960px)', '.login-brandbar__more']])
   })
 })

@@ -15,6 +15,12 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByRole('heading', { name: 'This server was set up before' }),
       ).toBeVisible()
+      // The icon file loads although every other address leads to this page.
+      await expect
+        .poll(() =>
+          page.locator('.brand__icon').evaluate((el) => (el as HTMLImageElement).naturalHeight),
+        )
+        .toBeGreaterThan(0)
       await expect(page.getByText(`Set up as ${SCHOOL_NAME}`)).toBeVisible()
       await expect(
         page.getByText(`Set up on 12 Dec 2026 by ${fx.users.siteAdmin.name}`),
