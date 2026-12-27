@@ -729,9 +729,24 @@ chunk_size = 90000000B
 fail_hard = true
 CONFIG
 export BACKUP_AGE_RECIPIENT_SCHOOL="$(age-keygen -y keys/wrong)"
-bash scripts/backup-db.sh --offsite-now
+# The retention limit applies to both old names and names that mark the omission.
+mkdir -p "$copies/expired/daily"
+for suffix in '' -without-notes; do
+  old="$copies/expired/daily/$BACKUP_DB_NAME-20260101T000000Z$suffix.dump.age"
+  printf 'expired backup' >"$old"
+  : >"$old.files"
+  sha256sum <"$old.files" | cut -d' ' -f1 >"$old.files.sha256"
+done
+rclone --config "$config" copy "$copies/expired" kenya-lessons:
+BACKUP_DAILY_KEEP=1 bash scripts/backup-db.sh --offsite-now
 bash scripts/backup-db.sh
 rclone --config "$config" copy kenya-lessons: "$copies/download"
+for old in "$copies/expired/daily/"*; do
+  if [[ -e "$copies/download/daily/${old##*/}" ]]; then
+    echo "Off-site retention kept expired backup or file list: ${old##*/}" >&2
+    exit 1
+  fi
+done
 
 dump_sql() {
   age -d -i keys/identity "$1" | tar -xOf - database.dump >"$copies/database.dump"

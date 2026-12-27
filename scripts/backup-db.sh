@@ -1185,10 +1185,12 @@ copy_pool() {
 prune_backups() {
   STAGE=prune
   local stream_dir="${WRITE_ROOT%/}/$STREAM/" listing file stamp now epoch i remove long_copy='' saw_current=0
-  local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM"
+  local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM" scope_re=''
   local -a age_filter=() files=() epochs=()
   [[ "$STREAM" != premigrate ]] || suffix_re='premigrate[^/]*'
-  local name_re="^($stamp_re)(-$suffix_re)?\.dump\.age\$"
+  # Off-site retention counts both marked copies and those made before notes were excluded.
+  [[ "$OFFSITE" == 0 ]] || scope_re="($WITHOUT_NOTES_SUFFIX)?"
+  local name_re="^($stamp_re)(-$suffix_re)?$scope_re\.dump\.age\$"
   (( KEEP_DAYS == 0 )) || age_filter=(--min-age "${KEEP_DAYS}d")
   verify_destination
   listing="$(rclone lsf "$stream_dir" --files-only --max-depth 1 --csv --drive-skip-shortcuts "${age_filter[@]}" | LC_ALL=C sort -u)" \
