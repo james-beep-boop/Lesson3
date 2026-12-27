@@ -143,7 +143,7 @@ describe('loading placeholder (AppMain)', () => {
 
   const placeholder = () => screen.queryByRole('status')
 
-  it.each(['/lessons/12', '/lessons/12/compare', '/lessons/12?version=7'])(
+  it.each(['/lessons/12', '/lessons/12/compare', '/lessons/12?version=7', '/decks/3/compare'])(
     'a slow navigation to %s shows the placeholder in place of the page',
     (href) => {
       // Reading an older version of the same lesson, so every link below leads somewhere new.

@@ -248,6 +248,15 @@ describe('Presentation menu on a lesson row', () => {
     expect(groupLabels(panel)).toEqual(['DOWNLOAD', 'DISCUSS'])
   })
 
+  it('offers Compare only when the viewer can read two or more versions', () => {
+    renderRow({ canEdit: true })
+    expect(within(openMenu()).queryByRole('link', { name: 'Compare' })).toBeNull()
+    cleanup()
+    renderRow({ canEdit: true, deck: { ...deck, canCompare: true } })
+    const compare = within(openMenu()).getByRole('link', { name: 'Compare' })
+    expect(compare.getAttribute('href')).toBe('/decks/101/compare')
+  })
+
   it('has no DISCUSS label when the group is empty', () => {
     renderRow({ deck: { ...deck, officialVersion: null } })
     const panel = openMenu()

@@ -7,6 +7,8 @@ import type {
 } from 'payload'
 
 import type {
+  Deck,
+  DeckVersion,
   LessonBundleVersion,
   LessonBundleVersionsSelect,
   LessonPlan,
@@ -217,6 +219,57 @@ async function findPlanVersions(
     select,
   })
   return docs as Pick<LessonBundleVersion, 'id' | 'semver'>[]
+}
+
+/** {@link findReadablePlan} for a presentation. */
+export async function findReadableDeck(
+  payload: Payload,
+  args: { id: string | number; user: User },
+): Promise<Deck | null> {
+  try {
+    return await payload.findByID({
+      collection: 'decks',
+      id: args.id,
+      depth: 0,
+      overrideAccess: false,
+      user: args.user,
+    })
+  } catch (e) {
+    return nullOnNotVisible(e)
+  }
+}
+
+/**
+ * The versions of these presentations the caller may read (`deckVersionRead`), oldest → newest. The
+ * presentation compare page's READ proof, as {@link findReadableVersions} is the lesson plan's.
+ */
+export async function findReadableDeckVersions(
+  payload: Payload,
+  args: { deckIds: number[]; user: User },
+): Promise<
+  Pick<
+    DeckVersion,
+    'id' | 'deck' | 'semver' | 'round' | 'replacedAt' | 'releaseFingerprint' | 'aresReleaseDate'
+  >[]
+> {
+  const { docs } = await payload.find({
+    collection: 'deck-versions',
+    where: { deck: { in: args.deckIds } },
+    overrideAccess: false,
+    user: args.user,
+    depth: 0,
+    pagination: false,
+    sort: 'createdAt',
+    select: {
+      deck: true,
+      semver: true,
+      round: true,
+      replacedAt: true,
+      releaseFingerprint: true,
+      aresReleaseDate: true,
+    },
+  })
+  return docs
 }
 
 type ReadableVersionArgs = {

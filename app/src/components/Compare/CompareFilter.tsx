@@ -31,9 +31,7 @@ export default function CompareFilter({ children }: { children: React.ReactNode 
           Changes only
         </button>
       </div>
-      <div className={`compare-body${changesOnly ? ' compare-body--changes-only' : ''}`}>
-        {children}
-      </div>
+      <div className={changesOnly ? 'compare-body--changes-only' : undefined}>{children}</div>
     </>
   )
 }

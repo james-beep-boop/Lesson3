@@ -37,6 +37,9 @@
  * {@link COMPARE_DIFF_FORMAT_VERSION} (this module's own algorithm and JSON shape, which move
  * without the render moving). Both are in the key, and the decoder rejects the old shape besides. The
  * key also names each version's lesson IDs, which an upload can add (`versionContentId`).
+ *
+ * PRESENTATIONS use the same diff, pairing and cache ({@link diffAreasCached}) on their own areas, one
+ * per slide, under their own key (`decks/compareVersions.ts`).
  */
 import type { Payload } from 'payload'
 
@@ -44,13 +47,19 @@ import type { Payload } from 'payload'
 // Output contract (data-match-type annotations) pinned by tests/unit/htmlDiffContract.spec.ts.
 import { HtmlDiff } from '@payloadcms/ui/elements/HTMLDiff/diff'
 
-import { mergeGroupKeys, splitDocumentGroups } from '../lib/compareGroups'
+import {
+  mergeGroupKeys,
+  splitDocumentGroups,
+  type DocumentAreas,
+  type LogicalGroup,
+} from '../lib/compareGroups'
 import { bestEffortArtifact, getArtifact, putArtifact } from './artifactCache'
 import {
   HTML_RENDER_CACHE_VERSION,
   readVersionContentId,
   renderVersionSectionsCached,
 } from './htmlSectionsCache'
+import type { PreviewSection } from './previewBundle'
 import { decodeCachedJson, isStringRecord } from './cacheCodecs'
 
 /**
@@ -136,27 +145,102 @@ const isCompareGroups = (value: unknown): value is CompareGroup[] =>
     )
   })
 
+/** One version's areas by key, for one document. */
+const areasByKey = (version: DocumentAreas, doc: string): Map<string, LogicalGroup> =>
+  new Map(version.find((other) => other.doc === doc)?.areas.map((area) => [area.key, area]))
+
 /**
- * Area-by-area diff of two versions' rendered documents, cached by the (from, to) pair.
+ * What the engine would cut in two: an escaped symbol (`&lt;`) or a character of two code units (an
+ * emoji). Private-use characters are matched too, because they stand in for these below.
+ */
+const SYMBOL = /&\w+;|[\u{10000}-\u{10FFFF}]|[\uE000-\uF8FF]/gu
+
+/**
+ * Two areas as HtmlDiff's annotated [old, new] panes.
  *
- * Documents pair by label, "to" order first (the newer bundle), then any document only the "from"
+ * ⚑ `wholeSymbols`: the engine reads `&lt;` as three tokens, so changing `<` to `>` highlights only
+ * the `lt`, and the page shows the entity's spelling. Each such symbol is diffed as one private-use
+ * character and put back afterwards. Lesson plans do not ask for it yet: it would change their
+ * stored output, so it needs a {@link COMPARE_DIFF_FORMAT_VERSION} bump.
+ */
+function sideBySide(from: string, to: string, wholeSymbols: boolean): string[] {
+  if (!wholeSymbols) return new HtmlDiff(from, to).getSideBySideContents()
+  const symbols = [...new Set((from + to).match(SYMBOL))]
+  const standIns = new Map(symbols.map((s, index) => [s, String.fromCharCode(0xe000 + index)]))
+  const coded = (html: string) => html.replace(SYMBOL, (symbol) => standIns.get(symbol)!)
+  return new HtmlDiff(coded(from), coded(to))
+    .getSideBySideContents()
+    .map((html) => html.replace(SYMBOL, (code) => symbols[code.charCodeAt(0) - 0xe000]!))
+}
+
+/**
+ * Pair two versions' areas and diff each pair.
+ *
+ * Documents pair by label, "to" order first (the newer version), then any document only the "from"
  * version has; a side missing a document diffs against empty (fully added / fully removed). Areas
  * within a document pair by key, merged into one document order so a removed area keeps its place.
- *
- * NOT an authorization boundary: `renderVersionSectionsCached` reads via overrideAccess — the
- * caller MUST have already proven the requester's READ access to BOTH versions (the compare page's
- * access-gated version list does).
  */
-export async function diffVersionGroupsCached(
-  payload: Payload,
-  fromId: number | string,
-  toId: number | string,
-): Promise<CompareGroup[]> {
-  const key = keyFor(
-    await readVersionContentId(payload, fromId),
-    await readVersionContentId(payload, toId),
-  )
+function diffAreas(
+  [fromVersion, toVersion]: [from: DocumentAreas, to: DocumentAreas],
+  wholeSymbols: boolean,
+): CompareGroup[] {
+  const docs = new Set([...toVersion, ...fromVersion].map(({ doc }) => doc))
+  const groups: CompareGroup[] = []
+  for (const doc of docs) {
+    const fromByKey = areasByKey(fromVersion, doc)
+    const toByKey = areasByKey(toVersion, doc)
 
+    for (const groupKey of mergeGroupKeys([...fromByKey.keys()], [...toByKey.keys()])) {
+      const from = fromByKey.get(groupKey)
+      const to = toByKey.get(groupKey)
+      const named = to ?? from!
+      const identity: CompareGroupIdentity = {
+        key: groupKey,
+        doc,
+        label: named.label,
+        lesson: named.lesson,
+      }
+      const fromHtml = from?.html ?? ''
+      const toHtml = to?.html ?? ''
+
+      // Identical source HTML → nothing to diff, and nothing HtmlDiff could annotate. Skipping
+      // is what keeps a 40-page compare cheap: most areas are untouched between two versions.
+      //
+      // ⚑ `from && to` IS PART OF THE CONDITION, not redundant with the string compare. This
+      // module's rule is that presence is stated, never inferred from empty HTML — and comparing
+      // `fromHtml === toHtml` alone infers it, because a side that is ABSENT and a side that is
+      // EMPTY both read as `''`. A slide without any words is such an empty area.
+      if (from && to && fromHtml === toHtml) {
+        groups.push({ ...identity, changed: false, html: fromHtml })
+        continue
+      }
+
+      const [oldHtml, newHtml] = sideBySide(fromHtml, toHtml, wholeSymbols)
+      groups.push({
+        ...identity,
+        changed: true,
+        presence: from ? (to ? 'both' : 'from-only') : 'to-only',
+        // Changed source but no annotations: a spacing or structural edit (a paragraph boundary
+        // moving) the engine cannot express inline. The page must still show it as changed.
+        structureOnly: !oldHtml.includes('data-match-type') && !newHtml.includes('data-match-type'),
+        oldHtml,
+        newHtml,
+      })
+    }
+  }
+  return groups
+}
+
+/**
+ * The cached diff of one pair of immutable versions. `key` names the pair and everything that shapes
+ * its areas; `readVersions` gives the "from" and "to" areas, and runs only on a miss.
+ */
+export async function diffAreasCached(
+  payload: Payload,
+  key: string,
+  readVersions: () => Promise<[from: DocumentAreas, to: DocumentAreas]>,
+  { wholeSymbols = false } = {},
+): Promise<CompareGroup[]> {
   const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
   if (cached) {
     const groups = decodeCachedJson(cached, isCompareGroups)
@@ -168,69 +252,7 @@ export async function diffVersionGroupsCached(
   if (existing) return existing
 
   const compute = (async (): Promise<CompareGroup[]> => {
-    const [fromSections, toSections] = await Promise.all([
-      renderVersionSectionsCached(payload, fromId),
-      renderVersionSectionsCached(payload, toId),
-    ])
-    const fromByLabel = new Map(fromSections.map((s) => [s.label, s.html]))
-    const toByLabel = new Map(toSections.map((s) => [s.label, s.html]))
-    const docLabels = [
-      ...toByLabel.keys(),
-      ...[...fromByLabel.keys()].filter((l) => !toByLabel.has(l)),
-    ]
-
-    const groups: CompareGroup[] = []
-    for (const doc of docLabels) {
-      const fromGroups = splitDocumentGroups(doc, fromByLabel.get(doc) ?? '')
-      const toGroups = splitDocumentGroups(doc, toByLabel.get(doc) ?? '')
-      const fromByKey = new Map(fromGroups.map((g) => [g.key, g]))
-      const toByKey = new Map(toGroups.map((g) => [g.key, g]))
-
-      for (const groupKey of mergeGroupKeys(
-        fromGroups.map((g) => g.key),
-        toGroups.map((g) => g.key),
-      )) {
-        const from = fromByKey.get(groupKey)
-        const to = toByKey.get(groupKey)
-        const named = to ?? from!
-        const identity: CompareGroupIdentity = {
-          key: groupKey,
-          doc,
-          label: named.label,
-          lesson: named.lesson,
-        }
-        const fromHtml = from?.html ?? ''
-        const toHtml = to?.html ?? ''
-
-        // Identical source HTML → nothing to diff, and nothing HtmlDiff could annotate. Skipping
-        // is what keeps a 40-page compare cheap: most areas are untouched between two versions.
-        //
-        // ⚑ `from && to` IS PART OF THE CONDITION, not redundant with the string compare. This
-        // module's rule is that presence is stated, never inferred from empty HTML — and comparing
-        // `fromHtml === toHtml` alone infers it, because a side that is ABSENT and a side that is
-        // EMPTY both read as `''`. The splitter cannot currently emit an empty group (a group owns
-        // at least one node), so the collision is unreachable today; the guard costs nothing and
-        // means the fast path obeys the rule rather than depending on that fact holding.
-        if (from && to && fromHtml === toHtml) {
-          groups.push({ ...identity, changed: false, html: fromHtml })
-          continue
-        }
-
-        const [oldHtml, newHtml] = new HtmlDiff(fromHtml, toHtml).getSideBySideContents()
-        groups.push({
-          ...identity,
-          changed: true,
-          presence: from ? (to ? 'both' : 'from-only') : 'to-only',
-          // Changed source but no annotations: a spacing or structural edit (a paragraph boundary
-          // moving) the engine cannot express inline. The page must still show it as changed.
-          structureOnly:
-            !oldHtml.includes('data-match-type') && !newHtml.includes('data-match-type'),
-          oldHtml,
-          newHtml,
-        })
-      }
-    }
-
+    const groups = diffAreas(await readVersions(), wholeSymbols)
     await bestEffortArtifact(
       payload.logger,
       'write',
@@ -245,4 +267,32 @@ export async function diffVersionGroupsCached(
   } finally {
     inFlight.delete(key)
   }
+}
+
+const areasOfSections = (sections: PreviewSection[]): DocumentAreas =>
+  sections.map(({ label, html }) => ({ doc: label, areas: splitDocumentGroups(label, html) }))
+
+/**
+ * Area-by-area diff of two lesson plan versions' rendered documents, cached by the (from, to) pair.
+ *
+ * NOT an authorization boundary: `renderVersionSectionsCached` reads via overrideAccess — the
+ * caller MUST have already proven the requester's READ access to BOTH versions (the compare page's
+ * access-gated version list does).
+ */
+export async function diffVersionGroupsCached(
+  payload: Payload,
+  fromId: number | string,
+  toId: number | string,
+): Promise<CompareGroup[]> {
+  const key = keyFor(
+    await readVersionContentId(payload, fromId),
+    await readVersionContentId(payload, toId),
+  )
+  return diffAreasCached(payload, key, async () => {
+    const [from, to] = await Promise.all([
+      renderVersionSectionsCached(payload, fromId),
+      renderVersionSectionsCached(payload, toId),
+    ])
+    return [areasOfSections(from), areasOfSections(to)]
+  })
 }

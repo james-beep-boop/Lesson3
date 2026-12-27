@@ -106,6 +106,17 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Switching the school to Offline pauses off-site backups and keeps the copies already sent.',
   },
+  // Issue 1302.
+  {
+    what: 'when a presentation offers Compare, and where to choose its versions',
+    claim:
+      'It appears when the presentation has more than one version. Then choose the two versions at the top of the page.',
+  },
+  {
+    what: 'what red and green mean when comparing presentations, and what is not compared',
+    claim:
+      'Red words on the left were removed. Green words on the right were added. Only the words on each slide and the teacher notes are compared.',
+  },
   // Issue 1309.
   {
     what: 'editing a lesson plan needs a computer, and what Edit does on a phone',

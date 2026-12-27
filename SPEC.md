@@ -1043,6 +1043,30 @@ refuses the save, listing them, when it has a builder problem that the version b
 not have on the same page (the quoted numbers and slide title aside); warnings never block, and
 Save as draft does not build.
 
+**Compare** (issue 1302): `/decks/<id>/compare?from=<version id>&to=<version id>` compares two saved
+versions of a presentation, words only. It is the lesson plan's Compare page with one row per slide
+(`components/Compare/renderComparePage.tsx`): the same version pickers, summary, list of changed
+areas, *Changes only* switch, defaults and "no longer available" notice. Removed words are red on the
+left, added words green on the right.
+
+- The rows are **About this lesson**, then "Slide 4 · Root hair cell". Slides pair by position. A slide
+  in only one version says "Not present in this version" on the other side.
+- A row holds the **Words on the slide** and **Teacher notes** tabs under the editor's own field names
+  (`decks/compareVersions.ts`), as an administrator sees those tabs, so answer keys and minutes are
+  compared for every reader. The **Details** tab, pictures and icon names are not.
+- Text is drawn by the prose grammar everywhere, list entries and table cells included. A blank entry
+  of a list or table with other text in it shows as "—", so text that moves to another entry is a change.
+- The diff, pairing and cache are the lesson plan's (`diffAreasCached`, `generator/htmlDiffCache.ts`),
+  under their own cache key and `DECK_COMPARE_FORMAT_VERSION`, which is bumped when the text of a row
+  changes. Presentations also ask it to keep symbols such as `<` and emoji whole (`wholeSymbols`).
+- A person can compare the versions `deckVersionRead` lets them read. Someone signed out, or who can
+  read no version, gets the not-found page. A link naming a version they cannot read, such as a
+  deleted one, gets the "no longer available" notice, even when only one version is left. Otherwise a
+  person who can read only one version gets the not-found page.
+- *Compare* is in the lesson's **Presentation** menu when the viewer can read two or more versions.
+  *Compare to Official* is in the presentation editor on a version that is not Official, and opens in
+  a new tab. It is a button when viewing, and in *More* while editing, where the bar has no room for it.
+
 A presentation version can also store teacher aids in system-only nested fields. ARES supplies
 `L<n>.aids.json`. Each handout has `kind`, `title` and `sections`. The `slide`, `intro`,
 `answers` and `documentId` fields are optional. A section can hold a `figure` and `after_figure`

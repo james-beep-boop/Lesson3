@@ -29,7 +29,7 @@ import { downloadDirect } from '@/components/exportClient'
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
-import { deckSeries } from '@/lib/versionSeries'
+import { comparePath, deckSeries } from '@/lib/versionSeries'
 import { editVersionHref } from '@/lib/editVersionHref'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
@@ -48,6 +48,8 @@ export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   madeForTitle?: string | null
   semver?: string | null
   canFavorite?: boolean
+  /** The viewer can read two or more versions of it: offer Compare. */
+  canCompare?: boolean
   favorite?: PresentationVersionSummary & { favoriteId: number }
   /** The current Official can differ from the version opened from a shared link. */
   official?: PresentationVersionSummary
@@ -367,6 +369,13 @@ export default function PresentationMenu({
               >
                 Edit presentation
               </a>
+            </MenuGroup>
+          )}
+          {deck.canCompare && (
+            <MenuGroup>
+              <Link className="btn" href={comparePath(deckSeries, id)}>
+                Compare
+              </Link>
             </MenuGroup>
           )}
           <MenuGroup label="Download">

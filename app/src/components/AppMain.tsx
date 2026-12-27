@@ -9,7 +9,7 @@ import PagePlaceholder from '@/components/PagePlaceholder'
 export const PLACEHOLDER_DELAY_MS = 300
 
 /** The pages whose loading shows the placeholder: the catalogue, a lesson and a comparison. */
-const PLACEHOLDER_PATH = /^\/(lessons\/[^/]+(\/compare)?\/?)?$/
+const PLACEHOLDER_PATH = /^\/((lessons\/[^/]+(\/compare)?|decks\/[^/]+\/compare)\/?)?$/
 
 /**
  * The App's `<main>`. After a click on a link to the catalogue, a lesson or a comparison, it swaps the

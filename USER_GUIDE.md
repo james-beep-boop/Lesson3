@@ -396,6 +396,13 @@ the files again after the new version is made Official to bring the picture in.
   additions in green. Content Manager lists the parts that changed; choose one to jump to it. Turn
   off *Changes only* to read both versions in full. If a part says *Spacing or document structure
   changed*, the words are the same but arranged differently.
+- **Compare two versions of a presentation:** on the lesson's row, choose *Presentation → Compare*.
+  It appears when the presentation has more than one version. Then choose the two versions at the top
+  of the page. In the presentation editor, *Compare to Official* compares your saved version with the
+  Official one in a new tab. While you are editing, it is under *More*. Each slide has its own row.
+  Red words on the left were removed. Green words on the right were added. Only the words on each
+  slide and the teacher notes are compared. To check pictures or a check's question, open each
+  version.
 - **Combine versions:** when a plan has at least two versions and you have editing access, open
   a saved version and choose *More → Combine versions*. Choose another version and *Review combination*.
   Content Manager lists automatic changes and fields needing your choice. *Continue in editor* may
