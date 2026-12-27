@@ -145,15 +145,17 @@ it('refuses paths and symlinks outside the incoming folder', async () => {
   }
 })
 
-it('estimates the time from completed work and names the finished state', () => {
-  expect(teachingMaterialsProgress(0, 4, 0)).toBe(
-    '0 of 4 lesson plans and presentations done. Estimating time left…',
+it('shows the count and a whole-number percentage, rounded down, and names the finished state', () => {
+  expect(teachingMaterialsProgress(0, 844)).toBe(
+    '0 of 844 lesson plans and presentations done (0%).',
   )
-  expect(teachingMaterialsProgress(2, 4, 120_000)).toBe(
-    '2 of 4 lesson plans and presentations done. About 2 minutes left.',
+  expect(teachingMaterialsProgress(13, 844)).toBe(
+    '13 of 844 lesson plans and presentations done (1%).',
   )
-  expect(teachingMaterialsProgress(2, 6, 1_800_000)).toContain('About 1 hour left.')
-  expect(teachingMaterialsProgress(4, 4, 240_000)).toBe('Teaching materials ready')
+  expect(teachingMaterialsProgress(843, 844)).toBe(
+    '843 of 844 lesson plans and presentations done (99%).',
+  )
+  expect(teachingMaterialsProgress(844, 844)).toBe('Teaching materials ready')
 })
 
 describe('documents with ARES IDs (issue 1215)', () => {

@@ -1,14 +1,7 @@
-export function teachingMaterialsProgress(done: number, total: number, elapsedMs: number) {
+// Shows the share of teaching materials done, never a time estimate: early files are slow, so any
+// time left guess would be far too long (issue 1338).
+export function teachingMaterialsProgress(done: number, total: number) {
   if (done >= total) return 'Teaching materials ready'
-  const minutes = Math.max(
-    1,
-    Math.ceil(((elapsedMs / Math.max(1, done)) * (total - done)) / 60_000),
-  )
-  const left =
-    done === 0
-      ? 'Estimating time left…'
-      : minutes >= 60
-        ? `About ${Math.ceil(minutes / 60)} ${minutes <= 60 ? 'hour' : 'hours'} left.`
-        : `About ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left.`
-  return `${done} of ${total} lesson plans and presentations done. ${left}`
+  const percent = Math.floor((done * 100) / total)
+  return `${done} of ${total} lesson plans and presentations done (${percent}%).`
 }
