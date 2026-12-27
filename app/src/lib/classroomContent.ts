@@ -246,8 +246,9 @@ async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds
 }
 
 /**
- * The caller's Official presentations ({@link readOfficialDecks}), with their tags and cache keys. Whole presentations
- * are read only when something they are made from changed, a few at a time (issue 1326).
+ * The caller's Official presentations ({@link readOfficialDecks}), with their tags and cache keys.
+ * Whole presentations are read only when something they are made from changed, a few at a time
+ * (issue 1326).
  */
 export async function readClassroomPresentations(req: PayloadRequest, shown: OfficialDeck[]) {
   // A deleted presentation's entry goes too. Every caller sees the same list (contract 5.1); one who

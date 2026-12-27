@@ -10,7 +10,7 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { sql } from '@payloadcms/db-postgres'
 import { handleEndpoints } from 'payload'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { deckInputFields } from '../../src/decks/renderVersion'
 import { storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
@@ -191,7 +191,7 @@ it('holds a few presentations in memory for a full grade, for one caller or five
   setFlagsFromString('--expose-gc')
   const gc = runInNewContext('gc') as () => void
   const MB = 1_000_000
-  const find = fx.payload.find.bind(fx.payload)
+  const { find } = fx.payload
   let inUse = 0
   let processPeak = 0
   let reads = 0
@@ -202,9 +202,8 @@ it('holds a few presentations in memory for a full grade, for one caller or five
     gc()
     inUse = Math.max(inUse, process.memoryUsage().heapUsed)
   }
-  const spy = vi.spyOn(fx.payload, 'find').mockImplementation((async (
-    args: Parameters<typeof find>[0],
-  ) => {
+  // ⚑ Not `vi.spyOn`: a spy keeps every result it returned, here the whole grade's presentations.
+  fx.payload.find = (async (args: Parameters<typeof find>[0]) => {
     const result = await find(args)
     if (args.collection === 'deck-versions') {
       versionsRead += result.docs.length
@@ -212,7 +211,7 @@ it('holds a few presentations in memory for a full grade, for one caller or five
       if (reads++ % 10 === 0) sample()
     }
     return result
-  }) as typeof find)
+  }) as typeof find
   const measure = async (name: string, work: () => Promise<unknown>) => {
     gc()
     const start = process.memoryUsage()
@@ -264,6 +263,6 @@ it('holds a few presentations in memory for a full grade, for one caller or five
     expect(one.held).toBeLessThan(before.held / 4)
     expect(five.held).toBeLessThan(before.held / 4)
   } finally {
-    spy.mockRestore()
+    fx.payload.find = find
   }
 }, 600_000)
