@@ -44,9 +44,9 @@
 "ARES-L-0MVQQ3N1": {
 "dqb.reading": "Applications: Work and Force (Flexbook)",
 "explain.reading": "Forces and Motion: Basics",
-"model.reading": "17 Forces At Work",
+"model.reading": "Forces At Work",
 "model.video": "Power",
-"observe.reading": "17 Forces At Work",
+"observe.reading": "Forces At Work",
 "predict.reading": "Applications: Work and Force (Flexbook)"
 },
 "ARES-L-0SS9KXQ8": {
@@ -83,19 +83,19 @@
 "model.video": "Cellular respiration introduction",
 "observe.reading": "The Mitochondria in Cellular Respiration - Advanced (Flexbook)",
 "predict.reading": "The Mitochondria in Cellular Respiration Practice",
-"predict.video": "Cellular respiration introduction -dubbed(KY)"
+"predict.video": "Cellular respiration introduction"
 },
 "ARES-L-13Y1XT2J": {
 "dqb.reading": "Vascular Tissue of Plants - Advanced (Flexbook)",
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "explain.reading": "Vascular Tissue of Plants - Advanced (Flexbook)",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "model.reading": "Vascular Tissue of Plants - Advanced (Flexbook)",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "observe.reading": "Vascular Tissue of Plants - Advanced (Flexbook)",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "predict.reading": "Vascular Tissue of Plants - Advanced (Flexbook)",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-14MVT2X0": {
 "dqb.reading": "Equations with square roots: decimals & fractions",
@@ -145,11 +145,11 @@
 "dqb.reading": "Pascal's Principle (Flexbook)",
 "dqb.video": "Pressure and Pascal's principle (part 2)",
 "explain.reading": "Atmospheric Pressure Practice",
-"explain.video": "Pressure and Pascal's principle (part 2) -dubbed(KY)",
+"explain.video": "Pressure and Pascal's principle (part 2)",
 "model.reading": "Atmospheric Pressure (Flexbook)",
 "model.video": "Pressure and Pascal's principle (part 1)",
 "observe.reading": "Atmospheric Pressure (Flexbook)",
-"observe.video": "Pressure and Pascal's principle (part 1) -dubbed(KY)",
+"observe.video": "Pressure and Pascal's principle (part 1)",
 "predict.reading": "Pascal's Principle (Flexbook)",
 "predict.video": "Pressure and Pascal's principle (part 1)"
 },
@@ -247,13 +247,13 @@
 },
 "ARES-L-2A1HDPM0": {
 "dqb.reading": "Reflections in a Plane Mirror (PLIX)",
-"dqb.video": "Corresponding angles in congruent triangles -dubbed(KY)",
+"dqb.video": "Corresponding angles in congruent triangles",
 "explain.reading": "Reflections in a Plane Mirror (PLIX)",
 "explain.video": "Corresponding angles in congruent triangles",
 "model.reading": "Reflections in a Plane Mirror (PLIX)",
 "model.video": "Corresponding angles in congruent triangles",
 "observe.reading": "Reflections in a Plane Mirror (PLIX)",
-"observe.video": "Corresponding angles in congruent triangles -dubbed(KY)",
+"observe.video": "Corresponding angles in congruent triangles",
 "predict.reading": "Reflections in a Plane Mirror (PLIX)",
 "predict.video": "Corresponding angles in congruent triangles"
 },
@@ -293,22 +293,22 @@
 "model.video": "Introduction to the atom"
 },
 "ARES-L-2Z1EPENJ": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-35SMBCZQ": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-37YFW6ZQ": {
 "dqb.video": "Work and energy (part 2)",
-"explain.video": "Conservation of energy -dubbed(KY)",
+"explain.video": "Conservation of energy",
 "model.video": "Introduction to energy",
 "observe.reading": "Pendulum Lab"
 },
@@ -321,7 +321,7 @@
 "dqb.reading": "Calvin Cycle (Flexbook)",
 "dqb.video": "Photosynthesis",
 "explain.reading": "The Calvin cycle",
-"explain.video": "Photosynthesis:  Calvin cycle -dubbed(KY)",
+"explain.video": "Photosynthesis:  Calvin cycle",
 "model.reading": "Calvin Cycle Practice",
 "model.video": "Photosynthesis:  Calvin cycle",
 "observe.reading": "Calvin Cycle Practice",
@@ -340,7 +340,7 @@
 "dqb.reading": "Valence electrons and ionic compounds",
 "explain.reading": "Valence electrons and ionic compounds",
 "model.reading": "Valence electrons and ionic compounds",
-"model.video": "01 Bonding, How To Determine Ionic And Covalent Chemical Bonding",
+"model.video": "Bonding, How To Determine Ionic And Covalent Chemical Bonding",
 "observe.reading": "Valence electrons and ionic compounds",
 "predict.reading": "Valence electrons and ionic compounds"
 },
@@ -355,7 +355,7 @@
 "dqb.reading": "Nerve Cells and Nerve Impulses Practice",
 "dqb.video": "Anatomy of a skeletal muscle cell",
 "explain.reading": "Nerve Cells and Nerve Impulses (Flexbook)",
-"explain.video": "Red blood cells -dubbed(KY)",
+"explain.video": "Red blood cells",
 "model.reading": "Cell Nucleus (Flexbook)",
 "model.video": "Anatomy of a neuron",
 "observe.reading": "Nerve Cells Practice",
@@ -408,7 +408,7 @@
 "dqb.reading": "Mitosis vs. Meiosis Practice",
 "dqb.video": "Interphase",
 "explain.reading": "Cell Cycle, Mitosis, and Meiosis Practice",
-"explain.video": "Chromosomes, chromatids and chromatin -dubbed(KY)",
+"explain.video": "Chromosomes, chromatids and chromatin",
 "model.reading": "The cell cycle and mitosis"
 },
 "ARES-L-4D1V4YZE": {
@@ -462,19 +462,19 @@
 },
 "ARES-L-4NS6WTXR": {
 "dqb.reading": "Noble Gases (Flexbook)",
-"dqb.video": "04 Noble Gases",
+"dqb.video": "Noble Gases",
 "explain.reading": "Noble Gases Practice",
 "explain.video": "The periodic table - classification of elements",
 "model.reading": "Noble Gases Practice",
 "model.video": "The periodic table - classification of elements",
 "observe.reading": "Noble Gases (Flexbook)",
-"observe.video": "04 Noble Gases",
+"observe.video": "Noble Gases",
 "predict.reading": "Noble Gases Practice",
 "predict.video": "The periodic table - classification of elements"
 },
 "ARES-L-4QD7E8DA": {
 "dqb.video": "Representing solutions using particulate models",
-"explain.video": "01 Pure Substances Vs Mixtures",
+"explain.video": "Pure Substances Vs Mixtures",
 "model.video": "Types of mixtures",
 "observe.video": "Solubility and intermolecular forces",
 "predict.video": "Types of mixtures"
@@ -553,7 +553,7 @@
 "explain.video": "Circulatory System Structure and Function - Overview",
 "observe.video": "Circulatory system and the heart",
 "predict.reading": "Circulatory System And The Heart",
-"predict.video": "Circulatory system and the heart -dubbed(KY)"
+"predict.video": "Circulatory system and the heart"
 },
 "ARES-L-5HJK6G6P": {
 "dqb.reading": "Velocity-Time Graphs (Flexbook)",
@@ -593,10 +593,10 @@
 "predict.video": "Position vs. time graphs"
 },
 "ARES-L-5R56KRCV": {
-"dqb.video": "24 Six Kingdoms Of Classification",
+"dqb.video": "Six Kingdoms Of Classification",
 "explain.video": "Biodiversity and natural selection",
 "model.video": "Biodiversity and natural selection",
-"observe.video": "24 Six Kingdoms Of Classification",
+"observe.video": "Six Kingdoms Of Classification",
 "predict.video": "Biodiversity and natural selection"
 },
 "ARES-L-5T64YS09": {
@@ -755,10 +755,10 @@
 "predict.video": "Surface area of a box (cuboid)"
 },
 "ARES-L-6VST373N": {
-"dqb.video": "Thermodynamics part 3: Kelvin scale and Ideal gas law example -dubbed(KY)",
+"dqb.video": "Thermodynamics part 3: Kelvin scale and Ideal gas law example",
 "explain.video": "Thermodynamics part 3: Kelvin scale and Ideal gas law example",
 "model.video": "Comparing Celsius and Fahrenheit temperature scales",
-"observe.video": "Comparing Celsius and Fahrenheit temperature scales -dubbed(KY)",
+"observe.video": "Comparing Celsius and Fahrenheit temperature scales",
 "predict.video": "Comparing Celsius and Fahrenheit temperature scales"
 },
 "ARES-L-78601ZE1": {
@@ -788,7 +788,7 @@
 "model.reading": "The light-dependent reactions",
 "model.video": "Photosynthesis: Overview of the light-dependent reactions",
 "observe.reading": "The light-dependent reactions",
-"observe.video": "Photosynthesis: Overview of the light-dependent reactions -dubbed(KY)",
+"observe.video": "Photosynthesis: Overview of the light-dependent reactions",
 "predict.reading": "The light-dependent reactions",
 "predict.video": "Photosynthesis: Overview of the light-dependent reactions"
 },
@@ -800,15 +800,15 @@
 },
 "ARES-L-7GX0Q8M7": {
 "dqb.reading": "Multiply & divide powers (integer exponents)",
-"dqb.video": "Exponent rules intro -dubbed(KY)",
+"dqb.video": "Exponent rules intro",
 "explain.reading": "Product and Quotient Properties of Exponents (Flexbook)",
-"explain.video": "Exponent rules intro -dubbed(KY)",
+"explain.video": "Exponent rules intro",
 "model.reading": "Powers of products & quotients (integer exponents)",
-"model.video": "Exponent rules intro -dubbed(KY)",
+"model.video": "Exponent rules intro",
 "observe.reading": "Product and Quotient Properties of Logarithms Practice",
-"observe.video": "Exponent rules intro -dubbed(KY)",
+"observe.video": "Exponent rules intro",
 "predict.reading": "Product and Quotient Properties of Logarithms (Flexbook)",
-"predict.video": "Exponent rules intro -dubbed(KY)"
+"predict.video": "Exponent rules intro"
 },
 "ARES-L-7NKK62XM": {
 "dqb.reading": "Dilations: scale factor",
@@ -880,7 +880,7 @@
 "model.reading": "Determine congruent triangles",
 "model.video": "Proving the SSS triangle congruence criterion using transformations",
 "observe.reading": "Justify triangle congruence",
-"observe.video": "Triangle congruence postulates/criteria -dubbed(KY)",
+"observe.video": "Triangle congruence postulates/criteria",
 "predict.reading": "Determine congruent triangles",
 "predict.video": "Triangle congruence postulates/criteria"
 },
@@ -963,7 +963,7 @@
 "dqb.reading": "Right triangle trigonometry word problems",
 "dqb.video": "The trig functions & right triangle trig ratios",
 "explain.reading": "Relate ratios in right triangles",
-"explain.video": "Trigonometric ratios in right triangles -dubbed(KY)",
+"explain.video": "Trigonometric ratios in right triangles",
 "model.reading": "Solve for a side in right triangles",
 "model.video": "Solving for a side in right triangles with trigonometry",
 "observe.reading": "Trigonometric ratios in right triangles",
@@ -972,10 +972,10 @@
 "predict.video": "Solving for a side in right triangles with trigonometry"
 },
 "ARES-L-8HYXJDS0": {
-"dqb.video": "Solving quadratics by factoring -dubbed(KY)",
+"dqb.video": "Solving quadratics by factoring",
 "explain.video": "Solving quadratics by factoring",
 "model.video": "Solving quadratics by factoring",
-"observe.video": "Solving quadratics by factoring -dubbed(KY)",
+"observe.video": "Solving quadratics by factoring",
 "predict.video": "Solving quadratics by factoring"
 },
 "ARES-L-8JCVG5ZQ": {
@@ -1025,7 +1025,7 @@
 "dqb.reading": "Fermentation and anaerobic respiration",
 "dqb.video": "Cellular respiration",
 "explain.reading": "Anaerobic and Aerobic Respiration Practice",
-"explain.video": "Cellular respiration introduction -dubbed(KY)",
+"explain.video": "Cellular respiration introduction",
 "model.reading": "Anaerobic Respiration Practice",
 "model.video": "Overview of cellular respiration",
 "observe.reading": "Anaerobic vs Aerobic Respiration Practice",
@@ -1066,7 +1066,7 @@
 "explain.video": "Circulatory system and the heart",
 "model.video": "Circulatory System Structure and Function - Overview",
 "observe.reading": "Circulatory System (Flexbook)",
-"observe.video": "Circulatory system and the heart -dubbed(KY)",
+"observe.video": "Circulatory system and the heart",
 "predict.reading": "Circulatory System And The Heart"
 },
 "ARES-L-9PGAYHKD": {
@@ -1078,12 +1078,12 @@
 },
 "ARES-L-9TVHTGQ1": {
 "dqb.reading": "Vectors intro",
-"dqb.video": "Unit vector notation -dubbed(KY)",
+"dqb.video": "Unit vector notation",
 "explain.reading": "Vectors intro",
 "explain.video": "Unit vector notation",
 "model.reading": "Vectors intro",
 "observe.reading": "Vectors intro",
-"observe.video": "Unit vector notation (part 2) -dubbed(KY)",
+"observe.video": "Unit vector notation (part 2)",
 "predict.reading": "Vectors intro",
 "predict.video": "Unit vector notation (part 2)"
 },
@@ -1132,15 +1132,15 @@
 },
 "ARES-L-A9SSX6S3": {
 "dqb.reading": "Photosynthesis And Transpiration",
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "explain.reading": "Photosynthesis And Transpiration",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "model.reading": "Photosynthesis And Transpiration",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "observe.reading": "Photosynthesis And Transpiration",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "predict.reading": "Photosynthesis And Transpiration",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-AA0PSENP": {
 "model.video": "Ideal circuit elements"
@@ -1162,10 +1162,10 @@
 },
 "ARES-L-ADEK2S3A": {
 "dqb.video": "Plants: Classification, Reproduction, and Evolution - Overview",
-"explain.video": "24 Six Kingdoms Of Classification",
-"model.video": "24 Six Kingdoms Of Classification",
+"explain.video": "Six Kingdoms Of Classification",
+"model.video": "Six Kingdoms Of Classification",
 "observe.video": "Plants: Classification, Reproduction, and Evolution - Overview",
-"predict.video": "24 Six Kingdoms Of Classification"
+"predict.video": "Six Kingdoms Of Classification"
 },
 "ARES-L-AEDVKQJW": {
 "dqb.reading": "Dilations: scale factor",
@@ -1200,11 +1200,11 @@
 "model.reading": "Energy Skate Park: Basics"
 },
 "ARES-L-AST2VAXW": {
-"dqb.video": "24 Six Kingdoms Of Classification",
-"explain.video": "24 Six Kingdoms Of Classification",
-"model.video": "24 Six Kingdoms Of Classification",
-"observe.video": "24 Six Kingdoms Of Classification",
-"predict.video": "24 Six Kingdoms Of Classification"
+"dqb.video": "Six Kingdoms Of Classification",
+"explain.video": "Six Kingdoms Of Classification",
+"model.video": "Six Kingdoms Of Classification",
+"observe.video": "Six Kingdoms Of Classification",
+"predict.video": "Six Kingdoms Of Classification"
 },
 "ARES-L-AV38V1P8": {
 "dqb.reading": "Dilations: scale factor",
@@ -1308,7 +1308,7 @@
 "predict.video": "Determining reflections (advanced)"
 },
 "ARES-L-C2Q1SDJE": {
-"dqb.video": "Chromosomes, chromatids and chromatin -dubbed(KY)",
+"dqb.video": "Chromosomes, chromatids and chromatin",
 "explain.video": "Chromosomes, chromatids and chromatin",
 "model.video": "Comparing mitosis and meiosis"
 },
@@ -1331,7 +1331,7 @@
 },
 "ARES-L-CAEWPZ5J": {
 "dqb.reading": "Plant Classification (Flexbook)",
-"dqb.video": "24 Six Kingdoms Of Classification",
+"dqb.video": "Six Kingdoms Of Classification",
 "explain.reading": "Animal Classification Practice",
 "explain.video": "Plants: Classification, Reproduction, and Evolution - Overview",
 "model.reading": "Plant Classification Practice",
@@ -1341,7 +1341,7 @@
 "ARES-L-CCXAYBQK": {
 "explain.reading": "Charges and Fields",
 "model.reading": "Charges and Fields",
-"model.video": "04 Charge Distribution On A Spherical Conductor",
+"model.video": "Charge Distribution On A Spherical Conductor",
 "predict.reading": "Charges and Fields"
 },
 "ARES-L-CG7TJTH7": {
@@ -1358,11 +1358,11 @@
 "dqb.reading": "Diffusion",
 "dqb.video": "Diffusion and osmosis",
 "explain.reading": "Facilitated diffusion",
-"explain.video": "04 How Diffusion Works [Hd Animation]",
+"explain.video": "How Diffusion Works [Hd Animation]",
 "model.reading": "Diffusion, osmosis, and tonicity",
 "model.video": "Facilitated diffusion",
 "observe.reading": "Diffusion Practice",
-"observe.video": "Diffusion and osmosis -dubbed(KY)",
+"observe.video": "Diffusion and osmosis",
 "predict.reading": "Diffusion (Flexbook)",
 "predict.video": "Diffusion - Introduction"
 },
@@ -1409,7 +1409,7 @@
 "explain.reading": "Exponents with negative fractional bases",
 "model.reading": "Graphs of square and cube root functions",
 "model.video": "Evaluating fractional exponents: negative unit-fraction",
-"observe.video": "Proof of the logarithm quotient and power rules -dubbed(KY)",
+"observe.video": "Proof of the logarithm quotient and power rules",
 "predict.video": "Proof of the logarithm quotient and power rules"
 },
 "ARES-L-CS3JSJEQ": {
@@ -1549,7 +1549,7 @@
 "predict.reading": "Trigonometry Word Problems: Helicopter Angle of Depression Rescue (PLIX)"
 },
 "ARES-L-DPP0GARJ": {
-"explain.video": "06 Application, Structure Of Diamond And Graphite"
+"explain.video": "Application, Structure Of Diamond And Graphite"
 },
 "ARES-L-DST631CN": {
 "dqb.reading": "Hydrogen and Alkali Metals Practice",
@@ -1573,7 +1573,7 @@
 "predict.video": "Statistics intro: Mean, median, & mode"
 },
 "ARES-L-E3P7TR2R": {
-"dqb.video": "Work/energy problem with friction -dubbed(KY)",
+"dqb.video": "Work/energy problem with friction",
 "explain.video": "Work/energy problem with friction",
 "model.video": "Work and the work-energy principle",
 "observe.reading": "Conservation of Energy Practice",
@@ -1582,13 +1582,13 @@
 "ARES-L-E5D5ZQ5G": {
 "dqb.reading": "Acid-Base Neutralization Practice",
 "explain.reading": "Acid-Base Neutralization (Flexbook)",
-"model.video": "03 Acid And Metal Carbonate Reactions",
+"model.video": "Acid And Metal Carbonate Reactions",
 "observe.reading": "Soluble Salts",
 "predict.reading": "Introduction to acid–base reactions"
 },
 "ARES-L-E8SXD0Y5": {
 "dqb.reading": "Mitosis vs. Meiosis Practice",
-"dqb.video": "Chromosomes, chromatids and chromatin -dubbed(KY)",
+"dqb.video": "Chromosomes, chromatids and chromatin",
 "explain.reading": "Cell Cycle, Mitosis, and Meiosis Practice",
 "explain.video": "Chromosomes, chromatids and chromatin",
 "model.reading": "The cell cycle and mitosis",
@@ -1607,11 +1607,11 @@
 "predict.video": "Cell parts and their functions"
 },
 "ARES-L-E9E9CRQ0": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-EAXY3NP2": {
 "dqb.reading": "Periodic Trends: Atomic Radius Practice",
@@ -1641,10 +1641,10 @@
 "dqb.reading": "Chemistry of Chlorine",
 "explain.reading": "Chemistry of Chlorine",
 "model.reading": "Chemistry of Chlorine",
-"model.video": "01 Laboratory Preparation Of Chlorine",
+"model.video": "Laboratory Preparation Of Chlorine",
 "observe.reading": "Chemistry of Chlorine",
 "predict.reading": "Chemistry of Chlorine",
-"predict.video": "01 Laboratory Preparation Of Chlorine"
+"predict.video": "Laboratory Preparation Of Chlorine"
 },
 "ARES-L-EHDM1YHN": {
 "dqb.reading": "Covalent Bonding Practice",
@@ -1679,16 +1679,16 @@
 "explain.video": "Introduction to vector components"
 },
 "ARES-L-EQRQ9111": {
-"dqb.video": "02 Conductors Insulators And Semi Conductors",
+"dqb.video": "Conductors Insulators And Semi Conductors",
 "explain.reading": "Electric Conductors and Insulators Practice",
 "explain.video": "Pith ball electroscope",
 "model.reading": "Electric Conductors and Insulators (Flexbook)",
-"model.video": "07 Conductors And Insulators",
+"model.video": "Conductors And Insulators",
 "observe.reading": "Electric Conductors and Insulators (Flexbook)"
 },
 "ARES-L-ERAP9JWD": {
 "dqb.video": "B lymphocytes (B cells)",
-"explain.video": "Types of immune responses: Innate and adaptive, humoral vs. cell-mediated -dubbed(KY)",
+"explain.video": "Types of immune responses: Innate and adaptive, humoral vs. cell-mediated",
 "model.video": "Types of immune responses: Innate and adaptive, humoral vs. cell-mediated",
 "observe.video": "Types of immune responses: Innate and adaptive, humoral vs. cell-mediated",
 "predict.video": "B lymphocytes (B cells)"
@@ -1706,11 +1706,11 @@
 "predict.reading": "Decompose area with triangles"
 },
 "ARES-L-EZHGJ0CJ": {
-"dqb.video": "03 Reaction Of Magnesium And Water",
-"explain.video": "03 Reaction Of Magnesium And Water",
-"model.video": "03 Reaction Of Magnesium And Water",
-"observe.video": "03 Reaction Of Magnesium And Water",
-"predict.video": "03 Reaction Of Magnesium And Water"
+"dqb.video": "Reaction Of Magnesium And Water",
+"explain.video": "Reaction Of Magnesium And Water",
+"model.video": "Reaction Of Magnesium And Water",
+"observe.video": "Reaction Of Magnesium And Water",
+"predict.video": "Reaction Of Magnesium And Water"
 },
 "ARES-L-F1GQ8WKX": {
 "explain.video": "Writing Equations for Single Displacement Reactions",
@@ -1747,14 +1747,14 @@
 "ARES-L-F9RNKME6": {
 "dqb.video": "Chromosomes, chromatids and chromatin",
 "explain.video": "Comparing mitosis and meiosis",
-"model.video": "Chromosomes, chromatids and chromatin -dubbed(KY)"
+"model.video": "Chromosomes, chromatids and chromatin"
 },
 "ARES-L-FA7SQAQ1": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-FBYVN9B9": {
 "dqb.reading": "Passive transport",
@@ -1864,13 +1864,13 @@
 },
 "ARES-L-GESCRHST": {
 "dqb.reading": "Gravitational Force and Inclined Plane (Flexbook)",
-"dqb.video": "Mechanical advantage (part 3) -dubbed(KY)",
+"dqb.video": "Mechanical advantage (part 3)",
 "explain.reading": "Inclined Plane Practice",
 "explain.video": "Mechanical advantage (part 3)",
 "model.reading": "Wheel and Axle Practice",
 "model.video": "Introduction to mechanical advantage",
 "observe.reading": "Balancing Act",
-"observe.video": "Mechanical advantage (part 2) -dubbed(KY)",
+"observe.video": "Mechanical advantage (part 2)",
 "predict.reading": "Wheel and Axle (Flexbook)",
 "predict.video": "Mechanical advantage (part 2)"
 },
@@ -1893,7 +1893,7 @@
 "model.reading": "Cellular Respiration Reactions (Flexbook)",
 "model.video": "Cellular respiration introduction",
 "observe.reading": "Cellular Respiration (Flexbook)",
-"observe.video": "Red blood cells -dubbed(KY)",
+"observe.video": "Red blood cells",
 "predict.reading": "The circulatory and respiratory systems",
 "predict.video": "Red blood cells"
 },
@@ -1946,7 +1946,7 @@
 "dqb.reading": "The light-dependent reactions",
 "dqb.video": "Photosynthesis: Overview of the light-dependent reactions",
 "explain.reading": "The light-dependent reactions",
-"explain.video": "Photosynthesis:  Calvin cycle -dubbed(KY)",
+"explain.video": "Photosynthesis:  Calvin cycle",
 "model.reading": "The light-dependent reactions",
 "model.video": "Breaking down photosynthesis stages",
 "observe.reading": "The light-dependent reactions",
@@ -1956,13 +1956,13 @@
 },
 "ARES-L-H1S5T2JR": {
 "dqb.reading": "Introduction to acid–base reactions",
-"dqb.video": "03 Acid And Metal Carbonate Reactions",
+"dqb.video": "Acid And Metal Carbonate Reactions",
 "explain.reading": "Introduction to acid–base reactions",
 "model.reading": "Introduction to acid–base reactions",
-"model.video": "01 Acid And Base Reactions With Metals",
+"model.video": "Acid And Base Reactions With Metals",
 "observe.reading": "Introduction to acid–base reactions",
 "predict.reading": "Introduction to acid–base reactions",
-"predict.video": "01 Acid And Base Reactions With Metals"
+"predict.video": "Acid And Base Reactions With Metals"
 },
 "ARES-L-H3EE72JF": {
 "dqb.video": "Inclined plane force components",
@@ -2017,7 +2017,7 @@
 },
 "ARES-L-HHV4PK3G": {
 "dqb.reading": "Active Transport (Flexbook)",
-"dqb.video": "07 Active Transport [Animation]",
+"dqb.video": "Active Transport [Animation]",
 "explain.reading": "Active transport",
 "model.reading": "Active Transport Practice",
 "observe.reading": "Active Transport Practice",
@@ -2119,7 +2119,7 @@
 "explain.reading": "Balancing Chemical Equations Practice",
 "explain.video": "Balancing chemical equation with substitution",
 "model.reading": "Balancing chemical equations 1",
-"model.video": "Stoichiometry -dubbed(KY)",
+"model.video": "Stoichiometry",
 "observe.reading": "Balancing Chemical Equations (Flexbook)",
 "observe.video": "The periodic table - classification of elements",
 "predict.reading": "Balancing Chemical Equations",
@@ -2137,11 +2137,11 @@
 "observe.video": "Exponents and powers of 10 patterns"
 },
 "ARES-L-JHPXG7FB": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-JNST04M8": {
 "observe.reading": "Heat, Temperature, and Thermal Energy Transfer Practice",
@@ -2150,14 +2150,14 @@
 },
 "ARES-L-JQA7KY7T": {
 "model.reading": "Circuit Construction Kit: DC",
-"model.video": "07 Conductors And Insulators"
+"model.video": "Conductors And Insulators"
 },
 "ARES-L-JVSBZEB4": {
-"dqb.video": "05 Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
-"explain.video": "05 Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
-"model.video": "05 Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
-"observe.video": "05 Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
-"predict.video": "05 Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)"
+"dqb.video": "Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
+"explain.video": "Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
+"model.video": "Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
+"observe.video": "Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)",
+"predict.video": "Plant Diversity And Evolution, Seedless Vascular Plants (Ferns)"
 },
 "ARES-L-K00W9208": {
 "dqb.reading": "Justify constructions",
@@ -2235,7 +2235,7 @@
 "ARES-L-KB48PGDG": {
 "dqb.reading": "Anaerobic and Aerobic Respiration Practice",
 "explain.reading": "Anaerobic vs Aerobic Respiration Practice",
-"explain.video": "Cellular respiration introduction -dubbed(KY)",
+"explain.video": "Cellular respiration introduction",
 "model.reading": "Anaerobic Respiration Practice",
 "observe.reading": "Anaerobic vs Aerobic Respiration (Flexbook)",
 "observe.video": "Cellular respiration",
@@ -2280,14 +2280,14 @@
 },
 "ARES-L-KYMMYWWR": {
 "dqb.reading": "Acid Rain - Advanced (Flexbook)",
-"dqb.video": "03 Laboratory Preparation Of Sulphur Dioxide",
+"dqb.video": "Laboratory Preparation Of Sulphur Dioxide",
 "explain.reading": "Acid Rain (PLIX)",
 "model.reading": "Acid Rain (Flexbook)",
-"model.video": "04 Bleaching Action Of Sulphur Dioxide",
+"model.video": "Bleaching Action Of Sulphur Dioxide",
 "observe.reading": "Acid Rain Practice",
-"observe.video": "04 Bleaching Action Of Sulphur Dioxide",
+"observe.video": "Bleaching Action Of Sulphur Dioxide",
 "predict.reading": "Acid Rain (Flexbook)",
-"predict.video": "03 Laboratory Preparation Of Sulphur Dioxide"
+"predict.video": "Laboratory Preparation Of Sulphur Dioxide"
 },
 "ARES-L-KYQB1CE9": {
 "dqb.video": "Cellular respiration introduction",
@@ -2307,7 +2307,7 @@
 "model.video": "The periodic table - classification of elements"
 },
 "ARES-L-MC6W2PNE": {
-"explain.video": "25 Dichotomous Key I"
+"explain.video": "Dichotomous Key I"
 },
 "ARES-L-MDQKS971": {
 "explain.reading": "Product and Quotient Properties of Exponents (Flexbook)",
@@ -2339,15 +2339,15 @@
 },
 "ARES-L-MHM7DETV": {
 "dqb.reading": "Photosynthesis And Transpiration",
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "explain.reading": "Photosynthesis And Transpiration",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "model.reading": "Photosynthesis And Transpiration",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "observe.reading": "Photosynthesis And Transpiration",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "predict.reading": "Photosynthesis And Transpiration",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-MQ1JWPQ3": {
 "dqb.reading": "Dilations: scale factor",
@@ -2371,11 +2371,11 @@
 "predict.video": "Random numbers for experimental probability"
 },
 "ARES-L-MTW7ZE2K": {
-"dqb.video": "11 Plant Nutrition And Transport",
-"explain.video": "11 Plant Nutrition And Transport",
-"model.video": "11 Plant Nutrition And Transport",
-"observe.video": "11 Plant Nutrition And Transport",
-"predict.video": "11 Plant Nutrition And Transport"
+"dqb.video": "Plant Nutrition And Transport",
+"explain.video": "Plant Nutrition And Transport",
+"model.video": "Plant Nutrition And Transport",
+"observe.video": "Plant Nutrition And Transport",
+"predict.video": "Plant Nutrition And Transport"
 },
 "ARES-L-MV48YXEJ": {
 "dqb.reading": "Understand: sexual and asexual reproduction",
@@ -2417,14 +2417,14 @@
 "dqb.video": "Wave interference",
 "explain.video": "Properties of periodic waves",
 "model.reading": "Wave Interference",
-"model.video": "Properties of periodic waves -dubbed(KY)",
+"model.video": "Properties of periodic waves",
 "observe.reading": "Wave Interference"
 },
 "ARES-L-NJ1HPYRH": {
-"dqb.video": "03 Lab Preparation Of Oxygen Using Hydrogen Peroxide",
+"dqb.video": "Lab Preparation Of Oxygen Using Hydrogen Peroxide",
 "explain.video": "Enzymes",
 "model.reading": "Enzyme structure and catalysis",
-"predict.video": "03 Lab Preparation Of Oxygen Using Hydrogen Peroxide"
+"predict.video": "Lab Preparation Of Oxygen Using Hydrogen Peroxide"
 },
 "ARES-L-NKYSFBC4": {
 "dqb.video": "Intro to vectors and scalars",
@@ -2456,13 +2456,13 @@
 },
 "ARES-L-NZQBEC4X": {
 "dqb.reading": "Multiply & divide powers (integer exponents)",
-"dqb.video": "Proof of the logarithm quotient and power rules -dubbed(KY)",
+"dqb.video": "Proof of the logarithm quotient and power rules",
 "explain.reading": "Power Property of Logarithms Practice",
 "explain.video": "Proof of the logarithm quotient and power rules",
 "model.reading": "Powers of products & quotients (integer exponents)",
 "model.video": "Proof of the logarithm quotient and power rules",
 "observe.reading": "Power Property of Logarithms (Flexbook)",
-"observe.video": "Proof of the logarithm quotient and power rules -dubbed(KY)",
+"observe.video": "Proof of the logarithm quotient and power rules",
 "predict.reading": "Applying the Laws of Exponents to Rational Exponents (Flexbook)",
 "predict.video": "Proof of the logarithm quotient and power rules"
 },
@@ -2470,7 +2470,7 @@
 "dqb.reading": "Anaerobic Respiration Practice",
 "dqb.video": "Cellular respiration",
 "explain.reading": "Anaerobic and Aerobic Respiration Practice",
-"explain.video": "Cellular respiration introduction -dubbed(KY)",
+"explain.video": "Cellular respiration introduction",
 "model.reading": "Anaerobic Respiration - Advanced (Flexbook)",
 "observe.reading": "Anaerobic vs Aerobic Respiration Practice",
 "observe.video": "Overview of cellular respiration",
@@ -2517,7 +2517,7 @@
 },
 "ARES-L-P5V74C62": {
 "dqb.video": "Work and energy (part 2)",
-"explain.video": "Conservation of energy -dubbed(KY)",
+"explain.video": "Conservation of energy",
 "model.video": "Video: Energy Skate Park: Basics"
 },
 "ARES-L-P7E1SBTA": {
@@ -2688,13 +2688,13 @@
 "dqb.video": "Solving quadratics by factoring",
 "explain.reading": "Quadratics by factoring",
 "model.reading": "Quadratics by factoring",
-"model.video": "Solving quadratics by factoring -dubbed(KY)",
+"model.video": "Solving quadratics by factoring",
 "observe.reading": "Quadratics by factoring (intro)",
 "predict.reading": "Quadratics by factoring"
 },
 "ARES-L-QFVY9YG5": {
 "dqb.video": "Hormone concentration metabolism and negative feedback",
-"explain.video": "The kidney and nephron -dubbed(KY)"
+"explain.video": "The kidney and nephron"
 },
 "ARES-L-QJTYYH0G": {
 "dqb.reading": "Habitat Destruction (Flexbook)",
@@ -2709,11 +2709,11 @@
 "predict.video": "Matter and energy in food webs"
 },
 "ARES-L-QJVP5FDX": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"explain.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"model.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
-"predict.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"explain.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"predict.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]"
 },
 "ARES-L-QKXRR8P6": {
 "dqb.reading": "Periodic Trends: Atomic Radius Practice",
@@ -2732,17 +2732,17 @@
 "dqb.video": "Half-life and carbon dating",
 "explain.reading": "Radioactive Half-life Practice",
 "model.reading": "Radioactive Decay Practice",
-"model.video": "Half-life and carbon dating -dubbed(KY)",
+"model.video": "Half-life and carbon dating",
 "observe.reading": "Radioactive Half-life (Flexbook)",
-"observe.video": "Half-life and carbon dating -dubbed(KY)",
+"observe.video": "Half-life and carbon dating",
 "predict.reading": "Half-life and Radioactive Dating (Flexbook)",
 "predict.video": "Half-life and carbon dating"
 },
 "ARES-L-QQXA3ZZP": {
-"dqb.video": "Pressure and Pascal's principle (part 1) -dubbed(KY)",
+"dqb.video": "Pressure and Pascal's principle (part 1)",
 "explain.video": "Pressure and Pascal's principle (part 1)",
 "model.video": "Pressure and Pascal's principle (part 1)",
-"observe.video": "Pressure and Pascal's principle (part 1) -dubbed(KY)",
+"observe.video": "Pressure and Pascal's principle (part 1)",
 "predict.video": "Pressure and Pascal's principle (part 1)"
 },
 "ARES-L-QT87EV5B": {
@@ -2850,13 +2850,13 @@
 },
 "ARES-L-R95PP7EH": {
 "dqb.reading": "Temperature and Temperature Scales (Flexbook)",
-"dqb.video": "Comparing Celsius and Fahrenheit temperature scales -dubbed(KY)",
+"dqb.video": "Comparing Celsius and Fahrenheit temperature scales",
 "explain.reading": "Temperature and Temperature Scales (PLIX)",
 "explain.video": "Comparing Celsius and Fahrenheit temperature scales",
 "model.reading": "Temperature and Temperature Scales Practice",
 "model.video": "Comparing Celsius and Fahrenheit temperature scales",
 "observe.reading": "Temperature and Temperature Scales Practice",
-"observe.video": "Comparing Celsius and Fahrenheit temperature scales -dubbed(KY)",
+"observe.video": "Comparing Celsius and Fahrenheit temperature scales",
 "predict.reading": "Temperature and Temperature Scales (Flexbook)",
 "predict.video": "Comparing Celsius and Fahrenheit temperature scales"
 },
@@ -2866,7 +2866,7 @@
 },
 "ARES-L-RCGSRT0H": {
 "dqb.reading": "Combined vector operations",
-"dqb.video": "Unit vector notation (part 2) -dubbed(KY)",
+"dqb.video": "Unit vector notation (part 2)",
 "explain.reading": "Vector Subtraction (PLIX)",
 "model.reading": "Vector Subtraction (Flexbook)",
 "observe.reading": "Vector Subtraction Practice",
@@ -3119,14 +3119,14 @@
 "model.video": "Valence electrons"
 },
 "ARES-L-T796XDM9": {
-"dqb.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"dqb.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "explain.reading": "Leaf Structure and Function - Advanced (Flexbook)",
-"explain.video": "11 Plant Nutrition And Transport",
+"explain.video": "Plant Nutrition And Transport",
 "model.reading": "Leaf Structure and Function - Advanced (Flexbook)",
-"model.video": "11 Plant Nutrition And Transport",
-"observe.video": "12 Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
+"model.video": "Plant Nutrition And Transport",
+"observe.video": "Plant Transport Xylem And Phloem, Transpiration [3D Animation]",
 "predict.reading": "Leaf Structure and Function - Advanced (Flexbook)",
-"predict.video": "11 Plant Nutrition And Transport"
+"predict.video": "Plant Nutrition And Transport"
 },
 "ARES-L-T96KHMM5": {
 "dqb.reading": "Theoretical and Experimental Probability (Flexbook)",
@@ -3213,7 +3213,7 @@
 "ARES-L-V2WZ4RPS": {
 "dqb.video": "Chromosomes, chromatids and chromatin",
 "explain.video": "Zygote differentiating into somatic and germ cells",
-"model.video": "Chromosomes, chromatids and chromatin -dubbed(KY)"
+"model.video": "Chromosomes, chromatids and chromatin"
 },
 "ARES-L-V3VAE6SB": {
 "model.reading": "Isotopes and Nuclear Stability Practice",
@@ -3280,11 +3280,11 @@
 "model.reading": "Pressure in Fluids Practice"
 },
 "ARES-L-W3SPK5TW": {
-"dqb.video": "03 Acid And Metal Carbonate Reactions",
-"explain.video": "01 Acid And Base Reactions With Metals",
-"model.video": "01 Acid And Base Reactions With Metals",
-"observe.video": "03 Acid And Metal Carbonate Reactions",
-"predict.video": "01 Acid And Base Reactions With Metals"
+"dqb.video": "Acid And Metal Carbonate Reactions",
+"explain.video": "Acid And Base Reactions With Metals",
+"model.video": "Acid And Base Reactions With Metals",
+"observe.video": "Acid And Metal Carbonate Reactions",
+"predict.video": "Acid And Base Reactions With Metals"
 },
 "ARES-L-W4K6RA73": {
 "dqb.reading": "Hooke's Law",
@@ -3299,11 +3299,11 @@
 "predict.video": "Potential energy stored in a spring"
 },
 "ARES-L-W616BQQS": {
-"dqb.video": "24 Six Kingdoms Of Classification",
-"explain.video": "24 Six Kingdoms Of Classification",
-"model.video": "24 Six Kingdoms Of Classification",
-"observe.video": "24 Six Kingdoms Of Classification",
-"predict.video": "24 Six Kingdoms Of Classification"
+"dqb.video": "Six Kingdoms Of Classification",
+"explain.video": "Six Kingdoms Of Classification",
+"model.video": "Six Kingdoms Of Classification",
+"observe.video": "Six Kingdoms Of Classification",
+"predict.video": "Six Kingdoms Of Classification"
 },
 "ARES-L-W6KGTC06": {
 "dqb.reading": "Vector Addition (PLIX)",
@@ -3391,7 +3391,7 @@
 "dqb.reading": "Photosynthesis",
 "dqb.video": "Breaking down photosynthesis stages",
 "observe.video": "Photosynthesis in ecosystems",
-"predict.video": "02 Photosynthesis Light And Dark Reactions"
+"predict.video": "Photosynthesis Light And Dark Reactions"
 },
 "ARES-L-X40J63KV": {
 "explain.reading": "Probability of Independent Events Practice",
@@ -3437,7 +3437,7 @@
 },
 "ARES-L-XE7BV9D6": {
 "dqb.reading": "Isotopes and Nuclear Stability Practice",
-"dqb.video": "Introduction to the atom -dubbed(KY)",
+"dqb.video": "Introduction to the atom",
 "explain.reading": "Build an Atom",
 "explain.video": "Introduction to the atom",
 "model.reading": "Counting valence electrons",
@@ -3490,7 +3490,7 @@
 "observe.reading": "Evaluate logarithms: change of base rule",
 "observe.video": "Evaluating natural logarithm with calculator",
 "predict.reading": "Evaluate logarithms: change of base rule",
-"predict.video": "Evaluating natural logarithm with calculator -dubbed(KY)"
+"predict.video": "Evaluating natural logarithm with calculator"
 },
 "ARES-L-XXM49Y9R": {
 "dqb.reading": "Metallic Bonding Practice",
@@ -3498,7 +3498,7 @@
 "explain.reading": "Metallic Bonding (Flexbook)",
 "explain.video": "Metallic bonds",
 "model.reading": "Metallic Bonding (Flexbook)",
-"model.video": "01 Bonding, How To Determine Ionic And Covalent Chemical Bonding",
+"model.video": "Bonding, How To Determine Ionic And Covalent Chemical Bonding",
 "observe.reading": "Metallic Bonding Practice",
 "predict.reading": "Metallic Bonding (Flexbook)"
 },
@@ -3527,11 +3527,11 @@
 "predict.video": "Side lengths after dilation"
 },
 "ARES-L-YF47F0D2": {
-"dqb.video": "03 Acid And Metal Carbonate Reactions",
-"explain.video": "03 Acid And Metal Carbonate Reactions",
-"model.video": "03 Acid And Metal Carbonate Reactions",
-"observe.video": "03 Acid And Metal Carbonate Reactions",
-"predict.video": "03 Acid And Metal Carbonate Reactions"
+"dqb.video": "Acid And Metal Carbonate Reactions",
+"explain.video": "Acid And Metal Carbonate Reactions",
+"model.video": "Acid And Metal Carbonate Reactions",
+"observe.video": "Acid And Metal Carbonate Reactions",
+"predict.video": "Acid And Metal Carbonate Reactions"
 },
 "ARES-L-YFX3961V": {
 "dqb.video": "Worked example: Balancing a redox equation in basic solution",
@@ -3624,7 +3624,7 @@
 "model.video": "Voltage"
 },
 "ARES-L-Z8NXE60Y": {
-"dqb.video": "Intro to springs and Hooke's law -dubbed(KY)",
+"dqb.video": "Intro to springs and Hooke's law",
 "explain.reading": "Hooke's Law",
 "explain.video": "Intro to springs and Hooke's law",
 "model.video": "Video: Hooke's Law"
@@ -3665,15 +3665,15 @@
 "predict.video": "Asexual and sexual reproduction"
 },
 "ARES-L-ZM3P7MAX": {
-"dqb.video": "24 Six Kingdoms Of Classification",
-"explain.video": "01 Overview Of Kingdom Plantae"
+"dqb.video": "Six Kingdoms Of Classification",
+"explain.video": "Overview Of Kingdom Plantae"
 },
 "ARES-L-ZQ5E94H4": {
-"dqb.video": "11 Plant Nutrition And Transport",
-"explain.video": "11 Plant Nutrition And Transport",
-"model.video": "11 Plant Nutrition And Transport",
-"observe.video": "11 Plant Nutrition And Transport",
-"predict.video": "11 Plant Nutrition And Transport"
+"dqb.video": "Plant Nutrition And Transport",
+"explain.video": "Plant Nutrition And Transport",
+"model.video": "Plant Nutrition And Transport",
+"observe.video": "Plant Nutrition And Transport",
+"predict.video": "Plant Nutrition And Transport"
 },
 "ARES-L-ZRHG4AMD": {
 "model.video": "Properties of periodic waves"
