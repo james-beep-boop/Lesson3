@@ -3877,8 +3877,10 @@ summary.strand-head::before,
   }
 }
 @media (max-width: 640px) {
-  .tour-diagram .tour-brand {
-    display: none;
+  /* The icon and names sit above the menu, as in the real header on a phone (issue 1305). */
+  .tour-diagram .tour-band {
+    flex-direction: column;
+    gap: var(--app-space-1);
   }
   .tour-diagram .tour-lp-views {
     flex-wrap: wrap;

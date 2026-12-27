@@ -24,6 +24,9 @@ Mark chose the icon: a blue B wearing a green graduation cap with a gold tassel
   its choice, every other address leads to the copied-server page, which shows the icon itself.
 - **The end of the sign-in line, "for secondary STEM.", now hides at 960px and narrower** (it was 760px).
   Beside the icon it would wrap to a second row there and make the header taller.
+- **On a phone the welcome tour's drawn header has the icon and names above the menu,** as the real header
+  does. It used to hide the names there, which would have hidden the icon too.
+- **The "This site isn't ready yet" page shows the icon.** Its policy now allows images from this server only.
 
 ## 2026-12-25 (David, with Mark) — Boresha Learning colours on every page, and logos on the sign-in pages (#1244)
 

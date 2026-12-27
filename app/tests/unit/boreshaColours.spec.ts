@@ -220,6 +220,11 @@ describe('the header', () => {
     expect(declared(frontend, '.tour-diagram > .tour-band:last-child', 'padding-bottom')).toBe(
       'calc(0.6rem - 4px)',
     )
+    // No width hides the icon or the names in the drawing (issue 1305).
+    frontend.walkDecls(/^(display|visibility)$/, (decl) => {
+      if (/tour-brand|brand__/.test((decl.parent as postcss.Rule).selector))
+        expect(decl.value).not.toMatch(/none|hidden/)
+    })
     const band = '.tour-diagram .tour-band'
     expect(declared(frontend, `${band} .tour-ctl--hi`, 'outline-color')).toBe(WHITE)
     expect(declared(frontend, `${band} .welcome-nav-arrow`, 'color')).toBe(WHITE)

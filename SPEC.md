@@ -2861,7 +2861,8 @@ dates and charts come later.
     focus outline. The home link's accessible name is Content Manager.
   - The Boresha Learning icon (issue 1305), a blue B in a green graduation cap on a white tile, is at the
     left of every header, 44px. Beside the sign-in pages' name and line it is 60px, and on a phone 36px. It
-    is decoration (empty `alt`). The proxy lets the file through while a copied school waits for its choice.
+    is decoration (empty `alt`). The proxy lets the file through while a copied school waits for its choice
+    or the site cannot start.
   - Sign in, Create an account, First sign-in and Forgot password: the same header without the green line,
     with Boresha Learning, one line about it (shorter at 960px and narrower), and the ARES Education and SeaVuria
     logos. Each logo opens its site in a new tab; on an Offline school it is not a link.
