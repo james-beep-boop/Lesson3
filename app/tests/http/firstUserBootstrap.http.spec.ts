@@ -166,6 +166,7 @@ describe('offline first-user bootstrap', () => {
     { onlineSchool: 1 },
     { schoolAddress: 'http://x/path' },
     { schoolAddress: 'javascript:alert(1)' },
+    { email: 'name@school' },
   ])('rejects invalid setup details (%j)', async (invalid) => {
     const response = await postJson('/api/users/first-register', { ...details(0), ...invalid })
     expect(response.status).toBe(400)
@@ -178,6 +179,17 @@ describe('offline first-user bootstrap', () => {
       setupAt: original.setupAt,
       features: { onlineSchool: original.features?.onlineSchool ?? false },
       schoolAddress: original.schoolAddress ?? null,
+    })
+  })
+
+  it('answers an email without an ending with a sentence the page shows (Mark, v1.26)', async () => {
+    const response = await postJson('/api/users/first-register', {
+      ...details(0),
+      email: 'name@school',
+    })
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      errors: [{ message: 'Write a full email address, such as name@school.org.' }],
     })
   })
 

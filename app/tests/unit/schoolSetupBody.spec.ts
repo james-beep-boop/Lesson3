@@ -59,3 +59,27 @@ describe('parseSetupBody: school address for teachers (issue 979)', () => {
     },
   )
 })
+
+describe('parseSetupBody: email address (Mark, v1.26)', () => {
+  const body = { ...details, onlineSchool: false }
+
+  // The browser accepts these, but Payload's email check refuses them with a message the page
+  // cannot show. The server answers with the same plain sentence as the page.
+  it.each(['name@school', 'name@school.', 'name@@school.org', 'name school@school.org'])(
+    'refuses %j with a sentence a technician can act on',
+    (email) => {
+      expect(() => parseSetupBody({ ...body, email })).toThrow(
+        expect.objectContaining({
+          status: 400,
+          message: 'Write a full email address, such as name@school.org.',
+        }),
+      )
+    },
+  )
+
+  it('keeps a full address, trimmed', () => {
+    expect(parseSetupBody({ ...body, email: ' tech@school.org ' }).userData.email).toBe(
+      'tech@school.org',
+    )
+  })
+})
