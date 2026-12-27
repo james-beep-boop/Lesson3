@@ -277,7 +277,7 @@ in Content Manager, not in a Word file.
   long* and *Idea*, and write a short note. Then choose *Save as new version* in the box. *Cancel* goes
   back to your changes without saving.
 - **Who reads your reason:** it helps ARES decide what to fix. People who can edit this subject and
-  grade can read the note on [Most edited](#see-what-teachers-change-most). Do not write students’
+  grade can read the note on [Most edited](#see-what-teachers-change-most). Do not write learners’
   names or ID numbers.
 - **You need a computer to edit a lesson plan.** On a phone, *Edit* on the lesson page
   opens a box that says *Editing needs a wider screen*. A saved version opened from *Manage* says
@@ -308,7 +308,7 @@ in Content Manager, not in a Word file.
 
 Your reason helps ARES decide what to fix. The note stays with the version, where people who can
 open that version can read it. To read it, view the presentation, press _More_, then _Version
-history_. Do not write students’ names or ID numbers.
+history_. Do not write learners’ names or ID numbers.
 
 A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
 pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
@@ -484,7 +484,8 @@ Your notes are kept.
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
   become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
   appear oldest first. Pinned topics stay above the list of latest activity.
-- **Do not write students' names or ID numbers in a post.** Everyone with an account can read it.
+- **Do not write learners' names or ID numbers in posts or messages** because they can be read
+  at other schools and are kept in backups away from the school.
 - **Search covers titles only.** Only a Site administrator can delete a thread. You can make up to
   100 posts per day, including replies.
 - **Made a mistake?** Choose **Edit** on your own post or reply. You can edit it for 15 minutes after
@@ -511,7 +512,7 @@ notes. You can finish one later and post it to Discuss.
 1. On a lesson plan page, open a lesson and choose **Note for later**. If you can edit a presentation,
    the button is also below each slide in the presentation editor.
 2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
-   students' names or ID numbers.
+   learners' names or ID numbers.
 3. Choose **Save**. You stay where you were.
 4. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**.
 5. Choose **Post to forum**. The new discussion already has the lesson or slide, tags and text from

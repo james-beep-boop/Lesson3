@@ -1,6 +1,7 @@
 import React from 'react'
 import { notFound } from 'next/navigation'
 
+import SharingNotice from '@/components/Discussions/SharingNotice'
 import AuthorControls from '@/components/Discussions/AuthorControls'
 import MarkThreadRead from '@/components/Discussions/MarkThreadRead'
 import ModerationControls from '@/components/Discussions/ModerationControls'
@@ -107,6 +108,7 @@ export default async function ThreadPage({
           </p>
         )}
       </PageHeader>
+      <SharingNotice />
       {!forumEnabled && (
         <p className="disc-notice" role="status">
           Discussions are switched off. You can redact posts and delete threads here.

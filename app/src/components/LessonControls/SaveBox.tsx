@@ -87,7 +87,7 @@ export default function SaveBox({
             maxLength={MAX_NOTE_LENGTH}
             readOnly={saving}
           />
-          <span id={`${id}-hint`}>Please don&apos;t write students&apos; names or ID numbers.</span>
+          <span id={`${id}-hint`}>Please don&apos;t write learners&apos; names or ID numbers.</span>
         </div>
         {error && (
           <p className="modal__error" role="alert">

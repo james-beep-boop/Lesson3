@@ -9,6 +9,7 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+import SharingNotice from '@/components/Discussions/SharingNotice'
 import FormField from '@/components/FormField'
 import PageHeader from '@/components/PageHeader'
 import { caughtErrorMessage } from '@/lib/wireError'
@@ -86,6 +87,7 @@ export default function Composer({
           )
         }
       />
+      <SharingNotice />
       {open && (
         <form className="msg-compose" onSubmit={onSubmit}>
           <h2>Send a message</h2>
