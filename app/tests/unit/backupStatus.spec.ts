@@ -959,6 +959,205 @@ describe('reading the records', () => {
     expect(fileMock.open.mock.calls.map(([path]) => path)).not.toContain(`${dir}/backup/daily.json`)
   })
 
+  describe("the copy of Classroom Navigator's backup", () => {
+    const FILE = 'navigator-20261021T100000Z.tar.gz.age'
+    const copied = { completedAt: hoursAgo(1), filename: FILE, createdAt: hoursAgo(2) }
+    const navigator = (over: Record<string, unknown> = {}) => ({
+      version: 1,
+      stream: 'navigator',
+      lastSuccess: { ...copied, sizeBytes: 143_654_912, destination: '/srv/backups' },
+      lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'success' },
+      lastFailure: null,
+      newest: { createdAt: hoursAgo(2), lastError: null },
+      ...over,
+    })
+    const failure = (stage: string) => ({ at: hoursAgo(0), stage, reason: `the ${stage} reason` })
+    const lines = async (files: Partial<Record<'disk' | 'usb' | 'remote', unknown>>, now = NOW) => {
+      vi.stubEnv('BACKUP_DISK_DIR', '/srv/backups')
+      vi.stubEnv('BACKUP_RCLONE_REMOTE', '/media/usb')
+      serve(
+        Object.fromEntries(
+          Object.entries(files).map(([kind, value]) => [
+            `${dir}/backup/${kind}/navigator.json`,
+            value,
+          ]),
+        ),
+      )
+      const status = await collectBackupStatus(now)
+      return {
+        shown: status.statements.filter(({ key }) => key.endsWith(':navigator')),
+        technical: status.technical.filter(({ label }) => label.includes('Navigator')),
+        all: JSON.stringify(status),
+      }
+    }
+
+    it('shows one line for each place, with the time of the copy', async () => {
+      const { shown, technical } = await lines({ disk: navigator(), usb: navigator() })
+      expect(shown.map(({ key, label, state }) => [key, label, state])).toEqual([
+        ['disk:navigator', 'Disk copy of Classroom Navigator', 'ok'],
+        ['usb:navigator', 'USB copy of Classroom Navigator', 'ok'],
+      ])
+      expect(shown[0].value).toEqual([
+        'Classroom Navigator: last copy ',
+        { at: copied.completedAt },
+        '.',
+      ])
+      expect(technical[0].value).toContain(FILE)
+    })
+
+    it('says nothing on a server without Classroom Navigator', async () => {
+      const none = navigator({
+        lastSuccess: null,
+        lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'notInstalled' },
+        newest: null,
+      })
+      for (const files of [{}, { disk: none, usb: none }])
+        expect((await lines(files)).all).not.toContain('Navigator')
+      // It was removed: an older record for a drive no longer in use does not bring the line back.
+      const old = navigator({ lastAttempt: { seq: 1, at: daysAgo(9), outcome: 'success' } })
+      expect((await lines({ disk: none, usb: old })).all).not.toContain('Navigator')
+    })
+
+    it('never reads a record for a remote', async () => {
+      expect((await lines({ remote: navigator() })).all).not.toContain('Navigator')
+    })
+
+    it("shows Classroom Navigator's own last error on the line, beside a good copy", async () => {
+      const newest = { createdAt: hoursAgo(2), lastError: 'No space left\n on the disk.' }
+      const { shown } = await lines({ disk: navigator({ newest }) })
+      expect(shown[0].state).toBe('failed')
+      expect(flat({ ...shown[0], detail: undefined })).toBe(
+        `Classroom Navigator: last copy <${copied.completedAt}>. ` +
+          "Classroom Navigator's last backup failed: No space left on the disk.",
+      )
+    })
+
+    it('warns when the newest backup is more than 2 days old', async () => {
+      const aged = (createdAt: string) =>
+        lines({ disk: navigator({ newest: { createdAt, lastError: null } }) })
+      const { shown } = await aged(hoursAgo(49))
+      expect(shown[0].state).toBe('attention')
+      expect(shown[0].value.slice(3)).toEqual([
+        ' Classroom Navigator has not made a backup since ',
+        { at: hoursAgo(49), dayOnly: true },
+        '. Leave the server on at lunchtime, or ask the ARES technician.',
+      ])
+      expect((await aged(hoursAgo(48))).shown[0].state).toBe('ok')
+    })
+
+    it('becomes overdue as time passes, also when nothing has looked again', async () => {
+      const files = { disk: navigator(), usb: navigator() } // Navigator's backup was 2 hours old.
+      const after = async (hours: number) =>
+        (await lines(files, new Date(NOW.getTime() + hours * 3_600_000))).shown
+      expect((await after(46)).map(({ state }) => state)).toEqual(['ok', 'ok'])
+      for (const hours of [47, 24 * 30]) {
+        const shown = await after(hours)
+        expect(shown.map(({ state }) => state)).toEqual(['attention', 'attention'])
+        expect(flat(shown[0])).toContain('Classroom Navigator has not made a backup since')
+      }
+    })
+
+    it('uses the newest look for a USB drive that has been away', async () => {
+      const usb = navigator({
+        lastAttempt: { seq: 1, at: daysAgo(5), outcome: 'success' },
+        newest: { createdAt: daysAgo(9), lastError: 'old trouble' },
+      })
+      const { shown } = await lines({ disk: navigator(), usb })
+      expect(shown.map(({ state }) => state)).toEqual(['ok', 'ok'])
+    })
+
+    it('believes the last look when both ended in the same second', async () => {
+      const at = hoursAgo(0)
+      const looked = (seq: number, lastError: string | null, createdAt = hoursAgo(2)) =>
+        navigator({
+          lastAttempt: { seq, at, outcome: 'success' },
+          newest: { createdAt, lastError },
+        })
+      const states = async (disk: unknown, usb: unknown) =>
+        (await lines({ disk, usb })).shown.map(({ state }) => state)
+      // The disk was looked at first. Then Navigator reported a failure, or its file was old, or all was well.
+      expect(await states(looked(4, null), looked(5, 'disk full'))).toEqual(['failed', 'failed'])
+      expect(await states(looked(4, null), looked(5, null, daysAgo(3)))).toEqual([
+        'attention',
+        'attention',
+      ])
+      expect(await states(looked(4, 'disk full'), looked(5, null))).toEqual(['ok', 'ok'])
+      expect(await states(looked(5, 'disk full'), looked(4, null))).toEqual(['failed', 'failed'])
+    })
+
+    it('is neutral about a drive that is away, with or without an earlier copy', async () => {
+      const lastAttempt = { seq: 2, at: hoursAgo(0), outcome: 'notConnected' }
+      expect((await lines({ usb: navigator({ lastAttempt }) })).shown[0].state).toBe('ok')
+      const { shown } = await lines({ usb: navigator({ lastAttempt, lastSuccess: null }) })
+      expect(shown[0]).toMatchObject({
+        state: 'unknown',
+        value: ['Classroom Navigator: no copy yet.'],
+      })
+    })
+
+    it.each([
+      [
+        'access',
+        "Content Manager's backup can't read Classroom Navigator's backups. Ask the ARES technician.",
+      ],
+      ['source', "Classroom Navigator's newest backup file is missing or damaged."],
+      ['space', 'The backup drive is nearly full.'],
+      ['destination', "Classroom Navigator's backup could not be copied."],
+      ['encrypt', "Classroom Navigator's backup could not be copied."],
+    ])('says in plain words why a copy failed (%s)', async (stage, words) => {
+      const { shown, technical } = await lines({
+        usb: navigator({
+          lastAttempt: { seq: 2, outcome: 'failure', ...failure(stage) },
+          lastFailure: failure(stage),
+        }),
+      })
+      expect(shown[0].state).toBe('failed')
+      expect(flat(shown[0])).toContain(`The last try failed. ${words}`)
+      expect(flat(shown[0])).toContain('last copy')
+      // The exact reason is for the technician.
+      expect(flat(shown[0])).not.toContain(`the ${stage} reason`)
+      expect(JSON.stringify(technical)).toContain(`the ${stage} reason`)
+    })
+
+    it('leaves our own backup lines as they were when the Navigator copy fails', async () => {
+      const own = {
+        [`${dir}/backup/disk/daily.json`]: record('daily', {
+          lastSuccess: success(hoursAgo(1)),
+          history: [hoursAgo(1)],
+        }),
+      }
+      vi.stubEnv('BACKUP_DISK_DIR', '/srv/backups')
+      serve(own)
+      const before = await keyed()
+      serve({
+        ...own,
+        [`${dir}/backup/disk/navigator.json`]: navigator({
+          lastAttempt: { seq: 2, outcome: 'failure', ...failure('source') },
+        }),
+      })
+      const { 'disk:navigator': line, ...after } = await keyed()
+      expect(line.state).toBe('failed')
+      expect(after).toEqual(before)
+    })
+
+    it('ignores a malformed record', async () => {
+      for (const bad of [
+        '{"version": 1',
+        navigator({ version: 2 }),
+        navigator({ stream: 'daily' }),
+        navigator({ lastAttempt: { seq: 2, at: 'yesterday', outcome: 'success' } }),
+        navigator({ lastAttempt: { at: hoursAgo(0), outcome: 'success' } }),
+        navigator({ lastAttempt: { seq: 0, at: hoursAgo(0), outcome: 'success' } }),
+        navigator({ lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'maybe' } }),
+        navigator({ lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'failure' } }),
+        navigator({ lastSuccess: { ...copied, sizeBytes: 0 } }),
+        navigator({ newest: { createdAt: '2026-02-30T10:00:00Z', lastError: null } }),
+        navigator({ newest: { createdAt: null, lastError: 5 } }),
+      ])
+        expect((await lines({ disk: bad })).shown).toEqual([])
+    })
+  })
+
   it('says to add a USB drive when none is configured', async () => {
     serve({})
     const s = await keyed()

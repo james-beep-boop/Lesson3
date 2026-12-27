@@ -6,6 +6,7 @@
 # Records: out/ops/backup/<disk|usb|remote>/<stream>.json (v2); pre-3a files are moved there once.
 # Managed Kenya Lessons copies use the same record format under backup/offsite/<installation-id>.
 # Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]; --if-due for the school timer.
+# Classroom Navigator's newest backup goes to <disk|USB>/navigator/ after ours (never to a remote).
 # The host's copied-school socket uses --copied-school and expects a success receipt on stdout.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -26,6 +27,7 @@ BROWSER=0
 BROWSER_USB=0
 IF_DUE=0
 DUE_CHILD=0
+NAVIGATOR_DUE=0
 OFFSITE=0
 OFFSITE_REPORT=0
 OFFSITE_RESULT=0
@@ -41,6 +43,7 @@ case "${1:-}" in
     fi ;;
   --if-due) IF_DUE=1 ;;
   --due-label) DUE_CHILD=1 ;;
+  --navigator-due) DUE_CHILD=1; NAVIGATOR_DUE=1 ;;
   --offsite-now|--offsite-due)
     OFFSITE=1
     DISK_DIR=''
@@ -72,7 +75,7 @@ if [[ "$DISK_DIR" == "$DEFAULT_DISK_DIR" && ! -e "$DISK_DIR" ]] \
 fi
 LOCK_WAIT="$(env_get BACKUP_LOCK_WAIT_SECONDS)"; LOCK_WAIT="${LOCK_WAIT:-3600}"
 LABEL=""; [[ "${1:-}" != --label || -z "${2:-}" ]] || LABEL="$2"
-if [[ "$DUE_CHILD" == 1 ]]; then
+if [[ "$DUE_CHILD" == 1 && "$NAVIGATOR_DUE" == 0 ]]; then
   case "${2:-}" in daily) ;; weekly|monthly) LABEL="$2" ;; *) exit 1 ;; esac
 fi
 if [[ "$COPIED_SCHOOL" == 1 ]]; then
@@ -85,7 +88,9 @@ TARGETS=()
 [[ -z "$DISK_DIR" ]] || { TARGETS+=(disk); ROOTS[disk]="$DISK_DIR"; }
 if [[ -n "$REMOTE" ]]; then
   REMOTE_KIND="$(external_kind "$REMOTE")"
-  TARGETS+=("$REMOTE_KIND"); ROOTS[$REMOTE_KIND]="$REMOTE"
+  if [[ "$NAVIGATOR_DUE" == 0 || "$REMOTE_KIND" == usb ]]; then
+    TARGETS+=("$REMOTE_KIND"); ROOTS[$REMOTE_KIND]="$REMOTE"
+  fi
 fi
 
 die() {
@@ -106,16 +111,39 @@ previous_group() { # key — the previous record's JSON value for that group, or
   printf '%s' "${line:-null}"
 }
 
-write_record() { # success|failure|notConnected
-  local now since history success attempt tmp_dir seq
-  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  # ⚑ ATTEMPT ORDER IS A NUMBER, NOT A TIME. Times are whole seconds, so a success and a failure can
-  # share one, and the page must still know which came last (review 2026-10-21: a tie read as
-  # "Succeeded" after a later failure). One counter for every stream, advanced only under the lock.
+# Replace RECORD_FILE with $1 in one step.
+publish_record() {
+  local tmp_dir="${RECORD_FILE%/*}"
+  mkdir -p "$tmp_dir"
+  chmod 0755 "$tmp_dir"
+  RECORD_TMP="$(mktemp "$tmp_dir/.$STREAM.XXXXXX")"
+  printf '%s\n' "$1" >"$RECORD_TMP"
+  chmod 0644 "$RECORD_TMP"
+  mv -f "$RECORD_TMP" "$RECORD_FILE"
+  RECORD_TMP=""
+}
+
+# Manage reads at most 1024 characters of a reason (app/src/lib/backupStatus.ts); 1000 leaves a margin.
+failure_reason() { json_escape "$(printf '%s' "$1" | tr '\n\r\t' '   ' | cut -c1-1000)" 'failure reason'; }
+
+# ⚑ ATTEMPT ORDER IS A NUMBER, NOT A TIME. Times are whole seconds, so a success and a failure can
+# share one, and the page must still know which came last (review 2026-10-21: a tie read as
+# "Succeeded" after a later failure). One counter for every stream, advanced only under the lock.
+# Leaves the next number in its caller's `seq`.
+next_seq() {
   seq="$(cat "$BACKUP_RECORD_DIR/.seq" 2>/dev/null || true)"
   [[ "$seq" =~ ^[0-9]{1,15}$ ]] || seq=0
   seq=$((seq + 1))
-  printf '%s\n' "$seq" >"$BACKUP_RECORD_DIR/.seq.tmp" && mv -f "$BACKUP_RECORD_DIR/.seq.tmp" "$BACKUP_RECORD_DIR/.seq"
+  if printf '%s\n' "$seq" >"$BACKUP_RECORD_DIR/.seq.tmp"; then
+    mv -f "$BACKUP_RECORD_DIR/.seq.tmp" "$BACKUP_RECORD_DIR/.seq"
+  fi
+}
+
+write_record() { # success|failure|notConnected|notInstalled (the last only for Classroom Navigator)
+  if [[ "$STREAM" == navigator ]]; then write_navigator_record "$@"; return; fi
+  local now since history success attempt seq
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  next_seq
   since="$(grep -m1 -oE "\"recordingSince\": \"$ISO_RE\"" "$RECORD_FILE" 2>/dev/null \
     | grep -oE "$ISO_RE" || true)"
   since="${since:-$now}"
@@ -129,8 +157,7 @@ write_record() { # success|failure|notConnected
   fi
   attempt="$(printf '{"seq": %s, "at": "%s", "outcome": "%s"' "$seq" "$now" "$1")"
   if [[ "$1" == failure ]]; then
-    # Manage reads at most 1024 characters of a reason (app/src/lib/backupStatus.ts); 1000 leaves a margin.
-    attempt+=", \"stage\": \"$STAGE\", \"reason\": \"$(json_escape "$(printf '%s' "$2" | tr '\n\r\t' '   ' | cut -c1-1000)" 'failure reason')\""
+    attempt+=", \"stage\": \"$STAGE\", \"reason\": \"$(failure_reason "$2")\""
   elif [[ "$1" == notConnected ]]; then
     local reason='The backup drive is not connected.'
     [[ "$OFFSITE" == 0 ]] || reason="Couldn't reach kenyalessons.org."
@@ -138,15 +165,8 @@ write_record() { # success|failure|notConnected
   fi
   attempt+='}'
   history="$(printf '%s\n' "$history" | { grep -E "^$ISO_RE\$" || true; } | sed 's/.*/"&"/' | paste -sd, - | sed 's/,/, /g')"
-  tmp_dir="${RECORD_FILE%/*}"
-  mkdir -p "$tmp_dir"
-  chmod 0755 "$tmp_dir"
-  RECORD_TMP="$(mktemp "$tmp_dir/.$STREAM.XXXXXX")"
-  printf '{\n  "version": 2,\n  "stream": "%s",\n  "recordingSince": "%s",\n  "lastSuccess": %s,\n  "lastAttempt": %s,\n  "history": [%s]\n}\n' \
-    "$STREAM" "$since" "$success" "$attempt" "$history" >"$RECORD_TMP"
-  chmod 0644 "$RECORD_TMP"
-  mv -f "$RECORD_TMP" "$RECORD_FILE"
-  RECORD_TMP=""
+  publish_record "$(printf '{\n  "version": 2,\n  "stream": "%s",\n  "recordingSince": "%s",\n  "lastSuccess": %s,\n  "lastAttempt": %s,\n  "history": [%s]\n}' \
+    "$STREAM" "$since" "$success" "$attempt" "$history")"
 }
 
 select_destination() {
@@ -208,6 +228,7 @@ case "$LABEL" in
   premigrate*) STREAM=premigrate ;;
   *) die "unknown --label '$LABEL'. Valid: no --label at all (daily), weekly, monthly, or premigrate with an optional suffix (e.g. premigrate-\$SHA)" ;;
 esac
+if [[ "$NAVIGATOR_DUE" == 1 ]]; then STREAM=navigator; fi
 need flock
 positive_int BACKUP_LOCK_WAIT_SECONDS "$LOCK_WAIT"
 if [[ "$COPIED_SCHOOL" == 1 ]]; then
@@ -354,6 +375,9 @@ if [[ "$IF_DUE" == 1 ]]; then
     stream_due "$stream" "$latest" || continue
     "$BASH" "$REPO_DIR/scripts/backup-db.sh" --due-label "$stream" || status=1
   done
+  # Navigator makes its own backups during the day, so look for a new one every time, also when none of
+  # ours is due. Its result has its own record and never changes this run's exit status.
+  "$BASH" "$REPO_DIR/scripts/backup-db.sh" --navigator-due || true
   # The local schedule uses its existing rules. Catch up the off-site destination independently,
   # even when disk and USB already have today's copy.
   if offsite_has_config &&
@@ -374,6 +398,336 @@ if [[ "$IF_DUE" == 1 ]]; then
   fi
   exit "$status"
 fi
+
+# ── Classroom Navigator's backup (issue 1331) ────────────────────────────────────────────────────────
+# Navigator (another app on this server) writes its own backups to this folder and names the newest in
+# latest.json. Copy that one, encrypted to our keys, to navigator/ on the disk and the USB drive.
+# ⚑ LEARNERS' NAMES AND MARKS: never off-site and never to a `remote` destination.
+# ⚑ ANOTHER APP'S FOLDER: read only, and nothing in it is trusted. latest.json is matched, never run; only
+# an exact file name is accepted; links are refused; size and checksum are taken of the bytes given to age.
+# ⚑ OUR OWN BACKUP NEVER DEPENDS ON IT. It runs after ours, in a subshell with its own record.
+# Only the tests set BACKUP_NAVIGATOR_TEST_DIR and BACKUP_NAVIGATOR_TEST_SYS.
+NAVIGATOR_DIR="${BACKUP_NAVIGATOR_TEST_DIR:-/var/lib/ares-cbe-backup}"
+NAVIGATOR_SYS="${BACKUP_NAVIGATOR_TEST_SYS:-/sys}"
+NAVIGATOR_NAME_RE='navigator-[0-9]{8}T[0-9]{6}Z\.tar\.gz'
+NAVIGATOR_FILE='' NAVIGATOR_SIZE='' NAVIGATOR_HASH='' NAVIGATOR_CREATED='' NAVIGATOR_COPIED_AT=''
+NAVIGATOR_NEWEST=null NAVIGATOR_PROBLEM='' NAVIGATOR_COPIES=()
+
+# False when Navigator is not on this server or has never made a backup. A folder we cannot look into
+# counts as present: that is a failure to report, not a server without Navigator.
+navigator_present() {
+  [[ -e "$NAVIGATOR_DIR" || -L "$NAVIGATOR_DIR" ]] || return 1
+  [[ ! -d "$NAVIGATOR_DIR" || ! -r "$NAVIGATOR_DIR" || ! -x "$NAVIGATOR_DIR" ||
+    -e "$NAVIGATOR_DIR/latest.json" || -L "$NAVIGATOR_DIR/latest.json" ]]
+}
+
+write_navigator_record() { # success|failure|notConnected|notInstalled [reason]
+  local now attempt success failure details copied_at seq
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  next_seq
+  success="$(previous_group lastSuccess)"
+  failure="$(previous_group lastFailure)"
+  attempt="{\"seq\": $seq, \"at\": \"$now\", \"outcome\": \"$1\""
+  if [[ "$1" == failure ]]; then
+    details="\"stage\": \"$STAGE\", \"reason\": \"$(failure_reason "$2")\"}"
+    attempt+=", $details"
+    failure="{\"at\": \"$now\", $details"
+  else
+    attempt+='}'
+  fi
+  # A file that was already there keeps the time it was copied.
+  if [[ "$1" == success ]] && [[ -n "$NAVIGATOR_COPIED_AT" || "$success" != *"\"$NAVIGATOR_FILE.age\""* ]]; then
+    copied_at="${NAVIGATOR_COPIED_AT:-$(date -u -r "$WRITE_ROOT/navigator/$NAVIGATOR_FILE.age" +%Y-%m-%dT%H:%M:%SZ)}"
+    success="$(printf '{"completedAt": "%s", "filename": "%s", "createdAt": "%s", "sizeBytes": %s, "destination": "%s"}' \
+      "$copied_at" "$NAVIGATOR_FILE.age" "$NAVIGATOR_CREATED" "$NAVIGATOR_SIZE" \
+      "$(json_escape "$DEST_ROOT" 'backup destination')")"
+  fi
+  publish_record "$(printf '{\n  "version": 1,\n  "stream": "navigator",\n  "lastSuccess": %s,\n  "lastAttempt": %s,\n  "lastFailure": %s,\n  "newest": %s\n}' \
+    "$success" "$attempt" "$failure" "$NAVIGATOR_NEWEST")"
+}
+
+navigator_denied() {
+  STAGE=access
+  die "Content Manager's backup can't read Classroom Navigator's backups. Ask the ARES technician."
+}
+
+# Writes the file $1 from Navigator's folder to stdout, at most $2 bytes. With "exact", the file must have
+# exactly $2 bytes and all of them must be written. Exit 2: missing or not an ordinary file, 3: may not be
+# read, 4: another size, or the read stopped early.
+# ⚑ ONE OPEN, THEN THE CHECKS, ON THAT DESCRIPTOR. Bash's own open follows links and waits for ever on a pipe,
+# and a check before it can be out of date. Perl is in every Debian and Ubuntu base system (perl-base).
+# shellcheck disable=SC2016 # Perl's variables, not the shell's.
+NAVIGATOR_READER='
+  use strict; use Fcntl; use Errno;
+  my ($folder, $name, $left, $exact) = @ARGV;
+  sub refuse { exit($!{EACCES} ? 3 : 2) }
+  sysopen(my $dir, $folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK) or refuse();
+  sysopen(my $file, "/proc/self/fd/" . fileno($dir) . "/$name", O_RDONLY | O_NOFOLLOW | O_NONBLOCK) or refuse();
+  my @stat = stat($file);
+  exit 2 unless @stat && -f _;
+  exit 4 if $exact && $stat[7] != $left;
+  while ($left > 0) {
+    my $read = sysread($file, my $bytes, $left < 65536 ? $left : 65536);
+    exit 4 unless defined $read;
+    last if $read == 0;
+    for (my $done = 0; $done < $read;) {
+      my $wrote = syswrite(STDOUT, $bytes, $read - $done, $done);
+      exit 5 unless defined $wrote;
+      $done += $wrote;
+    }
+    $left -= $read;
+  }
+  exit 4 if $exact && $left;
+'
+navigator_bytes() { perl -e "$NAVIGATOR_READER" "$NAVIGATOR_DIR" "$@"; }
+
+# Reads latest.json: one flat object of strings, numbers, true, false or null. Anything else is refused.
+# Needs LC_ALL=C, so every pattern sees the bytes as they are in the file.
+read_navigator() {
+  local raw="$TMP/navigator-latest" status=0 bytes rest key value ws=$'[ \t\n\r]*' plain=$'[^"\\\x01-\x1f]'
+  local escape='\\(["\\/bfnrt]|u[0-9A-Fa-f]{4})' number='-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?'
+  local file='' size='' hash='' created='' last_error=null string pair short
+  local time_re='^"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})"$'
+  string="\"(($plain|$escape)*)\""
+  pair="^$ws$string$ws:$ws($string|$number|true|false|null)$ws([,}])"
+  # Up to 250 characters. One character is an escape, one ASCII byte, or the bytes of one UTF-8 character.
+  short=$'^"([]-\x7f\x20\x21\x23-\x5b]|[\xc2-\xf4][\x80-\xbf]+|'"$escape"'){0,250}'
+  NAVIGATOR_NEWEST=null NAVIGATOR_FILE='' NAVIGATOR_CREATED=''
+  STAGE=source
+  NAVIGATOR_PROBLEM="latest.json in Classroom Navigator's backup folder is missing or is not an ordinary file"
+  navigator_bytes latest.json 8193 >"$raw" || status=$?
+  [[ "$status" != 3 ]] || navigator_denied
+  [[ "$status" == 0 ]] || return 1
+  NAVIGATOR_PROBLEM="Classroom Navigator's latest.json cannot be understood"
+  # Bash drops a NUL without saying so. Count the bytes in the file itself before the shell reads it.
+  bytes="$(tr -d '\0' <"$raw" | wc -c)"
+  [[ "$bytes" -le 8192 && "$bytes" == "$(wc -c <"$raw")" ]] || return 1
+  iconv -f UTF-8 -t UTF-8 <"$raw" >/dev/null 2>&1 || return 1
+  rest="$(<"$raw")"
+  [[ "$rest" =~ ^$ws\{ ]] || return 1
+  rest="${rest#*\{}"
+  while :; do
+    [[ "$rest" =~ $pair ]] || return 1
+    key="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[4]}"
+    case "$key" in
+      file) file="$value" ;;
+      sizeBytes) size="$value" ;;
+      sha256) hash="$value" ;;
+      createdAt) created="$value" ;;
+      lastError) last_error="$value" ;;
+    esac
+    rest="${rest:${#BASH_REMATCH[0]}}"
+    [[ "${BASH_REMATCH[11]}" == , ]] || break
+  done
+  [[ "$rest" =~ ^$ws$ && ( "$last_error" == null || "$last_error" == \"* ) ]] || return 1
+  # Kept as the JSON text it was, so it needs no second escaping, and cut to 250 characters.
+  if [[ "$last_error" == '""' ]]; then
+    last_error=null
+  elif [[ "$last_error" =~ $short ]]; then
+    last_error="${BASH_REMATCH[0]}\""
+  fi
+  if [[ "$created" =~ $time_re ]]; then
+    NAVIGATOR_CREATED="$(date -u -d "${BASH_REMATCH[1]}${BASH_REMATCH[3]}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || NAVIGATOR_CREATED=''
+  fi
+  value=null
+  if [[ -n "$NAVIGATOR_CREATED" ]]; then value="\"$NAVIGATOR_CREATED\""; fi
+  NAVIGATOR_NEWEST="{\"createdAt\": $value, \"lastError\": $last_error}"
+  NAVIGATOR_PROBLEM="Classroom Navigator's latest.json does not name a usable backup file"
+  [[ -n "$NAVIGATOR_CREATED" && "$size" =~ $POSITIVE_INT_RE ]] || return 1
+  NAVIGATOR_SIZE="$size"
+  [[ "$hash" =~ ^\"([0-9a-f]{64})\"$ ]] || return 1
+  NAVIGATOR_HASH="${BASH_REMATCH[1]}"
+  [[ "$file" =~ ^\"($NAVIGATOR_NAME_RE)\"$ ]] || return 1
+  NAVIGATOR_FILE="${BASH_REMATCH[1]}"
+}
+
+# True when the disk $1 is attached to this server; $2 is lsblk's transport for it. ⚑ ONLY WHAT IS KNOWN TO BE
+# LOCAL PASSES: a network disk of a kind not listed here, or one lsblk cannot name, is refused.
+navigator_local_disk() {
+  local disk="$NAVIGATOR_SYS/class/block/$1" path transport local_paths=0
+  case "$1:$2" in
+    nvme*)
+      # lsblk says "nvme" from the disk's name alone, also for one on another server. The controller knows:
+      # pcie, or tcp, rdma, fc or loop. A disk with more than one path has a controller for each.
+      for path in "$disk/device/transport" "$disk"/device/nvme*/transport; do
+        [[ -e "$path" ]] || continue
+        transport="$(cat "$path")" || return 1
+        [[ "$transport" == pcie ]] || return 1
+        local_paths=$((local_paths + 1))
+      done
+      (( local_paths > 0 )) ;;
+    # Older versions of lsblk give no transport for a memory card, eMMC or a virtual machine's disk.
+    mmcblk*|vd[a-z]*|*:sata|*:ata|*:sas|*:spi) return 0 ;;
+    *:usb)
+      # A USB drive of another computer, attached over the network (USB/IP), hangs on this virtual controller.
+      path="$(readlink -e "$disk")" || return 1
+      [[ "$path" != */vhci_hcd* ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+# ⚑ "disk" AND "usb" ARE ONLY WHAT THE SETTINGS SAY. A shared folder on the network can be mounted at either
+# path, or at navigator/ itself. Ask the kernel what is really there, and go on only for a disk in or on this
+# server, and for the USB destination only a USB drive. Every disk under the folder must pass (LVM and RAID have
+# several), and none may be a loop device: its file can be anywhere.
+# Out of scope (owner, 2026-12-27): Btrfs or ZFS spread over several disks, of which findmnt names only one. Every
+# school server is made from the same single-disk image.
+check_navigator_storage() {
+  local folder="${DEST_ROOT%/}/navigator" device layers='' name type transport disks=0 safe=1
+  local problem="not a disk in this server"
+  [[ "$KIND" != usb ]] || problem="not a USB drive"
+  [[ -d "$folder" ]] || folder="$DEST_ROOT"
+  need findmnt; need lsblk
+  device="$(findmnt -T "$folder" -rn --nofsroot -o SOURCE)" || device=''
+  if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]]; then
+    layers="$(lsblk -snro KNAME,TYPE,TRAN -- "$device" 2>/dev/null)" || layers=''
+  fi
+  while read -r name type transport; do
+    case "$type" in
+      disk)
+        disks=$((disks + 1))
+        if [[ "$KIND" == usb && "$transport" != usb ]] || ! navigator_local_disk "$name" "$transport"; then safe=0; fi ;;
+      loop) safe=0 ;;
+    esac
+  done <<<"$layers"
+  (( disks > 0 && safe )) \
+    || die "the backup folder is $problem, so Classroom Navigator's backup was not copied there"
+}
+
+# The names of our copies in navigator/, oldest first, in NAVIGATOR_COPIES. Other names are never ours.
+list_navigator() {
+  local path name
+  NAVIGATOR_COPIES=()
+  for path in "$WRITE_ROOT/navigator"/navigator-*; do
+    name="${path##*/}"
+    if [[ "$name" =~ ^$NAVIGATOR_NAME_RE\.age$ && -f "$path" && ! -L "$path" ]]; then NAVIGATOR_COPIES+=("$name"); fi
+  done
+}
+
+# Returns 1 only when Navigator's file is the problem, so the caller may read latest.json again.
+# ⚑ Its callers test its status, which turns `set -e` off in here: every step handles its own failure.
+store_navigator() { # copies to keep
+  local folder="$WRITE_ROOT/navigator" name="$NAVIGATOR_FILE.age" incoming hash_fd hash_pid hashed=0 newer=0 copy
+  local -a status
+  incoming="$folder/.incoming"
+  STAGE=destination
+  verify_destination
+  check_navigator_storage
+  rm -f -- "$incoming" || die 'cannot remove an interrupted copy'
+  if [[ -e "$folder/$name" || -L "$folder/$name" ]]; then
+    [[ -f "$folder/$name" && ! -L "$folder/$name" && "$(stat -c %s -- "$folder/$name")" -gt "$NAVIGATOR_SIZE" ]] \
+      || die "the copy already in navigator/ is damaged: $name"
+  fi
+  # Also when there is nothing to copy, and before the space check: a lower BACKUP_NAVIGATOR_KEEP must free its
+  # space now, on a full disk too, and a cleanup that was cut short must finish.
+  prune_navigator "$1" || prune_navigator_warning
+  [[ ! -e "$folder/$name" ]] || return 0
+  # An older file than all the copies we keep would push out a newer one, or be deleted at once. Say so instead.
+  list_navigator
+  for copy in "${NAVIGATOR_COPIES[@]}"; do
+    if [[ "$copy" > "$name" ]]; then newer=$((newer + 1)); fi
+  done
+  (( newer < $1 )) || die "$NAVIGATOR_FILE is older than the copies already kept, so it was not copied"
+  mkdir -p -- "$folder" || die 'cannot make the navigator folder'
+  # Measured in navigator/ itself, which can be a disk of its own. age adds a header under 4 KiB and 16 bytes for
+  # each 64 KiB.
+  check_space $((NAVIGATOR_SIZE + NAVIGATOR_SIZE / 4096 + 4096)) "$folder"
+  STAGE=encrypt
+  exec {hash_fd}> >(sha256sum >"$TMP/navigator-hash")
+  hash_pid=$!
+  # The reader counts the bytes it sends, and the checksum is of that same stream.
+  navigator_bytes "$NAVIGATOR_FILE" "$NAVIGATOR_SIZE" exact | tee "/dev/fd/$hash_fd" |
+    age "${AGE_RECIPIENT_ARGS[@]}" -o "$incoming"
+  status=("${PIPESTATUS[@]}")
+  exec {hash_fd}>&-
+  wait "$hash_pid" || hashed=1
+  case "${status[0]}" in
+    2|3|4)
+      rm -f -- "$incoming"
+      STAGE=source
+      [[ "${status[0]}" != 3 ]] || navigator_denied
+      NAVIGATOR_PROBLEM="$NAVIGATOR_FILE in Classroom Navigator's backup folder is missing or is not an ordinary file"
+      [[ "${status[0]}" == 2 ]] || NAVIGATOR_PROBLEM="$NAVIGATOR_FILE does not have the size in Classroom Navigator's latest.json"
+      return 1 ;;
+  esac
+  if [[ "${status[*]}" != '0 0 0' || "$hashed" != 0 ]]; then
+    rm -f -- "$incoming"
+    die "could not encrypt Classroom Navigator's backup"
+  fi
+  if [[ "$(cut -d' ' -f1 "$TMP/navigator-hash")" != "$NAVIGATOR_HASH" ]]; then
+    rm -f -- "$incoming"
+    STAGE=source
+    NAVIGATOR_PROBLEM="$NAVIGATOR_FILE does not match the checksum in Classroom Navigator's latest.json"
+    return 1
+  fi
+  STAGE=upload
+  if ! { [[ "$(stat -c %s -- "$incoming")" -gt "$NAVIGATOR_SIZE" ]] && sync -f "$incoming"; }; then
+    rm -f -- "$incoming"
+    die "could not write Classroom Navigator's backup"
+  fi
+  verify_destination
+  check_navigator_storage
+  if ! publish_new "$incoming" "$folder/$name"; then
+    rm -f -- "$incoming"
+    die "could not save Classroom Navigator's backup"
+  fi
+  sync -f "$folder" || die "could not sync Classroom Navigator's backup"
+  NAVIGATOR_COPIED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+
+# Keeps the newest $1 copies by the time in their names. store_navigator makes sure a new one is among them.
+prune_navigator() {
+  local i remove
+  list_navigator
+  remove=$(( ${#NAVIGATOR_COPIES[@]} - $1 ))
+  for ((i=0; i<remove; i++)); do
+    verify_destination
+    rm -f -- "${WRITE_ROOT:?}/navigator/${NAVIGATOR_COPIES[i]:?}" || return 1
+  done
+}
+
+prune_navigator_warning() { echo "backup-db: WARN could not remove Classroom Navigator's oldest copies" >&2; }
+
+copy_navigator() (
+  STREAM=navigator; select_destination "$1"; STAGE=setup; FAIL_REASON=''; trap destination_exit EXIT
+  [[ "$KIND" == disk || "$KIND" == usb ]] || die "Classroom Navigator's backup only goes to the server disk or a USB drive"
+  if ! navigator_present; then
+    write_record notInstalled
+    STAGE=done
+    exit 0
+  fi
+  umask 077
+  export LC_ALL=C
+  need perl; need iconv
+  keep="$(env_get BACKUP_NAVIGATOR_KEEP)"; keep="${keep:-7}"
+  positive_int BACKUP_NAVIGATOR_KEEP "$keep"
+  # Navigator may replace its files while we read them, so a problem with them gets one more try.
+  read_navigator || read_navigator || die "$NAVIGATOR_PROBLEM"
+  STAGE=destination
+  open_local
+  store_navigator "$keep" || { read_navigator && store_navigator "$keep"; } || die "$NAVIGATOR_PROBLEM"
+  STAGE=record
+  write_record success
+  STAGE=done
+  [[ -n "$NAVIGATOR_COPIED_AT" ]] || exit 0
+  echo "backup-db: copied Classroom Navigator's backup to ${DEST_ROOT%/}/navigator/$NAVIGATOR_FILE.age"
+  prune_navigator "$keep" || prune_navigator_warning
+)
+
+copy_navigator_everywhere() {
+  local target
+  for target in "${TARGETS[@]}"; do
+    [[ "$target" != remote ]] || continue
+    isolated copy_navigator "$target"
+  done
+}
+
+if [[ "$NAVIGATOR_DUE" == 1 ]]; then
+  [[ "${#TARGETS[@]}" -gt 0 ]] || exit 0
+  # Without Navigator there is nothing to ask the database for.
+  if ! navigator_present; then copy_navigator_everywhere; exit 0; fi
+fi
+
 [[ "${#TARGETS[@]}" -gt 0 ]] || die "no backup destination is set up: create the disk backup folder ($DEFAULT_DISK_DIR) or set BACKUP_RCLONE_REMOTE"
 for target in "${TARGETS[@]}"; do reject_unsupported_json_controls "${ROOTS[$target]}" 'backup destination'; done
 reject_unsupported_json_controls "$DB_NAME" BACKUP_DB_NAME
@@ -466,6 +820,8 @@ discard_incomplete_pool_copy() {
   # Reclaim space before checking the reserve. These files were never published to the pool.
   rm -rf --one-file-system -- "$incoming" || die 'could not remove an interrupted file pool copy'
 }
+
+if [[ "$NAVIGATOR_DUE" == 1 ]]; then copy_navigator_everywhere; exit 0; fi
 
 prepare_destination() (
   select_destination "$1"; STAGE=setup; FAIL_REASON=''; trap destination_exit EXIT
@@ -1030,6 +1386,11 @@ fi
 if [[ "$COPIED_SCHOOL" == 1 && "$ANY_ERROR" == 0 && "$SUCCESS_COUNT" -gt 0 ]]; then
   sync -f "$BACKUP_RECORD_DIR" || die 'could not sync the copied school backup record'
   printf 'backup-complete\n' >&3
+fi
+# After our own records and receipt, and before the USB drive is unmounted. ANY_ERROR stays as it was.
+# Not for the backup restore-db.sh takes before an undo: a restore of ours never touches navigator/.
+if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 && "$LABEL" != premigrate-prerestore-undo-* ]]; then
+  copy_navigator_everywhere
 fi
 if [[ "$BROWSER" == 1 && "$ANY_ERROR" == 0 ]]; then
   if [[ "$BROWSER_USB" == 1 ]]; then

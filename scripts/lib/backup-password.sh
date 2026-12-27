@@ -47,3 +47,48 @@ suggest_backup_password() {
     SUGGESTION+="${SUGGESTION:+-}${words[number % 7776]}"
   done
 }
+
+# Unlocks one copy of Classroom Navigator's backup with the school's backup password (OPS.md, "Restore
+# Classroom Navigator's backup"). The technician runs this file for it; every other script sources it.
+#   bash scripts/lib/backup-password.sh unlock-navigator BACKUP_FOLDER FILE OUTPUT_FOLDER
+# ⚑ THE FILE HOLDS LEARNERS' NAMES AND MARKS. It is written to a private folder, and gets its name only when age
+# has checked all of it. A wrong password, a damaged copy or Ctrl-C leaves nothing behind.
+unlock_navigator() {
+  local root="$1" name="${2%.age}" output="$3" key copy
+  [[ "$name" =~ ^navigator-[0-9]{8}T[0-9]{6}Z\.tar\.gz$ ]] \
+    || stop "'$2' is not the name of a copy. Use a name such as navigator-20261227T100000Z.tar.gz.age."
+  key="$root/school-recovery-key.age"
+  copy="$root/navigator/$name.age"
+  [[ -f "$key" && ! -L "$key" ]] || stop "cannot find the school's key: $key. Check the backup folder."
+  [[ -f "$copy" && ! -L "$copy" ]] || stop "cannot find the copy: $copy"
+  [[ -d "$output" ]] || stop "cannot find the folder $output"
+  [[ ! -e "$output/$name" && ! -L "$output/$name" ]] || stop "$output/$name is already there. Move or delete it first."
+  UNLOCK_WORK="$(mktemp -d "$output/navigator-unlock.XXXXXX")" || stop "cannot write in $output"
+  IFS= read -r -s -p 'Backup password: ' PASSWORD || stop 'no password was typed'
+  echo >&2
+  # A large file gives no output for a long time. That is not a stopped tool.
+  BACKUP_PTY_IDLE_SECONDS=7500
+  BACKUP_PTY_SINGLE_PROMPT=1
+  with_backup_password age -d -i "$key" -o "$UNLOCK_WORK/$name" "$copy" \
+    || stop 'could not unlock the copy. Check the password, or try another copy. Nothing was saved.'
+  [[ -s "$UNLOCK_WORK/$name" ]] || stop 'the copy is empty. Try another copy.'
+  mv -n -T -- "$UNLOCK_WORK/$name" "$output/$name" || stop "could not save $output/$name"
+  [[ ! -e "$UNLOCK_WORK/$name" ]] || stop "$output/$name is already there. Move or delete it first."
+  echo "The file is ready: $output/$name"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  { set +xa; } 2>/dev/null
+  set -euo pipefail
+  umask 077
+  unset PASSWORD AGE_OUTPUT
+  export PATH="$HOME/bin:/usr/local/bin:$PATH" # where lib.sh also looks for age
+  stop() { printf 'unlock-navigator: %s\n' "$*" >&2; exit 1; }
+  if [[ "$#" != 4 || "$1" != unlock-navigator ]]; then
+    stop 'use: bash scripts/lib/backup-password.sh unlock-navigator BACKUP_FOLDER FILE OUTPUT_FOLDER'
+  fi
+  UNLOCK_WORK=''
+  trap '[[ -z "$UNLOCK_WORK" ]] || rm -rf -- "$UNLOCK_WORK"' EXIT
+  trap 'exit 1' HUP INT TERM
+  unlock_navigator "${@:2}"
+fi

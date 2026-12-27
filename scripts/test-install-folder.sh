@@ -103,11 +103,17 @@ cat >"$work/bin/usermod" <<'STUB'
 #!/usr/bin/env bash
 printf 'usermod %s\n' "$*" >>"$TEST_CALLS"
 STUB
-# getent passwd 1001 and getent passwd lesson3-app read TEST_USERS (passwd format); other lookups are real.
+# getent passwd 1001 and getent passwd lesson3-app read TEST_USERS (passwd format). Classroom Navigator's group
+# exists when TEST_NAVIGATOR_GROUP is set. Other lookups are real.
 cat >"$work/bin/getent" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1" == passwd && $# == 2 && ( "$2" == 1001 || "$2" == lesson3-app ) ]]; then
   awk -F: -v k="$2" '$1 == k || $3 == k { print; found = 1; exit } END { exit !found }' "$TEST_USERS"
+  exit
+fi
+if [[ "$*" == 'group ares-backup' ]]; then
+  [[ -n "${TEST_NAVIGATOR_GROUP:-}" ]] || exit 2
+  echo 'ares-backup:x:990:'
   exit
 fi
 exec /usr/bin/getent "$@"
@@ -136,6 +142,7 @@ if [[ -n "${TEST_ROCK_DOCKER:-}" && "$*" == "-nG -- $(/usr/bin/id -u)" ]]; then
   if [[ "$TEST_ROCK_DOCKER" == yes ]]; then echo docker; fi
   exit 0
 fi
+if [[ -n "${TEST_LOGIN_GROUPS:-}" && "$1" == -nG ]]; then echo "$TEST_LOGIN_GROUPS"; exit 0; fi
 exec /usr/bin/id "$@"
 STUB
 chmod +x "$work/bin/"*
@@ -248,6 +255,44 @@ services --school --backups --backup-timer --updates --backup-login "$login" >/d
 diff -r "$work/systemd-before" "$work/systemd" || fail 'a second run changed the units'
 [[ "$(cat "$TEST_CALLS")" == *"reenable -- ${enabled[*]}" && "$(cat "$TEST_CALLS")" != *restart* ]] \
   || fail "without --start nothing may start: $(cat "$TEST_CALLS")"
+
+# Classroom Navigator was installed later: one more run adds the backup login to its group and changes
+# nothing else. Once the login is in the group, or when there is no such group, nothing is said or done.
+: >"$TEST_CALLS"
+output="$(TEST_NAVIGATOR_GROUP=1 TEST_LOGIN_GROUPS="$login docker" \
+  services --school --backups --backup-timer --updates --backup-login "$login")"
+diff -r "$work/systemd-before" "$work/systemd" || fail 'adding the group changed the units'
+[[ "$(grep usermod "$TEST_CALLS")" == "usermod -aG ares-backup -- $login" && "$(cat "$TEST_CALLS")" != *restart* ]] \
+  || fail "expected only the ares-backup group: $(cat "$TEST_CALLS")"
+[[ "$output" == *"added $login to the ares-backup group"* ]] || fail "the added group was not reported: $output"
+for group in 1 ''; do
+  : >"$TEST_CALLS"
+  output="$(TEST_NAVIGATOR_GROUP="$group" TEST_LOGIN_GROUPS="$login docker${group:+ ares-backup}" \
+    services --school --backups --backup-timer --updates --backup-login "$login")"
+  [[ "$(cat "$TEST_CALLS")" != *usermod* && "$output" != *ares-backup* ]] \
+    || fail "the ares-backup group must be left alone: $output $(cat "$TEST_CALLS")"
+done
+# The repair in OPS.md adds the group and nothing else, so a service the technician turned off stays off.
+for groups in "$login docker" "$login docker ares-backup"; do
+  : >"$TEST_CALLS"
+  output="$(TEST_NAVIGATOR_GROUP=1 TEST_LOGIN_GROUPS="$groups" services --navigator-access --backup-login "$login")"
+  expected="usermod -aG ares-backup -- $login"
+  if [[ "$groups" == *ares-backup ]]; then expected=''; fi
+  [[ "$(cat "$TEST_CALLS")" == "$expected" && "$output" == *"No service was changed"* ]] \
+    || fail "--navigator-access must only add the group: $output $(cat "$TEST_CALLS")"
+done
+: >"$TEST_CALLS"
+for choices in "--navigator-access --backup-login $login" '--navigator-access' '--navigator-access --backup-login root' \
+  "--navigator-access --backup-timer --backup-login $login" "--navigator-access --start --backup-login $login"; do
+  group=1
+  if [[ "$choices" == "--navigator-access --backup-login $login" ]]; then group=''; fi
+  # shellcheck disable=SC2086 # The choices are separate words.
+  if TEST_NAVIGATOR_GROUP="$group" TEST_LOGIN_GROUPS="$login docker" services $choices >/dev/null 2>&1; then
+    fail "expected a refusal: $choices"
+  fi
+done
+[[ ! -s "$TEST_CALLS" ]] || fail "a refused --navigator-access changed something: $(cat "$TEST_CALLS")"
+diff -r "$work/systemd-before" "$work/systemd" || fail '--navigator-access changed the units'
 rm -rf "$work/systemd-before"
 
 # An update refreshes the installed groups and preserves their backup login and enabled state.

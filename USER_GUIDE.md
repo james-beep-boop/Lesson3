@@ -1206,6 +1206,9 @@ it is on.
 - **Routine backups** shows how many days a backup ran in the past week. **Last attempt** shows
   whether the last try worked, failed or missed a disconnected drive. Tell the technician if a copy
   fails.
+- **Copy of Classroom Navigator** shows when Classroom Navigator’s own backup was last copied to the server
+  disk or USB drive. It also says if that backup failed or is old. You see it only if the school uses
+  Classroom Navigator.
 - **Agreed recovery time** says how soon the school should be working again. If there is no
   agreement, it says “Not agreed”. The school also agrees how much work it could lose. A limit of
   one week means accepting the loss of up to a week’s work.
