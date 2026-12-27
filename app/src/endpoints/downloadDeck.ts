@@ -116,19 +116,16 @@ export const downloadDeckEndpoint: Endpoint = {
 
     // The caller has passed the deck and plan version checks. These fields are system-only.
     const stored = await storedDeckInputs(req, version.id)
-    const aids = kind === 'aids' ? stored.aids : undefined
-    if (kind === 'aids' && !aids) throw new APIError('This version has no teacher aids.', 404)
     const artifacts = await deckDownloadArtifacts(req, {
       planId,
       planVersion,
       lessonNumber: deck.lessonNumber,
       versionId: version.id,
       createdAt: version.createdAt,
-      spec: stored.spec,
-      aids,
+      ...stored,
     })
     const key =
-      kind === 'aids' ? artifacts.aidsKey! : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
+      kind === 'aids' ? artifacts.aidsKey : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
     const cached = await bestEffortArtifact(
       payload.logger,
       'read',
@@ -157,7 +154,9 @@ export const downloadDeckEndpoint: Endpoint = {
           )
         }
         throw new APIError(
-          aids ? 'Could not prepare the teacher aids.' : 'Could not prepare this presentation.',
+          kind === 'aids'
+            ? 'Could not prepare the teacher aids.'
+            : 'Could not prepare this presentation.',
           500,
         )
       }

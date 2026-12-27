@@ -201,11 +201,11 @@ students the blank Student Summary Table to fill in what they observed, learned 
 2. Look for the small picture of a screen on the lesson's row. Open that lesson.
 3. In the presentation box at the top, choose _PowerPoint_ to present or _PDF_ to read or print.
 
-Choose _Teacher aids_ if it appears to get the teacher notes, answer keys, handouts and reference
-figures. Keep the teacher notes for your own use.
+Choose _Teacher aids_ to get the teacher notes. If the lesson has handouts, their answer keys or
+reference figures, you get those too. Keep the teacher notes for your own use.
 
 If you can edit the plan, use _Presentation → Download_ on the lesson's row. Choose _PPTX_ or
-_PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
+_PDF_ for the presentation, or _.zip_ beside _Teacher aids_.
 
 **Tips for presenting**
 

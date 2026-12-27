@@ -416,7 +416,7 @@ test.describe('Catalogue (/)', () => {
     }
   })
 
-  test('lesson page lists both slide downloads when the lesson has an Official deck', async ({
+  test('lesson page lists the slide and teacher aids downloads when the lesson has an Official deck', async ({
     page,
   }) => {
     const lesson = page.locator('details[data-lesson="1"]')
@@ -463,7 +463,7 @@ test.describe('Catalogue (/)', () => {
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }
-    await expect(page.getByRole('button', { name: 'Download teacher aids (.zip)' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Download teacher aids (.zip)' })).toBeVisible()
   })
 
   test('a teacher without saved subjects opens All subjects and can start the teaching list', async ({

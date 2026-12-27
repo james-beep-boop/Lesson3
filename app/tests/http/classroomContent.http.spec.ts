@@ -275,9 +275,14 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
   expect(changed.presentation).toMatchObject({
     version: localDeck.semver,
     matchesAresRelease: false,
-    hasAids: false,
+    hasAids: true,
   })
-  await expectError(aidsPath(), 404, 'not_found')
+  // This version has no handouts, so its ZIP holds the teacher notes only (issue 1315).
+  const notes = await waitForFile(aidsPath())
+  expect(notes.headers.get('etag')).toBe(changed.presentation!.tag)
+  expect(Object.keys((await JSZip.loadAsync(await notes.arrayBuffer())).files)).toEqual([
+    'Lesson1_TeacherNotes.docx',
+  ])
   expect(changed.unit.lessonPlan.tag).not.toBe(before.unit.lessonPlan.tag)
   expect(changed.presentation?.tag).not.toBe(before.presentation?.tag)
 

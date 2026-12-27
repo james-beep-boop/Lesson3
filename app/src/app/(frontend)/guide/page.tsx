@@ -633,15 +633,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    Choose <em>Teacher aids</em> if it appears to get the teacher notes, answer
-                    keys, handouts and reference figures. Keep the teacher notes for your own use.
+                    Choose <em>Teacher aids</em> to get the teacher notes. If the lesson has
+                    handouts, their answer keys or reference figures, you get those too. Keep the
+                    teacher notes for your own use.
                   </p>
                   {!plainTeacher && (
                     <>
                       <p>
                         If you can edit the plan, use <em>Presentation → Download</em> on the
                         lesson’s row. Choose <em>PPTX</em> or <em>PDF</em> for the presentation, or{' '}
-                        <em>.zip</em> beside <em>Teacher aids</em> when available.
+                        <em>.zip</em> beside <em>Teacher aids</em>.
                       </p>
                       <figure className="guide-diagram">
                         <div className="guide-diagram__row">

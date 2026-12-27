@@ -585,11 +585,11 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
   await versionPicker.selectOption(String(withoutAidsId))
   // The picker navigates client-side: wait for the chosen version before clicking its download.
   await expect(page).toHaveURL(new RegExp(`/deck-versions/${withoutAidsId}\\?`))
-  await expect(aids).toHaveCount(0)
+  // A version without handouts still offers its teacher notes (issue 1315).
   await expectPresentationDownloadRequest(
     page,
-    page.getByRole('button', { name: 'Download PDF' }),
-    `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=pdf`,
+    aids,
+    `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=aids`,
   )
 })
 

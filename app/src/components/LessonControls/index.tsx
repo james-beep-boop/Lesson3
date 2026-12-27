@@ -161,7 +161,6 @@ export default function LessonControls({
   flags,
   collection = planSeries.versions,
   deckPlanId = null,
-  deckHasAids = false,
   favoriteId,
   hasDraft: hasDraftOnLoad = false,
   versions = [],
@@ -173,7 +172,6 @@ export default function LessonControls({
   flags?: SystemFlags
   collection?: VersionSeries['versions']
   deckPlanId?: number | null
-  deckHasAids?: boolean
   favoriteId?: number | null
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
@@ -1507,19 +1505,17 @@ export default function LessonControls({
           )}
           {isDeck && !editing && deckDownload && (
             <>
-              {DECK_DOWNLOADS.filter(({ kind }) => kind !== 'aids' || deckHasAids).map(
-                ({ kind, label }) => (
-                  <Button
-                    key={kind}
-                    buttonStyle="secondary"
-                    size="small"
-                    disabled={deckPreparing[kind]}
-                    onClick={() => void onDeckDownload(kind)}
-                  >
-                    {deckPreparing[kind] ? 'Preparing…' : label}
-                  </Button>
-                ),
-              )}
+              {DECK_DOWNLOADS.map(({ kind, label }) => (
+                <Button
+                  key={kind}
+                  buttonStyle="secondary"
+                  size="small"
+                  disabled={deckPreparing[kind]}
+                  onClick={() => void onDeckDownload(kind)}
+                >
+                  {deckPreparing[kind] ? 'Preparing…' : label}
+                </Button>
+              ))}
               {versions.length > 1 && (
                 <select
                   aria-label="Presentation version"

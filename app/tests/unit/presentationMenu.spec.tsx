@@ -97,6 +97,7 @@ describe('Presentation menu on a lesson row', () => {
     expect(items(panel)).toEqual([
       'Download this presentation as PDF',
       'Download this presentation as PPTX',
+      'Download teacher aids (.zip)',
       'Message a colleague',
     ])
     expect(
@@ -197,7 +198,7 @@ describe('Presentation menu on a lesson row', () => {
   })
 
   it('names each download by its full meaning, and shows the item as its short name', () => {
-    renderRow({ deck: { ...deck, hasAids: true } })
+    renderRow()
     const panel = openMenu()
     const pdf = within(panel).getByRole('button', { name: 'Download this presentation as PDF' })
     expect(pdf.textContent).toBe('PDF')
@@ -222,6 +223,7 @@ describe('Presentation menu on a lesson row', () => {
     expect([...download.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'PDF',
       'PPTX',
+      '.zip',
     ])
     const star = within(panel).getByRole('button', { name: 'Add to favourites' })
     expect(download.contains(star)).toBe(false)
@@ -253,11 +255,12 @@ describe('Presentation menu on a lesson row', () => {
     expect(items(panel)).toEqual([
       'Download this presentation as PDF',
       'Download this presentation as PPTX',
+      'Download teacher aids (.zip)',
     ])
   })
 
-  it('puts Edit presentation first for someone who can edit, and adds aids only when they exist', () => {
-    renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+  it('puts Edit presentation first for someone who can edit', () => {
+    renderRow({ canEdit: true })
     const panel = openMenu()
     expect(items(panel)).toEqual([
       'Edit presentation',
@@ -292,7 +295,7 @@ describe('Presentation menu on a lesson row', () => {
       vi.stubGlobal('fetch', fetch)
       const { createObjectURL, filenames } = stubBrowserSave()
 
-      renderRow({ deck: { ...deck, hasAids: true } })
+      renderRow()
       const menu = within(openMenu())
       const button = menu.getByRole('button', { name: label })
       button.focus()
@@ -335,7 +338,7 @@ describe('Presentation menu on a lesson row', () => {
       )
       const { createObjectURL, filenames } = stubBrowserSave()
 
-      renderRow({ deck: { ...deck, hasAids: true } })
+      renderRow()
       const menu = within(openMenu())
       const button = menu.getByRole('button', { name: label })
       await act(async () => {
@@ -403,7 +406,7 @@ describe('Presentation menu on a lesson row', () => {
     const fetch = vi.fn().mockResolvedValueOnce(error()).mockReturnValueOnce(aids)
     vi.stubGlobal('fetch', fetch)
     const { createObjectURL } = stubBrowserSave()
-    renderRow({ deck: { ...deck, hasAids: true } })
+    renderRow()
     const menu = within(openMenu())
     await act(async () =>
       fireEvent.click(menu.getByRole('button', { name: 'Download this presentation as PDF' })),
@@ -491,7 +494,7 @@ describe('Presentation menu on a lesson row', () => {
   })
 
   it('closes when focus moves outside it, from the button or from any item inside', () => {
-    const details = renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    const details = renderRow({ canEdit: true })
     details.open = true
     const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
     const summary = details.querySelector('summary')!
@@ -546,7 +549,7 @@ describe('Presentation menu on a lesson row', () => {
   })
 
   it('puts focus back on its button when Escape closes it from any item inside', () => {
-    renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    renderRow({ canEdit: true })
     const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
     for (const name of [
       'Edit presentation',
@@ -601,6 +604,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
       'Edit presentation',
       'Download this presentation as PDF',
       'Download this presentation as PPTX',
+      'Download teacher aids (.zip)',
       'Message a colleague',
     ])
     expect(
