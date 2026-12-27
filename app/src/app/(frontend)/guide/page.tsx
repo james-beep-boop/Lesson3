@@ -1270,8 +1270,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    Do not write learners’ names or ID numbers in posts or messages because they
-                    can be read at other schools and are kept in backups away from the school.
+                    Do not write learners’ names or ID numbers in posts or messages because they can
+                    be read at other schools and are kept in backups away from the school.
                   </p>
                   <p>
                     Search covers titles only. Only a Site administrator can delete a thread. You
