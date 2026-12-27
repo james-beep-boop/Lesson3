@@ -62,6 +62,8 @@ async function current() {
           version: string
           tag: string
           matchesAresRelease: boolean
+          approvedByCuration: boolean
+          aresRelease: { fingerprint: string; date: string | null } | null
           ready: boolean
           checks: DeckCheckPosition[] | null
         } | null
@@ -180,7 +182,12 @@ it('reads a presentation once for callers together, and again whenever its files
     ).length
   try {
     const together = await Promise.all([presentation(), presentation(), presentation()])
-    expect(together[0]).toMatchObject({ version: '1.0.0', matchesAresRelease: false })
+    expect(together[0]).toMatchObject({
+      version: '1.0.0',
+      matchesAresRelease: false,
+      approvedByCuration: false,
+      aresRelease: null,
+    })
     for (const answer of together) expect(answer).toEqual(together[0])
     expect(contentReads()).toBe(1)
 
@@ -212,11 +219,12 @@ it('reads a presentation once for callers together, and again whenever its files
     await db.execute(
       sql`UPDATE deck_versions SET release_fingerprint = 'first' WHERE id = ${first.id}`,
     )
-    expect(await presentation()).toEqual({ ...withIds, matchesAresRelease: true })
+    const aresRelease = { fingerprint: 'first', date: null }
+    expect(await presentation()).toEqual({ ...withIds, aresRelease, matchesAresRelease: true })
     await db.execute(
       sql`UPDATE deck_versions SET release_fingerprint = 'second' WHERE id = ${second.id}`,
     )
-    expect(await presentation()).toEqual(withIds)
+    expect(await presentation()).toEqual({ ...withIds, aresRelease, matchesAresRelease: false })
   } finally {
     find.mockRestore()
   }
