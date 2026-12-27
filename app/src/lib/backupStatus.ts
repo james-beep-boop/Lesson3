@@ -292,6 +292,7 @@ type JournalState = (typeof JOURNAL_STATES)[number]
 /** The fields of `out/ops/restore-journal.json` (written by `restore-db.sh`) that the page shows. */
 interface RestoreJournal {
   state: JournalState
+  backup?: unknown
   backupDate: string
   backupTime?: unknown
   startedAt: string

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { panelRegion } from '../helpers/manageUi'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import type { BackupRecentResponse, RestoreJobRequest } from '../../src/lib/backupJobProtocol'
 
 let fx: RoleFixture
 test.beforeAll(async () => {
@@ -61,7 +62,7 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     await loginAs(page, fx, 'siteAdmin')
     const id = '0123456789abcdef'.repeat(2)
-    let request: Record<string, unknown> | undefined
+    let request: RestoreJobRequest | undefined
     let restarting = false
     let running = false
     let state: 'staging' | 'starting' | 'provisional' | 'undo-swapped' | 'undone' | undefined
@@ -76,22 +77,29 @@ for (const width of [360, 1280]) {
           jobs: [],
           restore: {
             running,
-            journal: state && {
-              id: journalId,
-              state,
-              backupDate: '2026-12-13',
-              undoUntil: new Date(Date.now() + 30 * 86400_000).toISOString(),
-              canUndo: state === 'provisional',
-            },
-            receipt: state && {
-              id,
-              job: request?.job,
-              actor: 'School administrator',
-              at: new Date().toISOString(),
-              result: running || state === 'staging' ? 'incomplete' : 'restore-finished',
-            },
+            journal: state
+              ? {
+                  id: journalId,
+                  state,
+                  backupDate: '2026-12-13',
+                  undoUntil: new Date(Date.now() + 30 * 86400_000).toISOString(),
+                  canUndo: state === 'provisional',
+                }
+              : null,
+            receipt:
+              state && request
+                ? {
+                    id,
+                    job: request.job,
+                    target: request.job === 'restore' ? request.id : request.journal,
+                    actorId: fx.users.siteAdmin.id,
+                    actor: 'School administrator',
+                    at: new Date().toISOString(),
+                    result: running || state === 'staging' ? 'incomplete' : 'restore-finished',
+                  }
+                : null,
           },
-        },
+        } satisfies BackupRecentResponse,
       })
     })
     await page.route('**/api/backup-control/run', async (route) => {

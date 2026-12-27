@@ -626,10 +626,12 @@ do_swap_and_start() {
       deadline="$(undo_deadline)" || die 'could not set the undo deadline; run --resume'
       set_state provisional "undoUntil=$deadline"
       echo "restore-db: the restored database is live. Undo is available until $(j_get undoUntil)."
+      notes_omission_notice "$(j_get backup)"
       return
     fi
     set_state provisional
     echo "restore-db: the restored database is live and PROVISIONAL. The previous database is kept as '$previous'."
+    notes_omission_notice "$(j_get backup)"
     echo "restore-db: now sign in, open a known lesson, export it as DOCX and PDF, then run: scripts/restore-db.sh --confirm"
     echo "restore-db: if anything is wrong instead: scripts/restore-db.sh --undo"
   else
@@ -642,6 +644,7 @@ do_swap_and_start() {
       echo "restore-db: but it cannot be put back on this version. Call ARES." >&2
     else
       echo "restore-db: the previous database is intact as '$previous'. To put it back: scripts/restore-db.sh --undo" >&2
+      notes_omission_notice "$(j_get backup)" >&2
     fi
     echo "restore-db: to repeat the start and the check instead: scripts/restore-db.sh --resume" >&2
     exit 1
@@ -962,6 +965,8 @@ if [[ "$LIVE" -eq 1 ]]; then
   [[ -z "$BROWSER_ID" || "$TYPED_DATE" == "$BACKUP_DATE" ]] ||
     die "the date did not match; nothing was changed"
 fi
+
+notes_omission_notice "$SOURCE_LABEL"
 
 if [[ -n "$LOCAL_FILE" ]]; then
   [[ -f "$LOCAL_FILE" ]] || die "--local-file does not exist: $LOCAL_FILE"
@@ -1362,6 +1367,7 @@ if [[ "$LIVE" -ne 1 ]]; then
   echo "restore-db: RESTORE DRILL PASSED — ${SOURCE_LABEL} decrypted, restored into '$INTO', and every"
   echo "restore-db: table in the restored database counted (${NONEMPTY} of them non-empty). This is a"
   echo "restore-db: whole-schema row-count check, not a row-by-row comparison against live."
+  notes_omission_notice "$SOURCE_LABEL"
   exit 0
 fi
 
@@ -1448,6 +1454,7 @@ restore-db: READY TO REPLACE THE LIVE DATABASE
   '$PREVIOUS'; --undo puts it back until you run --discard-previous.
 
 EOF
+notes_omission_notice "$SOURCE_LABEL"
 printf "Type the backup's date (%s) to continue: " "$BACKUP_DATE"
 answer=""; read -r answer <&3 || true
 if [[ "$answer" != "$BACKUP_DATE" ]]; then

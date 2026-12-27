@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import {
+  backupWithoutNotes,
   isBackupId,
   isRestoreId,
   type RestoreJobRequest,
@@ -56,6 +57,9 @@ export async function readRestoreControl() {
       id: journal.browserId || null,
       backupDate: journal.backupDate,
       undoUntil: journal.undoUntil || null,
+      ...(typeof journal.backup === 'string' && backupWithoutNotes(journal.backup)
+        ? { notesOmitted: true }
+        : {}),
       canUndo:
         !!journal.browserId &&
         (journal.state === 'live-check-failed' ||

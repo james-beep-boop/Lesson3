@@ -31,7 +31,7 @@ NAVIGATOR_DUE=0
 OFFSITE=0
 OFFSITE_REPORT=0
 OFFSITE_RESULT=0
-DUMP_SNAPSHOT=()
+DUMP_OPTIONS=()
 case "${1:-}" in
   --browser)
     BROWSER=1
@@ -58,7 +58,7 @@ case "${1:-}" in
   read -r -t 5 -n 128 EXPECTED_INSTALLATION EXPECTED_HARDWARE SNAPSHOT_ID extra || exit 1
   [[ "$EXPECTED_INSTALLATION" =~ $STORAGE_KEY_RE && "$SNAPSHOT_ID" =~ ^[0-9A-F]{8}-[0-9A-F]{8}-[0-9]+$ && -z "$extra" &&
     "$EXPECTED_HARDWARE" =~ ^(dmi:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|mac:[0-9a-f]{2}(:[0-9a-f]{2}){5})$ ]] || exit 1
-  DUMP_SNAPSHOT=("--snapshot=$SNAPSHOT_ID")
+  DUMP_OPTIONS=("--snapshot=$SNAPSHOT_ID")
   # The school app talks to Compose's fixed database. Scheduled backups may target a different one.
   DB_NAME=lesson3
   DB_USER=lesson3 ;;
@@ -868,7 +868,14 @@ fi
 
 COVERS_UNTIL="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 TS="${COVERS_UNTIL//[-:]/}"
-NAME="${DB_NAME}-${TS}${LABEL:+-$LABEL}.dump.age"
+SCOPE_SUFFIX=""
+if [[ "$OFFSITE" == 1 ]]; then
+  # Notes can contain learners' names. Keep the schema, but omit data from the whole collection,
+  # including future child tables and Payload's underscore-prefixed version tables.
+  DUMP_OPTIONS+=( '--exclude-table-data=*.feedback_notes*' '--exclude-table-data=*._feedback_notes*' )
+  SCOPE_SUFFIX="$WITHOUT_NOTES_SUFFIX"
+fi
+NAME="${DB_NAME}-${TS}${LABEL:+-$LABEL}${SCOPE_SUFFIX}.dump.age"
 LOCAL="$TMP/$NAME"
 # Bound the encrypted staging file too: the destination check alone cannot protect /tmp's disk.
 # Bash's file-size limit is inherited by age and stops it before it consumes the free-space reserve.
@@ -906,7 +913,7 @@ STAGE_KEY="$(age-keygen 2>/dev/null)" && STAGE_RECIPIENT="$(printf '%s\n' "$STAG
   && [[ "$STAGE_RECIPIENT" == age1* ]] || die "could not make the key for the staged dump — nothing uploaded"
 [[ -z "$XTRACE" ]] || set -x
 STAGED="$TMP/dump.age"
-(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc "${DUMP_SNAPSHOT[@]}" \
+(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc "${DUMP_OPTIONS[@]}" \
   | age -r "$STAGE_RECIPIENT" -o "$STAGED") \
   || die "pg_dump failed — nothing uploaded"
 # Decrypts the staged dump to a pipe. The identity comes through a file descriptor, never a file. A subshell, so
@@ -1178,10 +1185,12 @@ copy_pool() {
 prune_backups() {
   STAGE=prune
   local stream_dir="${WRITE_ROOT%/}/$STREAM/" listing file stamp now epoch i remove long_copy='' saw_current=0
-  local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM"
+  local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM" scope_re=''
   local -a age_filter=() files=() epochs=()
   [[ "$STREAM" != premigrate ]] || suffix_re='premigrate[^/]*'
-  local name_re="^($stamp_re)(-$suffix_re)?\.dump\.age\$"
+  # Off-site retention counts both marked copies and those made before notes were excluded.
+  [[ "$OFFSITE" == 0 ]] || scope_re="($WITHOUT_NOTES_SUFFIX)?"
+  local name_re="^($stamp_re)(-$suffix_re)?$scope_re\.dump\.age\$"
   (( KEEP_DAYS == 0 )) || age_filter=(--min-age "${KEEP_DAYS}d")
   verify_destination
   listing="$(rclone lsf "$stream_dir" --files-only --max-depth 1 --csv --drive-skip-shortcuts "${age_filter[@]}" | LC_ALL=C sort -u)" \

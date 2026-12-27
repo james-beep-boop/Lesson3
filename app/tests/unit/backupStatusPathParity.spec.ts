@@ -121,6 +121,18 @@ describe('the backup records: one path, three files, no drift', () => {
     expect(appPath.split('/').pop()).toBe(scriptRelPath.split('/').pop())
   })
 
+  it('passes both Notes for later data exclusions to the off-site pg_dump', () => {
+    const dumpOptions = extract(
+      scriptSrc,
+      /^if \[\[ "\$OFFSITE" == 1 \]\]; then\n(?:  #[^\n]*\n)*  DUMP_OPTIONS\+=\(([^\n]*)\)/m,
+      'the off-site dump options',
+      'scripts/backup-db.sh',
+    )
+    expect(dumpOptions).toContain("'--exclude-table-data=*.feedback_notes*'")
+    expect(dumpOptions).toContain("'--exclude-table-data=*._feedback_notes*'")
+    expect(scriptSrc).toMatch(/postgres pg_dump [^\n]*"\$\{DUMP_OPTIONS\[@\]\}"/)
+  })
+
   /**
    * The restore journal crosses the same boundary: `restore-db.sh` writes it, the Backups panel shows
    * a provisional restore from it. Same silent-pass failure if the two drift apart.

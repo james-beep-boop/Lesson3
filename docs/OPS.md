@@ -1773,6 +1773,24 @@ keeps its existing copies and login. Set the school to Online again to resume ba
 
 The school backup login uses `curl` and rclone with the chunker backend.
 
+New off-site copies leave out Notes for later because the notes can contain learners' names.
+
+#### Remove older off-site copies
+
+Older off-site copies can contain Notes for later and learners' names. After updating the school
+server, remove these copies even if the school has switched to Offline.
+
+1. Confirm that the school has a disk or USB backup that restores correctly.
+2. On a connected technician's computer, use the school's saved rclone config to list the backup
+   archives in `kenya-lessons:`. Ask ARES for help if you cannot reach the store.
+3. In that off-site store, delete each backup archive whose name does not end in
+   `-without-notes.dump.age`, along with its matching `.files` and `.files.sha256` files. Use
+   `rclone deletefile` through the chunker remote. Leave the shared `files/` folder in place.
+4. List the off-site archives again and check that only copies ending in `-without-notes.dump.age`
+   remain.
+
+#### Restore a copy
+
 For a browser restore on the Online school server, press **Choose a backup**, select a copy marked
 **Kenya Lessons (off-site)** and follow the same password and date steps as for USB. The school
 server reads its locked recovery key from the disk backup folder. From a terminal as the backup

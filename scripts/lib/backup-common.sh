@@ -22,6 +22,20 @@ POOL_HASH_RE='^[0-9a-f]{64}$'
 POOL_NAME_RE='^[[:alnum:]_][[:alnum:]_.-]*$'
 POOL_SIZE_RE='^(0|[1-9][0-9]{0,14})$'
 
+# Keep the marker in the filename so it survives a download from the managed store.
+# The allowed labels here match the off-site schedule. A local premigrate label can end in any suffix.
+WITHOUT_NOTES_SUFFIX=-without-notes
+backup_without_notes() {
+  local stamp_re='-[0-9]{8}T[0-9]{6}Z(.*)$'
+  local suffix_re="^(-(weekly|monthly))?${WITHOUT_NOTES_SUFFIX}\.dump\.age$"
+  [[ "${1##*/}" =~ $stamp_re && "${BASH_REMATCH[1]}" =~ $suffix_re ]]
+}
+notes_omission_notice() {
+  if backup_without_notes "$1"; then
+    echo 'Notes for later are kept only at the school, so they are not in this copy.'
+  fi
+}
+
 sha256_file() {
   local result
   result="$(sha256sum <"$1")" || return 1
