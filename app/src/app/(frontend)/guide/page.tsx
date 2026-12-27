@@ -1668,7 +1668,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Remove curation approval</em> and confirm. The same version stays Official.
                   </p>
                   <p>
-                    Making an edited version Official without the mark changes what teachers see in
+                    Making an edited version Official without the mark changes what teachers see in{' '}
                     {PRODUCT_NAME} only. {CLASSROOM_APP_NAME} will start using the mark after a
                     later update. Until then, it shows its own copy of the ARES lessons.
                   </p>

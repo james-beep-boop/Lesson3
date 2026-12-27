@@ -12,6 +12,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint'
 import { consumeRateLimit } from '../../src/lib/rateLimit'
 import { relId } from '../../src/lib/relId'
+import { stripIds } from '../../src/lib/stripIds'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../../src/payload-types'
 import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 import {
@@ -615,7 +616,8 @@ it('records and revokes school approval for either Official version, including o
       semver: '3.0.14',
       author: fx.users.editor.id,
       sourceVersion: deckVersion.id,
-      spec: deckVersion.spec,
+      // The imported slides and other nested rows already own their Payload IDs.
+      spec: stripIds(deckVersion.spec) as DeckVersion['spec'],
       ...forgedApproval(),
     },
   })
@@ -773,7 +775,7 @@ it('restores approval with the same version and keeps it after its approver is d
       semver: '3.0.16',
       author: fx.users.editor.id,
       sourceVersion: deckVersion.id,
-      spec: deckVersion.spec,
+      spec: stripIds(deckVersion.spec) as DeckVersion['spec'],
     },
   })
   const cases = [
