@@ -118,6 +118,12 @@ export const lessonAttachmentSelect = {
   lessonKeys: true,
 } as const
 
+/**
+ * Spread into a `select` on lesson plan versions that needs neither group: Payload's Postgres adapter
+ * still joins the arrays of an omitted group, and an empty selection skips them.
+ */
+export const noAssessment = { finalExplanation: {}, summaryTable: {} } as const
+
 type Attachment = { lessonNumber?: number | null; lessonKey?: string | null }
 
 /** A tracked attachment must find its lesson in the version being shown. */
