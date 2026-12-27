@@ -725,6 +725,28 @@ it('records and revokes school approval for either Official version, including o
       )
       expect(refused.status).toBe(409)
       expect(await entry()).toMatchObject({ version: candidate.semver, approvedByCuration: true })
+
+      const originalMark = await systemRead()
+      const savedApproval = {
+        curationApprovedAt: originalMark.curationApprovedAt,
+        curationApprovedBy: fx.users.siteAdmin.id,
+        curationDecision: decision,
+      }
+      const staleApproval = { approvedByCuration: true, decision: '' }
+      const retry = await versionPost(approval, admin, staleApproval)
+      expect(retry.status, await retry.clone().text()).toBe(200)
+      expect(await systemRead()).toMatchObject(savedApproval)
+
+      await point(original.id)
+      const unmodified = await versionPost(promote, subjectAdmin)
+      expect(unmodified.status, await unmodified.clone().text()).toBe(200)
+      expect(await entry()).toMatchObject({ version: candidate.semver, approvedByCuration: true })
+      expect(await systemRead()).toMatchObject(savedApproval)
+
+      await point(original.id)
+      const stalePromotion = await versionPost(promote, admin, staleApproval)
+      expect(stalePromotion.status, await stalePromotion.clone().text()).toBe(200)
+      expect(await systemRead()).toMatchObject(savedApproval)
       await point(original.id)
     }
   } finally {

@@ -54,6 +54,7 @@ export default function EditActions({
     series: planSeries,
     canApprove,
     imported,
+    approved,
     showClassroomNotice,
     versionId,
     onDone: () => router.refresh(),
@@ -112,12 +113,7 @@ export default function EditActions({
         </button>
       )}
       {canApprove && isOfficial && (
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => void changeApproval(approved)}
-        >
+        <button type="button" className="btn" disabled={busy} onClick={() => void changeApproval()}>
           {approved ? 'Remove curation approval' : 'Add curation approval'}
         </button>
       )}

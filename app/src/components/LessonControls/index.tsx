@@ -742,6 +742,7 @@ export default function LessonControls({
     versionId: id ?? '',
     canApprove,
     imported,
+    approved: Boolean(sourceApproval?.curationApprovedAt),
     showClassroomNotice: !canApprove && Boolean(flags?.classroomManager),
     onDone: (promoted) => {
       if (promoted && parentId != null)
@@ -1697,9 +1698,7 @@ export default function LessonControls({
               buttonStyle="secondary"
               size="small"
               disabled={promotion.busy || busy || (editing && modified)}
-              onClick={() =>
-                void promotion.changeApproval(Boolean(sourceApproval?.curationApprovedAt))
-              }
+              onClick={() => void promotion.changeApproval()}
             >
               {sourceApproval?.curationApprovedAt
                 ? 'Remove curation approval'

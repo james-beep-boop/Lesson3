@@ -16,6 +16,7 @@ export function useMakeOfficial({
   versionId,
   canApprove = false,
   imported = false,
+  approved = false,
   showClassroomNotice = false,
   onDone,
 }: {
@@ -23,6 +24,7 @@ export function useMakeOfficial({
   versionId: number | string
   canApprove?: boolean
   imported?: boolean
+  approved?: boolean
   showClassroomNotice?: boolean
   onDone: (promoted: boolean) => void
 }) {
@@ -32,10 +34,10 @@ export function useMakeOfficial({
   const [ticked, setTicked] = useState(false)
   const [decision, setDecision] = useState('')
   const helpId = useId()
-  const offerTick = canApprove && !imported
-  const classroomNotice = showClassroomNotice && !imported
+  const offerTick = canApprove && !imported && !approved
+  const classroomNotice = showClassroomNotice && !imported && !approved
 
-  async function submit(promoting: boolean, approved?: boolean) {
+  async function submit(promoting: boolean, approval?: boolean) {
     const fallback = promoting ? MARK_OFFICIAL_FAILED : CURATION_FAILED
     setBusy(true)
     setError(null)
@@ -44,11 +46,11 @@ export function useMakeOfficial({
       const res = await fetch(`/api/${series.versions}/${versionId}/${action}`, {
         method: 'POST',
         credentials: 'same-origin',
-        ...(approved === undefined
+        ...(approval === undefined
           ? {}
           : {
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ approvedByCuration: approved, decision }),
+              body: JSON.stringify({ approvedByCuration: approval, decision }),
             }),
       })
       if (!res.ok) throw new Error(await responseErrorMessage(res, fallback))
@@ -76,7 +78,7 @@ export function useMakeOfficial({
     }
   }
 
-  async function changeApproval(approved: boolean) {
+  async function changeApproval() {
     if (!canApprove) return
     if (!approved) {
       open('add')
@@ -86,7 +88,7 @@ export function useMakeOfficial({
   }
 
   const promoting = dialog === 'promote'
-  const showDecision = dialog === 'add' || ticked
+  const addingApproval = dialog === 'add' || (offerTick && ticked)
   const confirmation = dialog && (
     <Modal
       title={promoting ? 'Make this the Official version?' : 'Add curation approval'}
@@ -116,7 +118,7 @@ export function useMakeOfficial({
           approved by the curation committee.
         </p>
       )}
-      {showDecision && (
+      {addingApproval && (
         <label className="modal__field">
           Decision date or number
           <input
@@ -141,7 +143,7 @@ export function useMakeOfficial({
           type="button"
           className="btn btn--primary"
           disabled={busy}
-          onClick={() => void submit(promoting, !promoting || ticked ? true : undefined)}
+          onClick={() => void submit(promoting, addingApproval ? true : undefined)}
         >
           {promoting ? 'Make Official' : 'Add curation approval'}
         </button>

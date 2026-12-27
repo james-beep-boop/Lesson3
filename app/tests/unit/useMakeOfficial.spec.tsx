@@ -55,6 +55,41 @@ describe('useMakeOfficial', () => {
     expect(result.current.busy).toBe(false)
   })
 
+  it.each([
+    { role: 'Site administrator', series: planSeries, canApprove: true },
+    { role: 'Site administrator', series: deckSeries, canApprove: true },
+    { role: 'Subject administrator', series: planSeries, canApprove: false },
+    { role: 'Subject administrator', series: deckSeries, canApprove: false },
+  ])(
+    'lets a $role promote an approved $series.versions version without asking for approval',
+    async ({ series, canApprove }) => {
+      const fetchMock = vi.fn(async () => Response.json({ ok: true }))
+      vi.stubGlobal('fetch', fetchMock)
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+      const onDone = vi.fn()
+      const { result } = renderHook(() =>
+        useMakeOfficial({
+          series,
+          versionId: 12,
+          canApprove,
+          approved: true,
+          showClassroomNotice: !canApprove,
+          onDone,
+        }),
+      )
+
+      await act(() => result.current.makeOfficial())
+
+      expect(result.current.confirmation).toBeNull()
+      expect(confirm).toHaveBeenCalledExactlyOnceWith('Make this the Official version?')
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+        `/api/${series.versions}/12/make-official`,
+        { method: 'POST', credentials: 'same-origin' },
+      )
+      expect(onDone).toHaveBeenCalledWith(true)
+    },
+  )
+
   it('shows the failure and does not refresh when the server refuses', async () => {
     vi.stubGlobal(
       'fetch',

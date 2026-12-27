@@ -817,6 +817,7 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   and an optional decision date or number. The mark belongs to the saved snapshot and stays when the
   Official pointer moves, or when the version is deleted and restored. Deleting the account clears
   the link. Save, Combine, private drafts and imports start without approval.
+  Starting fresh for a different school clears approval from the ARES releases it keeps.
 - Making an edited version Official can record the mark in the same transaction. A Site
   Administrator can also add or remove the mark on the current Official version without moving the
   pointer. Classroom Navigator shows a version from `/api/v1/classroom/current` when

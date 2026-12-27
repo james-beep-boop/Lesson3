@@ -683,12 +683,17 @@ async function writeCurationApproval(
   await lockRows(req, series.versionsTable, [id])
   await reassertSiteAdmin(req)
   const db = await txDb(req, { requireTransaction: true })
+  // A retry or a stale confirmation must preserve the decision already recorded for this version.
+  const keepApproval = sql`${change.approved} AND curation_approved_at IS NOT NULL`
   const written = rowsOf(
     await db.execute(sql`
     UPDATE ${sql.identifier(series.versionsTable)}
-    SET curation_approved_at = ${change.approved ? new Date().toISOString() : null},
-        curation_approved_by_id = ${change.approved ? req.user!.id : null},
-        curation_decision = ${change.decision}
+    SET curation_approved_at = CASE WHEN ${keepApproval}
+          THEN curation_approved_at ELSE ${change.approved ? new Date().toISOString() : null} END,
+        curation_approved_by_id = CASE WHEN ${keepApproval}
+          THEN curation_approved_by_id ELSE ${change.approved ? req.user!.id : null} END,
+        curation_decision = CASE WHEN ${keepApproval}
+          THEN curation_decision ELSE ${change.decision} END
     WHERE id = ${id} AND replaced_at IS NULL
       ${promoting ? sql`AND NOT (${sql.raw(series.importedSql)})` : sql``}
     RETURNING id
