@@ -1,4 +1,7 @@
-/** Layouts from write_guide and write_student_summary in vendor/ares-curriculum/compiler.py. */
+/**
+ * Layouts from write_guide and write_student_summary in vendor/ares-curriculum/compiler.py. The fixed texts
+ * are those of Mark's final Grade 10 files (release grade10-final-2026-12-26), which are newer than that copy.
+ */
 import { createRequire } from 'node:module'
 import type {
   Footer,
@@ -152,14 +155,20 @@ function grid(
   rows: InstanceType<typeof TableRow>[],
   widths: number[],
   size: number,
+  cellSpace = 0,
 ) {
   return new DocxTable({
     width: { size: widths.reduce((total, width) => total + width, 0), type: WidthType.DXA },
     layout: TableLayoutType.FIXED,
     columnWidths: widths,
-    margins: { left: 108, right: 108 },
+    margins: { left: 108, right: 108, ...(cellSpace ? { top: cellSpace, bottom: cellSpace } : {}) },
     rows: [
-      new TableRow({ tableHeader: true, children: gridCells(headers, widths, size) }),
+      // As in Mark's files, no row breaks across a page.
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: gridCells(headers, widths, size),
+      }),
       ...rows,
     ],
   })
@@ -175,7 +184,7 @@ function guideTable(framework: NonNullable<CompanionPlan['LESSONS'][number]['fra
       phase.formativeAssessment,
     ].map((text) => stripTables(text ?? ''))
     const cells = [phase.phase ?? '', ...columns.map(([text]) => text)]
-    const phaseRow = new TableRow({ children: gridCells(cells, widths, 18) })
+    const phaseRow = new TableRow({ cantSplit: true, children: gridCells(cells, widths, 18) })
     const tables = columns
       .map(([, text]) => text)
       .filter(Boolean)
@@ -184,12 +193,15 @@ function guideTable(framework: NonNullable<CompanionPlan['LESSONS'][number]['fra
     return tables
       ? [
           phaseRow,
-          new TableRow({ children: [richCell(tables, { w: inches(10), span: 5, size: 18 })] }),
+          new TableRow({
+            cantSplit: true,
+            children: [richCell(tables, { w: inches(10), span: 5, size: 18 })],
+          }),
         ]
       : [phaseRow]
   })
   return grid(
-    ['Phase / time', 'Learner activity', 'Teacher moves', 'Sensemaking', 'Evidence / check'],
+    ['Phase / time', 'Learner activity', 'Teacher moves', 'Sensemaking', 'Check'],
     rows,
     widths,
     18,
@@ -206,11 +218,11 @@ export function buildCompactTeacherGuide(data: AresDataObject) {
     ...body(UNIT?.totalDuration ?? ''),
     guideHeading('Driving question'),
     ...body(UNIT?.drivingQuestion ?? ''),
-    guideHeading('Source learning outcomes'),
+    guideHeading('Learning outcomes'),
     ...body(UNIT?.learningOutcomes ?? ''),
-    guideHeading('Preparation and evidence'),
+    guideHeading('Before you start'),
     ...body(
-      'Check the preparation and safety notes before each lesson. Assess the risks before doing a practical demonstration. Use the evidence column to check what learners understood.',
+      'Use this guide with the Student Materials and the Materials Teacher Key of this unit. A code of letters and a number stands for a task in those documents. Before any practical work, assess the risks in your own classroom.',
     ),
   ]
   const pages = LESSONS.flatMap((lesson, index) => [
@@ -238,7 +250,8 @@ export function buildStudentSummaryTable(data: AresDataObject) {
   const rows = LESSONS.map(
     (lesson, index) =>
       new TableRow({
-        height: { value: inches(0.45), rule: HeightRule.ATLEAST },
+        height: { value: inches(0.4), rule: HeightRule.ATLEAST },
+        cantSplit: true,
         children: gridCells(
           [`${lesson.number || index + 1}. ${lesson.title ?? ''}`, '', '', ''],
           widths,
@@ -251,12 +264,18 @@ export function buildStudentSummaryTable(data: AresDataObject) {
     [
       title(heading),
       para(
-        'Complete the three evidence columns after each lesson. Use your own observations, learning and explanation.',
+        'Complete the three columns after each lesson. Write in your own words what you observed, what you learned and what you can explain.',
         { size: 20, after: 200 },
       ),
-      grid(['Lesson', 'What I observed', 'What I learned', 'What I can explain'], rows, widths, 20),
+      grid(
+        ['Lesson', 'What I observed', 'What I learned', 'What I can explain'],
+        rows,
+        widths,
+        20,
+        40,
+      ),
     ],
-    0.65,
+    0.5,
     0.65,
   )
 }

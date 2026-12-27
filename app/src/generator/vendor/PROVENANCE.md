@@ -16,6 +16,11 @@ Since `77dd3241` (issue 1308), `attribution.js` has a new `slideSegments()` for 
 does not call, and `config/attribution.yaml` has new comments. The other library files are the same. The Word
 files do not change, so `GENERATOR_RENDER_VERSION` stays 17.
 
+`config/related_topic_links.json` is also upstream's file at `6ac1e812`. Issue 1308 had kept the copy of `59481c4a`,
+whose 183 changed titles still start with a number ("05 Plant Diversity…"), so 26 Lesson Sequences left out
+"Related topic: not an exact match for this lesson." under some links (Mark's test report of 2026-12-26).
+`GENERATOR_RENDER_VERSION` 17 → 18.
+
 ### Previous pin `77dd3241` (2026-12-25)
 
 `77dd3241f9cf4b8e776a31d4707f641c0f9f98ee`, with attribution configuration `59481c4a`.
@@ -169,7 +174,7 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `config/attribution.yaml` | `config/attribution.yaml` | `621ef55bbc2a8a3c668203c7561e7422adfad3b8ff4b904beb872176ec505d8e` |
 | `config/tight_pages.json` | `config/tight_pages.json` | `ff8183845729960041f1fe16c2866e9816c209040d2ee88eeba79a7fc9a3aa2f` |
 | `config/typed_drawings.json` | `config/typed_drawings.json` | `9086097328df7a4adb8d15650748482624dc5489d20a354203424a552fc1b796` |
-| `config/related_topic_links.json` | `config/related_topic_links.json` | `bf445f2c618c398a892e3c73dffed137f1452a9aee05f1176a3864f3453301c9` |
+| `config/related_topic_links.json` | `config/related_topic_links.json` | `54110df8d3a09b0844c3e46b7906eb7d221cdc2a6e06a147c0f9b47f7fc24e3a` |
 
 `tests/unit/vendorProvenance.spec.ts` recomputes these hashes from the files on disk, so this table cannot
 silently drift from the vendored bytes.
@@ -244,10 +249,7 @@ To reproduce this pin, run:
 
 ```sh
 scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 6ac1e812 6ac1e812
-git checkout -- app/src/generator/config/related_topic_links.json
 ```
-
-The second line keeps `related_topic_links.json` at `59481c4a`: upstream's list is newer, and issue 1308 leaves it out.
 
 The script copies the eleven library files from the library revision, and the config files from the
 configuration revision. Both revisions, and the fixed year in the credits file, are checked before any
