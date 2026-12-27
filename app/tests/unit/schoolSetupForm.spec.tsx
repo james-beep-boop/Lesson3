@@ -125,3 +125,51 @@ it.each([
     dom.reconfigure({ url: 'http://localhost:3000/' })
   }
 })
+
+function fillAll(email: string) {
+  render(<SchoolSetupForm />)
+  fireEvent.click(screen.getByRole('button', { name: /^Offline school setup/ }))
+  fill('School name', 'Kisumu School')
+  fill('ARES school code', 'ares-s0035')
+  fill('Your name', 'Technician')
+  fill('Email address', email)
+  fill('Password', 'School setup password!')
+  fill('Password again', 'School setup password!')
+  fireEvent.click(screen.getByRole('button', { name: 'Set up this school' }))
+}
+
+/** Mark's v1.26 test: `name@school` passed the browser and failed on the server without a reason. */
+it('says beside the email field that an address without an ending is not enough, and sends nothing', async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  fillAll('name@school')
+  const hint = await screen.findByText('Write a full email address, such as name@school.org.')
+  const field = screen.getByLabelText('Email address', { exact: true })
+  expect(field.getAttribute('aria-invalid')).toBe('true')
+  expect(field.getAttribute('aria-describedby')).toContain(hint.id)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it("shows the server's own reason for a refused setup", async () => {
+  const errors = [{ message: 'Use at most 1024 characters for the password.' }]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ errors }), { status: 400 })),
+  )
+  fillAll('tech@school.org')
+  expect(await screen.findByText('Use at most 1024 characters for the password.')).toBeTruthy()
+})
+
+it.each([
+  [500, JSON.stringify({ errors: [{ message: 'relation "users" does not exist' }] })],
+  [400, 'not json'],
+])('keeps the general sentence for a %i answer it cannot show', async (status, body) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(body, { status })),
+  )
+  fillAll('tech@school.org')
+  expect(
+    await screen.findByText('Could not set up the school. Check the details and try again.'),
+  ).toBeTruthy()
+})

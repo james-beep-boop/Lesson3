@@ -28,6 +28,9 @@ export function parseRecipientEmail(raw: unknown): string | null {
   return to
 }
 
+/** What to tell someone whose address `parseRecipientEmail` refuses, such as `name@school`. */
+export const EMAIL_ADDRESS_HINT = 'Write a full email address, such as name@school.org.'
+
 /**
  * Sanitize free text bound for an email HEADER (e.g. the Subject line built from a stored version
  * `title`): strip line-break-capable characters — ASCII C0/DEL (CR/LF above all) AND the Unicode
