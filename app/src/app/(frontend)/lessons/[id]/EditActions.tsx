@@ -31,9 +31,17 @@ export default function EditActions({
   canMakeOfficial,
   officialVersionId,
   hasDraft = false,
+  canApprove = false,
+  imported = false,
+  approved = false,
+  showClassroomNotice = false,
 }: {
   versionId: number
   canMakeOfficial: boolean
+  canApprove?: boolean
+  imported?: boolean
+  approved?: boolean
+  showClassroomNotice?: boolean
   /** The signed-in user has a draft on this version: Edit reads "Continue editing" (SPEC §5). */
   hasDraft?: boolean
   /** The plan's Official version id as rendered — drives the "is this one already Official?"
@@ -42,8 +50,12 @@ export default function EditActions({
 }) {
   const isOfficial = officialVersionId != null && versionId === officialVersionId
   const router = useRouter()
-  const { busy, error, makeOfficial } = useMakeOfficial({
+  const { busy, error, makeOfficial, changeApproval, confirmation } = useMakeOfficial({
     series: planSeries,
+    canApprove,
+    imported,
+    approved,
+    showClassroomNotice,
     versionId,
     onDone: () => router.refresh(),
   })
@@ -100,6 +112,12 @@ export default function EditActions({
           {busy ? 'Updating…' : 'Make Official'}
         </button>
       )}
+      {canApprove && isOfficial && (
+        <button type="button" className="btn" disabled={busy} onClick={() => void changeApproval()}>
+          {approved ? 'Remove curation approval' : 'Add curation approval'}
+        </button>
+      )}
+      {confirmation}
       {error && (
         <span role="alert" className="inline-error">
           {error}

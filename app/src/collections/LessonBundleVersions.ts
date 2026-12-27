@@ -8,6 +8,7 @@ import {
 import { canEditStructure, systemOnly } from '../access/bundle'
 import { aresIdentityField } from '../fields/aresIdentity'
 import { changedPlanPartFields, savedChangeFields } from '../fields/savedChange'
+import { curationApprovalFields, protectCurationApproval } from '../fields/curationApproval'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { lessonBundleVersionRead } from '../lib/versionReadAccess'
@@ -31,6 +32,7 @@ import {
 } from '../endpoints/previewVersion'
 import {
   makeOfficialEndpoint,
+  curationApprovalEndpoint,
   nextVersionEndpoint,
   saveAsNewEndpoint,
 } from '../endpoints/versionEdit'
@@ -121,7 +123,7 @@ export const LessonBundleVersions: CollectionConfig = {
     // grant above (see access/versionImmutability.ts). Authoring goes through the save-as-new
     // endpoint (a CREATE, applying the field-split + stale-check itself). `enforceVersionFieldSplit`
     // still exists for the preview endpoint's direct use; not wired here.
-    beforeChange: [enforceVersionImmutable, stampVersionLineage],
+    beforeChange: [enforceVersionImmutable, protectCurationApproval, stampVersionLineage],
     // Retention: the Official version cannot be deleted (would orphan the plan pointer). Favorites
     // are per-version (§10) with a NOT NULL version FK — cascade them before the row goes; this
     // runs per row on bulk deletes too, so the plan-delete cascade path is covered here as well.
@@ -161,6 +163,7 @@ export const LessonBundleVersions: CollectionConfig = {
     nextVersionEndpoint(planSeries),
     // POST /:id/make-official — point this version's plan at it (no content copy). Admin-gated.
     makeOfficialEndpoint,
+    curationApprovalEndpoint(planSeries),
     // POST /:id/email — send the export zip to any address (READ-gated, daily-capped). SPEC §10.
     emailVersionEndpoint,
     // GET /:id/ares-export — download the version as ARES-format JSON (same shape as ingest input).
@@ -169,6 +172,7 @@ export const LessonBundleVersions: CollectionConfig = {
     lessonOpenedEndpoint,
   ],
   fields: [
+    ...curationApprovalFields,
     {
       name: 'setupFileDate',
       type: 'text',

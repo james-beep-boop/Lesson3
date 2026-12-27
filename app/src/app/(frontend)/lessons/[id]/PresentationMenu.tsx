@@ -23,6 +23,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
+import CurationApprovalLabel from '@/components/CurationApprovalLabel'
 import NewerOfficialPresentationNotice from '@/components/NewerOfficialPresentationNotice'
 import type { PresentationVersionSummary } from '@/lib/personalFavorites'
 import { downloadDirect } from '@/components/exportClient'
@@ -47,6 +48,9 @@ export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   lessonNumber: number
   madeForTitle?: string | null
   semver?: string | null
+  approved?: boolean
+  curationApprover?: string | null
+  shownIsOfficial?: boolean
   canFavorite?: boolean
   /** The viewer can read two or more versions of it: offer Compare. */
   canCompare?: boolean
@@ -299,6 +303,12 @@ export default function PresentationMenu({
     </>
   )
 
+  const approvalLabel = deck.approved && (
+    <p>
+      {deck.shownIsOfficial && <strong className="official-tag">Official</strong>}
+      <CurationApprovalLabel approver={deck.curationApprover} />
+    </p>
+  )
   if (inline) {
     return (
       <div id={`lesson-${lessonNumber}-presentation`} className="disc-notice lesson-presentation">
@@ -332,6 +342,7 @@ export default function PresentationMenu({
             <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague about it</Link>
           )}
         </div>
+        {approvalLabel}
         {titleNote}
         {favoriteDetails}
       </div>
@@ -357,6 +368,7 @@ export default function PresentationMenu({
             left={`Lesson ${lessonNumber}`}
             semver={semver}
           />
+          {approvalLabel}
           {showEdit && (
             <MenuGroup>
               <a

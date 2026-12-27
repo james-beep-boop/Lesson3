@@ -144,6 +144,7 @@ type LockableTable =
   | 'subject_grades'
   | 'users'
   | 'lesson_plans'
+  | 'lesson_bundle_versions'
   | 'decks'
   | 'deck_versions'
   | 'discussion_topics'
@@ -157,6 +158,7 @@ type LockableTable =
  */
 const COLLECTION_OF = {
   lesson_plans: 'lesson-plans',
+  lesson_bundle_versions: 'lesson-bundle-versions',
   decks: 'decks',
   deck_versions: 'deck-versions',
   discussion_topics: 'discussion-topics',

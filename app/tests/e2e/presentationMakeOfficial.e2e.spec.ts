@@ -10,7 +10,13 @@ import { storeDeckSpec } from '../../src/decks/storage'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createVersionFixture,
+  MARK,
+  setClassroomManager,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
@@ -104,22 +110,27 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
   await expect(officialBadge(page)).toHaveText('Not Official')
   await expect(page.getByRole('button', { name: 'Make Official' })).toBeEnabled()
 
-  let question = ''
-  page.once('dialog', (dialog) => {
-    question = dialog.message()
-    void dialog.accept()
-  })
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (res) =>
-        res.request().method() === 'POST' &&
-        new URL(res.url()).pathname === `/api/deck-versions/${teacherVersionId}/make-official`,
-    ),
-    page.getByRole('button', { name: 'Make Official' }).click(),
-  ])
-  expect(response.ok(), await response.text()).toBe(true)
-  // Issue 1052: one plain question, and OK never deletes the previous Official.
-  expect(question).toBe('Make this the Official version?')
+  const previousSetting = await setClassroomManager(fx.payload, true)
+  try {
+    await page.reload()
+    await page.getByRole('button', { name: 'Make Official', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Make this the Official version?' })
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await expect(dialog).toContainText(
+      'Classroom Navigator shows this version only after a Site administrator marks it as approved by the curation committee.',
+    )
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' &&
+          new URL(res.url()).pathname === `/api/deck-versions/${teacherVersionId}/make-official`,
+      ),
+      dialog.getByRole('button', { name: 'Make Official' }).click(),
+    ])
+    expect(response.ok(), await response.text()).toBe(true)
+  } finally {
+    await setClassroomManager(fx.payload, previousSetting)
+  }
 
   await expect(officialBadge(page)).toHaveText('Official version')
   await expect(page.getByRole('button', { name: 'Make Official' })).toHaveCount(0)
@@ -140,4 +151,36 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
     page.getByRole('button', { name: 'Download this presentation as PDF' }),
     `/api/decks/${deckId}/download?planVersion=${fx.version.id}&deckVersion=${teacherVersionId}&as=pdf`,
   )
+})
+
+test('a Site administrator makes an edited lesson plan Official with curation approval', async ({
+  page,
+}) => {
+  const edited = await createVersionFixture(fx.payload, {
+    planId: fx.plan.id,
+    subjectGradeId: fx.subjectGrade.id,
+    semver: '1.0.3',
+    authorId: fx.users.editor.id,
+    title: 'Edited plan for curation',
+  })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${edited.id}`)
+  await page.getByRole('button', { name: 'Make Official', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Make this the Official version?' })
+  const approval = dialog.getByRole('checkbox', { name: 'Approved by the curation committee' })
+  await expect(approval).not.toBeChecked()
+  await expect(dialog.getByLabel('Decision date or number')).toHaveCount(0)
+  await approval.check()
+  await dialog.getByLabel('Decision date or number').fill('Decision 17')
+  await dialog.getByRole('button', { name: 'Make Official' }).click()
+  const label = page.locator('.lesson-context .curation-approval-label')
+  await expect(label).toContainText('Approved by the curation committee')
+  await expect(label).toContainText(fx.users.siteAdmin.name!)
+  await expect(page.locator('.lesson-context .official-tag')).toContainText('Official')
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(label).toBeVisible()
+  const box = (await label.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(360)
 })

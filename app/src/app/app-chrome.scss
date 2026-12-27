@@ -12,7 +12,7 @@
  *
  * SCOPE: only the classes these two components own (`.app-nav*`, `.user-menu*`, and the forum's
  * `.disc-dot`, which shares the nav dot's geometry), plus the header's look (`.suite-header`, `.brand`)
- * and the line under a page title (`.title-accent`).
+ * and shared page labels (`.title-accent`, `.curation-approval-label`).
  * Nothing here reaches a Payload-native element, and nothing here may: Payload's own chrome stays
  * Payload's. ⚑ That is why the header's look is on `.suite-header` and not on `.app-header`: Payload
  * has an `.app-header` of its own. Each header keeps its own layout in its own stylesheet.
@@ -70,6 +70,11 @@
   margin-top: var(--app-space-1);
   border-radius: var(--app-radius);
   background: var(--app-gold);
+}
+
+.curation-approval-label {
+  margin-inline-start: 0.5em;
+  overflow-wrap: anywhere;
 }
 
 .app-nav {

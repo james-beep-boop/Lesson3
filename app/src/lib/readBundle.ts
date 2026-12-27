@@ -6,6 +6,8 @@ import type {
   TransformCollectionWithSelect,
 } from 'payload'
 
+import { curationApprovalSelect } from '../fields/curationApproval'
+
 import type {
   Deck,
   DeckVersion,
@@ -98,6 +100,7 @@ type ReadableVersionListItem = Pick<
   | 'createdAt'
   | 'releaseFingerprint'
   | 'aresReleaseDate'
+  | keyof typeof curationApprovalSelect
   | 'author'
   | 'lineage'
   | 'round'
@@ -131,6 +134,7 @@ export async function findReadableVersions(
     replacedAt: true,
     releaseFingerprint: true,
     aresReleaseDate: true,
+    ...curationApprovalSelect,
     author: true,
     ...(withAncestry ? { lineage: true } : {}),
     title: true,
@@ -249,7 +253,14 @@ export async function findReadableDeckVersions(
 ): Promise<
   Pick<
     DeckVersion,
-    'id' | 'deck' | 'semver' | 'round' | 'replacedAt' | 'releaseFingerprint' | 'aresReleaseDate'
+    | 'id'
+    | 'deck'
+    | 'semver'
+    | 'round'
+    | 'replacedAt'
+    | 'releaseFingerprint'
+    | 'aresReleaseDate'
+    | keyof typeof curationApprovalSelect
   >[]
 > {
   const { docs } = await payload.find({
@@ -267,6 +278,7 @@ export async function findReadableDeckVersions(
       replacedAt: true,
       releaseFingerprint: true,
       aresReleaseDate: true,
+      ...curationApprovalSelect,
     },
   })
   return docs

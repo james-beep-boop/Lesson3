@@ -21,7 +21,26 @@ import { poolDb, rowsOf, sqlIdList } from './txDb'
 import { notReplaced } from './versionReadAccess'
 import { deckSeries, planSeries } from './versionSeries'
 
-const versionFields = { semver: true, round: true, releaseFingerprint: true } as const
+const versionFields = {
+  semver: true,
+  round: true,
+  releaseFingerprint: true,
+  aresReleaseDate: true,
+  curationApprovedAt: true,
+} as const
+
+export function classroomVersionProvenance(version: {
+  releaseFingerprint?: string | null
+  aresReleaseDate?: string | null
+  curationApprovedAt?: string | null
+}) {
+  return {
+    approvedByCuration: Boolean(version.curationApprovedAt),
+    aresRelease: version.releaseFingerprint
+      ? { fingerprint: version.releaseFingerprint, date: version.aresReleaseDate || null }
+      : null,
+  }
+}
 /** How many presentations' whole contents are in memory at once. */
 const READ_AT_ONCE = 8
 const missingIds = new Set<string>()
@@ -185,7 +204,8 @@ const LIST_TABLES = [
 /**
  * A text that differs after any change to what the list is made from: the content, the prepared
  * files, or how files are made. `xmin` is the transaction that last wrote a row, so a raw SQL write
- * that leaves `updated_at` alone counts, and so does a commit that ends after a newer one.
+ * that leaves `updated_at` alone counts (including curation approval), and so does a commit that
+ * ends after a newer one.
  */
 export async function classroomListMark(req: PayloadRequest): Promise<string> {
   const tables = LIST_TABLES.map(
@@ -223,6 +243,8 @@ async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds
     db.execute(sql`
       SELECT v.id, v.deck_id AS deck, v.semver, v.round::float8 AS round,
              v.release_fingerprint AS "releaseFingerprint",
+             v.ares_release_date AS "aresReleaseDate",
+             v.curation_approved_at::text AS "curationApprovedAt",
              concat_ws(':', v.xmin::text, (
                SELECT md5(string_agg(concat_ws('.', a.id, a.xmin::text), ',' ORDER BY a.id))
                FROM deck_versions_aids a WHERE a._parent_id = v.id
@@ -238,7 +260,12 @@ async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds
       GROUP BY f.lesson_plan_id
     `),
   ])
-  type VersionRow = VersionOrder & { deck: number; mark: string }
+  type VersionRow = VersionOrder & {
+    deck: number
+    mark: string
+    aresReleaseDate: string | null
+    curationApprovedAt: string | null
+  }
   return {
     versions: new Map((rowsOf(versions) as VersionRow[]).map((row) => [row.id, row])),
     pictures: new Map(rowsOf(pictures).map(({ plan, mark }) => [plan, mark])),

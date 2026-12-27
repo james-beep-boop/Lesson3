@@ -28,9 +28,10 @@
  */
 import type { PayloadRequest, Where } from 'payload'
 
-import { isEditorFor, subjectGradeIdsByRole } from '../access'
+import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
+import { readLessonUserNames } from './lessonDetails'
 import {
   findPersonalPresentationFavorites,
   findPresentationVersionSummaries,
@@ -89,6 +90,8 @@ export interface PersonalVersionRow extends VersionActions {
   subjectGradeId: number | null
   /** ISO timestamp of the save, or null if the row has none. */
   createdAt: string | null
+  curationApprovedAt: string | null
+  curationApprover?: string | null
 }
 
 /**
@@ -140,6 +143,8 @@ export async function findSeriesVersions(
       subjectGrade: true,
       author: true,
       createdAt: true,
+      curationApprovedAt: true,
+      ...(isSiteAdmin(user) ? { curationApprovedBy: true } : {}),
       ...(series.versions === planSeries.versions
         ? ({ lessonPlan: true, title: true, meta: { substrand_name: true } } as const)
         : ({ deck: true, spec: { lesson_title_short: true } } as const)),
@@ -163,6 +168,8 @@ export type SeriesVersion = {
   subjectGrade?: unknown
   author?: unknown
   createdAt?: string | null
+  curationApprovedAt?: string | null
+  curationApprovedBy?: unknown
   parentId: number | null
   lessonPlan?: unknown
   title?: string | null
@@ -222,6 +229,7 @@ export function seriesVersionRow(
     roundNote: versionRoundNote(isPlan ? planSeries : deckSeries, v, parent?.round),
     subjectGradeId: relId(v.subjectGrade),
     createdAt: v.createdAt ?? null,
+    curationApprovedAt: v.curationApprovedAt ?? null,
     ...versionActions(user, v, parent ? relId(parent.officialVersion) : undefined),
   }
 }
@@ -235,6 +243,13 @@ export async function listPersonalVersions(
   const ids = distinctIds(versions.map((v) => v.parentId))
   const parents = ids.length ? await findSeriesParents(req, user, series, { id: { in: ids } }) : []
   const byId = new Map(parents.map((parent) => [parent.id, parent]))
+  const approvers = isSiteAdmin(user)
+    ? await readLessonUserNames(
+        req.payload,
+        user,
+        versions.map((v) => (v.curationApprovedAt ? relId(v.curationApprovedBy) : null)),
+      )
+    : undefined
   const favorites =
     series === deckSeries
       ? await findPersonalPresentationFavorites(req.payload, user, ids)
@@ -249,6 +264,8 @@ export async function listPersonalVersions(
   return versions.map((v) => {
     const parent = v.parentId == null ? undefined : byId.get(v.parentId)
     const row = seriesVersionRow(user, v, parent)
+    const approverId = v.curationApprovedAt ? relId(v.curationApprovedBy) : null
+    if (approvers && approverId != null) row.curationApprover = approvers.get(approverId) ?? null
     if (favorites && v.parentId != null) {
       const favorite = favorites.get(v.parentId)
       const starred = favorite?.versionId === v.id

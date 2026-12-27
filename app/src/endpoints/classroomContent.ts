@@ -16,6 +16,7 @@ import { readCatalogueDeliverables } from '../lib/catalogueDeliverables'
 import {
   classroomDeckArtifacts,
   classroomListMark,
+  classroomVersionProvenance,
   classroomPlanScopes,
   classroomPlanTag,
   matchingAresReleases,
@@ -165,6 +166,7 @@ async function listUnits(
         version: entry.version.semver,
         tag: entry.files.tag,
         matchesAresRelease: deckReleases.has(entry.version.id),
+        ...classroomVersionProvenance(entry.version),
         ready: checks !== null,
         // Every presentation has teacher notes (issue 1315). The field stays: it is in the contract.
         hasAids: true,
@@ -194,6 +196,7 @@ async function listUnits(
         version: version.semver,
         tag: classroomPlanTag(planScopes.get(version.id)!),
         matchesAresRelease: planReleases.has(version.id),
+        ...classroomVersionProvenance(version),
         documents: documents.get(version.id) ?? [],
       },
       lessons: lessons.map((lesson) => ({

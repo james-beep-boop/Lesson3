@@ -227,7 +227,12 @@ describe('recovery endpoints: the happy paths', () => {
     const capRes = await call(v, '/recovery', 'POST', 'editor', {
       generation: t.generation,
       expectedRevision: t.revision,
-      document: { lessons: [{ id: 'L1', title: 'unsaved over the wire' }] },
+      document: {
+        lessons: [{ id: 'L1', title: 'unsaved over the wire' }],
+        curationApprovedAt: '2026-12-27T00:00:00.000Z',
+        curationApprovedBy: fx.users.siteAdmin.id,
+        curationDecision: 'Forged',
+      },
     })
     expect(capRes.status).toBe(200)
     const capBody = (await capRes.json()) as { token: { revision: number } }
@@ -241,7 +246,7 @@ describe('recovery endpoints: the happy paths', () => {
       }
       token: { updatedAt: string }
     }
-    expect(got.capture.content['lesson:L1'].title).toBe('unsaved over the wire')
+    expect(got.capture.content).toEqual({ 'lesson:L1': { title: 'unsaved over the wire' } })
 
     /**
      * ⚑ TWO timestamps, and the restore prompt shows one of them to a teacher. `capturedAt` is the
