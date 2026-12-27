@@ -1,0 +1,25 @@
+.panel {
+  display: grid;
+  gap: var(--app-space-1);
+  justify-items: start;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
+  padding: var(--app-space-2) var(--app-space-3);
+  margin-block: var(--app-space-3);
+  overflow-wrap: anywhere;
+}
+
+.panel h2,
+.panel h3,
+.panel p {
+  margin: 0;
+}
+
+.panel h2,
+.panel h3 {
+  font-size: var(--app-body-size);
+}
+
+.panel progress {
+  inline-size: min(20rem, 100%);
+}

@@ -19,13 +19,15 @@ function setupFixture() {
     hasError: false,
     completedAt: null,
   }))
+  const settings = { setupMaterialsJobId: 1 } as SystemSetting
+  const findSettings = vi.fn(async () => settings)
   const payload = {
     count: vi.fn(async () => ({ totalDocs: 1 })),
     findByID: findJob,
+    findGlobal: findSettings,
     db: { drizzle: { execute } },
   } as unknown as Payload
-  const settings = { setupMaterialsJobId: 1 } as SystemSetting
-  return { execute, findJob, payload, settings }
+  return { execute, findJob, findSettings, payload, settings }
 }
 
 it('omits the materials date while importing or preparing', async () => {
@@ -80,5 +82,19 @@ it('reports the import as ready when only the committed setup record could be sa
   expect(await setupStatus(payload, settings)).toMatchObject({
     state: 'ready',
     materialsDate: '2026-12-10',
+  })
+})
+
+it('finds preparation if the import finishes between reading settings and reading the job', async () => {
+  const { findJob, findSettings, payload, settings } = setupFixture()
+  findJob.mockResolvedValueOnce(null)
+  findSettings.mockResolvedValueOnce({
+    ...settings,
+    setupPreparation: { plans: [1], decks: [2], startedAt: new Date().toISOString() },
+  })
+  expect(await setupStatus(payload, settings)).toMatchObject({
+    state: 'preparing',
+    done: 1,
+    total: 2,
   })
 })

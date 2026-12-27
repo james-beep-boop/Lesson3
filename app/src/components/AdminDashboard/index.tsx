@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
 import { ManageHeading } from '@/components/Manage/ManageHeading'
+import { ManageSetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { readSiteFacts } from '@/lib/adminWelcome'
 import { Notices } from '@/components/Notices'
@@ -37,6 +38,7 @@ import { collectBackupStatus } from '../../lib/backupStatus'
 import { updateBrowserEnabled } from '../../lib/updateJobs'
 import { currentAppVersion, releaseTagVersion } from '../../lib/appVersion'
 import { newestMaterialsDate } from '../../ingest/schoolSetup/installed'
+import { readSetupProgress } from '../../ingest/schoolSetup/status'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
 import { BackupSetup } from '../Manage/BackupSetup'
@@ -262,6 +264,7 @@ export default async function AdminDashboard({
     systemFacts,
     backupStatus,
     systemSettings,
+    setupProgress,
     materialsDate,
     unlinkedDocuments,
     storedDocuments,
@@ -340,6 +343,20 @@ export default async function AdminDashboard({
     // the agreement settings. Never throws: an unreadable record is simply absent (design A5).
     siteAdmin ? t.time('backupStatus', () => collectBackupStatus()) : null,
     settings,
+    settings?.then((current) => {
+      if (
+        !current ||
+        current.setupMaterialsSkipped ||
+        (!current.setupMaterialsJobId && !current.setupPreparation)
+      )
+        return null
+      return t
+        .time('setupProgress', () => readSetupProgress(payload, current))
+        .catch((err) => {
+          payload.logger.error({ err }, 'Could not read teaching materials progress on Manage')
+          return undefined
+        })
+    }) ?? null,
     settings && updatesEnabled
       ? settings.then((settings) =>
           settings?.features?.onlineSchool === true
@@ -777,6 +794,12 @@ export default async function AdminDashboard({
         checklistFinished={Boolean(systemSettings?.gettingStarted?.finished)}
       />
       <SchoolName name={schoolName} />
+      {siteAdmin && setupProgress !== null && setupProgress?.state !== 'ready' && (
+        <ManageSetupMaterialsProgress
+          key={systemSettings?.setupMaterialsJobId}
+          initialStatus={setupProgress}
+        />
+      )}
       {panelEnabled && siteFacts && (
         <GettingStartedPanel
           facts={siteFacts}

@@ -8,7 +8,43 @@ import type { CleanupWarning } from '../aresUpload/types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
 
-async function readSetupProgress(payload: Payload, settings: SystemSetting) {
+type Preparation = {
+  plans: unknown[]
+  decks: unknown[]
+  startedAt: string
+  cleanupWarnings?: unknown
+}
+
+function hasPreparation(prep: unknown): prep is Preparation {
+  return (
+    isObject(prep) &&
+    Array.isArray(prep.plans) &&
+    Array.isArray(prep.decks) &&
+    typeof prep.startedAt === 'string'
+  )
+}
+
+export async function readSetupProgress(payload: Payload, initialSettings: SystemSetting) {
+  let settings = initialSettings
+  let importing = false
+  if (settings.setupMaterialsJobId && !hasPreparation(settings.setupPreparation)) {
+    const job = await payload.findByID({
+      collection: 'payload-jobs',
+      id: settings.setupMaterialsJobId,
+      depth: 0,
+      disableErrors: true,
+      select: { hasError: true, completedAt: true },
+    })
+    importing = Boolean(job && !job.hasError && !job.completedAt)
+    // Preparation is saved before the import job completes. The job may have completed (and
+    // been removed) since the caller read settings. Check again before reporting a failure.
+    if (!importing) {
+      settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+      if (settings.setupMaterialsJobId !== initialSettings.setupMaterialsJobId)
+        importing = Boolean(settings.setupMaterialsJobId)
+    }
+  }
+
   const [plans, decks] = await Promise.all([
     payload.count({ collection: 'lesson-plans', where: { officialVersion: { exists: true } } }),
     payload.count({ collection: 'decks', where: { officialVersion: { exists: true } } }),
@@ -21,12 +57,7 @@ async function readSetupProgress(payload: Payload, settings: SystemSetting) {
     teachers: settings.setupTeachersAdded ?? 0,
   }
   const prep = settings.setupPreparation
-  if (
-    isObject(prep) &&
-    Array.isArray(prep.plans) &&
-    Array.isArray(prep.decks) &&
-    typeof prep.startedAt === 'string'
-  ) {
+  if (hasPreparation(prep)) {
     const plans = new Set(prep.plans)
     const decks = new Set(prep.decks)
     const pending = new Set<string>()
@@ -63,21 +94,13 @@ async function readSetupProgress(payload: Payload, settings: SystemSetting) {
     } as const
   }
   if (!settings.setupMaterialsJobId) return { ...base, state: 'empty' } as const
-  const job = await payload.findByID({
-    collection: 'payload-jobs',
-    id: settings.setupMaterialsJobId,
-    depth: 0,
-    disableErrors: true,
-    select: { hasError: true, completedAt: true },
-  })
   return {
     ...base,
-    state:
-      !job || job.hasError || job.completedAt
-        ? isObject(prep) && prep.installed === true
-          ? 'ready'
-          : 'importFailed'
-        : 'importing',
+    state: importing
+      ? 'importing'
+      : isObject(prep) && prep.installed === true
+        ? 'ready'
+        : 'importFailed',
   } as const
 }
 
@@ -89,3 +112,4 @@ export async function setupStatus(payload: Payload, settings: SystemSetting) {
 }
 
 export type SetupStatus = Awaited<ReturnType<typeof setupStatus>>
+export type SetupProgress = Awaited<ReturnType<typeof readSetupProgress>>

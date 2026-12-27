@@ -6,7 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
 import { storedZip } from '../helpers/storedZip'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 // The teachers step pulls in a stylesheet the test runner can't load. It isn't shown here.
 vi.mock('@/components/Manage/TeacherImportPanel', () => ({ TeacherCsvImport: () => null }))
 
@@ -14,6 +15,7 @@ const { SetupSteps } = await import('@/app/(frontend)/setup/SetupSteps')
 
 afterEach(() => {
   cleanup()
+  refresh.mockClear()
   vi.unstubAllGlobals()
 })
 
@@ -75,6 +77,21 @@ it('shows the installed materials warning and links to the older copy in Manage'
     '/manage?open=other-files.find&at=panel-other-files-find&document=41',
   )
   expect(screen.queryByRole('button', { name: 'Check sources again' })).toBeNull()
+})
+
+it('takes the Site Administrator back to the sources after an import failure', async () => {
+  renderSetup({
+    finished: true,
+    skipped: false,
+    state: 'importFailed',
+    planCount: 0,
+    deckCount: 0,
+    teachers: 0,
+  })
+  expect(screen.getByText('The import did not finish. Check the ZIPs and try again.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Check sources again' }))
+  expect(screen.getByRole('heading', { name: /^Teaching materials$/ })).toBeTruthy()
+  expect(await screen.findByLabelText('Choose a ZIP on this phone or computer')).toBeTruthy()
 })
 
 function choose(file: File) {
@@ -150,4 +167,13 @@ it('names the stored copies that move to Recently deleted before it asks for the
   expect(screen.getByText('Files in Already on this server that are not added')).toBeTruthy()
   expect(screen.getByText('Reference figures. Not kept. 1 file: a.pdf.')).toBeTruthy()
   expect(screen.getByLabelText('Enter your current password to replace files.')).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Enter your current password to replace files.'), {
+    target: { value: 'school password' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Use these' }))
+  expect(
+    await screen.findByRole('progressbar', { name: /Importing teaching materials/ }),
+  ).toBeTruthy()
+  expect(refresh).toHaveBeenCalledTimes(1)
 })
