@@ -966,7 +966,7 @@ describe('reading the records', () => {
       version: 1,
       stream: 'navigator',
       lastSuccess: { ...copied, sizeBytes: 143_654_912, destination: '/srv/backups' },
-      lastAttempt: { at: hoursAgo(0), outcome: 'success' },
+      lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'success' },
       lastFailure: null,
       newest: { createdAt: hoursAgo(2), lastError: null },
       ...over,
@@ -1008,13 +1008,13 @@ describe('reading the records', () => {
     it('says nothing on a server without Classroom Navigator', async () => {
       const none = navigator({
         lastSuccess: null,
-        lastAttempt: { at: hoursAgo(0), outcome: 'notInstalled' },
+        lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'notInstalled' },
         newest: null,
       })
       for (const files of [{}, { disk: none, usb: none }])
         expect((await lines(files)).all).not.toContain('Navigator')
       // It was removed: an older record for a drive no longer in use does not bring the line back.
-      const old = navigator({ lastAttempt: { at: daysAgo(9), outcome: 'success' } })
+      const old = navigator({ lastAttempt: { seq: 1, at: daysAgo(9), outcome: 'success' } })
       expect((await lines({ disk: none, usb: old })).all).not.toContain('Navigator')
     })
 
@@ -1059,15 +1059,34 @@ describe('reading the records', () => {
 
     it('uses the newest look for a USB drive that has been away', async () => {
       const usb = navigator({
-        lastAttempt: { at: daysAgo(5), outcome: 'success' },
+        lastAttempt: { seq: 1, at: daysAgo(5), outcome: 'success' },
         newest: { createdAt: daysAgo(9), lastError: 'old trouble' },
       })
       const { shown } = await lines({ disk: navigator(), usb })
       expect(shown.map(({ state }) => state)).toEqual(['ok', 'ok'])
     })
 
+    it('believes the last look when both ended in the same second', async () => {
+      const at = hoursAgo(0)
+      const looked = (seq: number, lastError: string | null, createdAt = hoursAgo(2)) =>
+        navigator({
+          lastAttempt: { seq, at, outcome: 'success' },
+          newest: { createdAt, lastError },
+        })
+      const states = async (disk: unknown, usb: unknown) =>
+        (await lines({ disk, usb })).shown.map(({ state }) => state)
+      // The disk was looked at first. Then Navigator reported a failure, or its file was old, or all was well.
+      expect(await states(looked(4, null), looked(5, 'disk full'))).toEqual(['failed', 'failed'])
+      expect(await states(looked(4, null), looked(5, null, daysAgo(3)))).toEqual([
+        'attention',
+        'attention',
+      ])
+      expect(await states(looked(4, 'disk full'), looked(5, null))).toEqual(['ok', 'ok'])
+      expect(await states(looked(5, 'disk full'), looked(4, null))).toEqual(['failed', 'failed'])
+    })
+
     it('is neutral about a drive that is away, with or without an earlier copy', async () => {
-      const lastAttempt = { at: hoursAgo(0), outcome: 'notConnected' }
+      const lastAttempt = { seq: 2, at: hoursAgo(0), outcome: 'notConnected' }
       expect((await lines({ usb: navigator({ lastAttempt }) })).shown[0].state).toBe('ok')
       const { shown } = await lines({ usb: navigator({ lastAttempt, lastSuccess: null }) })
       expect(shown[0]).toMatchObject({
@@ -1088,7 +1107,7 @@ describe('reading the records', () => {
     ])('says in plain words why a copy failed (%s)', async (stage, words) => {
       const { shown, technical } = await lines({
         usb: navigator({
-          lastAttempt: { outcome: 'failure', ...failure(stage) },
+          lastAttempt: { seq: 2, outcome: 'failure', ...failure(stage) },
           lastFailure: failure(stage),
         }),
       })
@@ -1113,7 +1132,7 @@ describe('reading the records', () => {
       serve({
         ...own,
         [`${dir}/backup/disk/navigator.json`]: navigator({
-          lastAttempt: { outcome: 'failure', ...failure('source') },
+          lastAttempt: { seq: 2, outcome: 'failure', ...failure('source') },
         }),
       })
       const { 'disk:navigator': line, ...after } = await keyed()
@@ -1126,9 +1145,11 @@ describe('reading the records', () => {
         '{"version": 1',
         navigator({ version: 2 }),
         navigator({ stream: 'daily' }),
-        navigator({ lastAttempt: { at: 'yesterday', outcome: 'success' } }),
-        navigator({ lastAttempt: { at: hoursAgo(0), outcome: 'maybe' } }),
-        navigator({ lastAttempt: { at: hoursAgo(0), outcome: 'failure' } }),
+        navigator({ lastAttempt: { seq: 2, at: 'yesterday', outcome: 'success' } }),
+        navigator({ lastAttempt: { at: hoursAgo(0), outcome: 'success' } }),
+        navigator({ lastAttempt: { seq: 0, at: hoursAgo(0), outcome: 'success' } }),
+        navigator({ lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'maybe' } }),
+        navigator({ lastAttempt: { seq: 2, at: hoursAgo(0), outcome: 'failure' } }),
         navigator({ lastSuccess: { ...copied, sizeBytes: 0 } }),
         navigator({ newest: { createdAt: '2026-02-30T10:00:00Z', lastError: null } }),
         navigator({ newest: { createdAt: null, lastError: 5 } }),

@@ -225,9 +225,11 @@ interface NavigatorRecord {
     createdAt: string
     sizeBytes: number
   } | null
-  lastAttempt:
+  /** `seq` is the counter `BackupSuccess` describes: it says which destination was looked at last. */
+  lastAttempt: { seq: number } & (
     | { at: string; outcome: 'success' | 'notConnected' | 'notInstalled' }
     | ({ outcome: 'failure' } & NavigatorFailure)
+  )
   lastFailure: NavigatorFailure | null
   newest: { createdAt: string | null; lastError: string | null } | null
 }
@@ -251,6 +253,8 @@ const isNavigatorRecord = (value: unknown): value is NavigatorRecord => {
         Number.isSafeInteger(lastSuccess.sizeBytes) &&
         (lastSuccess.sizeBytes as number) > 0)) &&
     isObject(lastAttempt) &&
+    lastAttempt.seq !== undefined &&
+    isSeq(lastAttempt.seq) &&
     isIsoUtcSeconds(lastAttempt.at) &&
     (lastAttempt.outcome === 'failure'
       ? isNavigatorFailure(lastAttempt)
@@ -1109,7 +1113,7 @@ function navigatorEvidence(
   const technical: BackupStatus['technical'] = []
   if (!found.length) return { statements, technical }
   const { lastAttempt: look, newest } = found.reduce((a, b) =>
-    b.record.lastAttempt.at > a.record.lastAttempt.at ? b : a,
+    b.record.lastAttempt.seq > a.record.lastAttempt.seq ? b : a,
   ).record
   if (look.outcome === 'notInstalled') return { statements, technical }
 

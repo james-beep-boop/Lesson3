@@ -97,13 +97,13 @@ claim_marker() {
   check_marker
 }
 
-check_space() {
+check_space() { # [bytes to add] [folder that receives them, when not the backup folder itself]
   [[ "$KIND" != remote ]] || return 0
   local available margin key="BACKUP_${KIND^^}_MIN_FREE_BYTES" description=disk
   [[ "$KIND" != usb ]] || description="backup drive"
   margin="$(space_margin "$KIND")"
   positive_int "$key" "$margin"
-  available="$(free_kb "$WRITE_ROOT")" || die 'cannot read free disk space'
+  available="$(free_kb "${2:-$WRITE_ROOT}")" || die 'cannot read free disk space'
   [[ "$available" =~ ^[0-9]+$ ]] || die 'cannot read free disk space'
   STAGE=space
   (( available * 1024 >= ${1:-0} + margin )) || die "$description nearly full — not writing this backup"

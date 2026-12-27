@@ -2999,7 +2999,8 @@ dates and charts come later.
     drive. It is encrypted to the same recipients and the newest `BACKUP_NAVIGATOR_KEEP` (default 7) are
     kept. The file holds learners' names and marks, so it never goes off-site or to a `remote`
     destination. The setting's name is not trusted for that: the folder must really be on a disk in the
-    server, or on a USB drive for the USB copy, never on a network share. Navigator's folder is read only
+    server, or on a USB drive for the USB copy, never on a network share or network disk. Every disk under
+    it must have a known local connection, and for NVMe the controller is asked. Navigator's folder is read only
     and untrusted: exact file name, plain files, no links, and size and SHA-256 checked on the bytes that
     are encrypted. An older file never pushes out a newer copy; that is recorded as a failure. **Our own success never depends on
     it:** the result has its own record (`out/ops/backup/<disk|usb>/navigator.json`) and its own line on

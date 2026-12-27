@@ -126,17 +126,24 @@ publish_record() {
 # Manage reads at most 1024 characters of a reason (app/src/lib/backupStatus.ts); 1000 leaves a margin.
 failure_reason() { json_escape "$(printf '%s' "$1" | tr '\n\r\t' '   ' | cut -c1-1000)" 'failure reason'; }
 
+# ⚑ ATTEMPT ORDER IS A NUMBER, NOT A TIME. Times are whole seconds, so a success and a failure can
+# share one, and the page must still know which came last (review 2026-10-21: a tie read as
+# "Succeeded" after a later failure). One counter for every stream, advanced only under the lock.
+# Leaves the next number in its caller's `seq`.
+next_seq() {
+  seq="$(cat "$BACKUP_RECORD_DIR/.seq" 2>/dev/null || true)"
+  [[ "$seq" =~ ^[0-9]{1,15}$ ]] || seq=0
+  seq=$((seq + 1))
+  if printf '%s\n' "$seq" >"$BACKUP_RECORD_DIR/.seq.tmp"; then
+    mv -f "$BACKUP_RECORD_DIR/.seq.tmp" "$BACKUP_RECORD_DIR/.seq"
+  fi
+}
+
 write_record() { # success|failure|notConnected|notInstalled (the last only for Classroom Navigator)
   if [[ "$STREAM" == navigator ]]; then write_navigator_record "$@"; return; fi
   local now since history success attempt seq
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  # ⚑ ATTEMPT ORDER IS A NUMBER, NOT A TIME. Times are whole seconds, so a success and a failure can
-  # share one, and the page must still know which came last (review 2026-10-21: a tie read as
-  # "Succeeded" after a later failure). One counter for every stream, advanced only under the lock.
-  seq="$(cat "$BACKUP_RECORD_DIR/.seq" 2>/dev/null || true)"
-  [[ "$seq" =~ ^[0-9]{1,15}$ ]] || seq=0
-  seq=$((seq + 1))
-  printf '%s\n' "$seq" >"$BACKUP_RECORD_DIR/.seq.tmp" && mv -f "$BACKUP_RECORD_DIR/.seq.tmp" "$BACKUP_RECORD_DIR/.seq"
+  next_seq
   since="$(grep -m1 -oE "\"recordingSince\": \"$ISO_RE\"" "$RECORD_FILE" 2>/dev/null \
     | grep -oE "$ISO_RE" || true)"
   since="${since:-$now}"
@@ -399,8 +406,9 @@ fi
 # ⚑ ANOTHER APP'S FOLDER: read only, and nothing in it is trusted. latest.json is matched, never run; only
 # an exact file name is accepted; links are refused; size and checksum are taken of the bytes given to age.
 # ⚑ OUR OWN BACKUP NEVER DEPENDS ON IT. It runs after ours, in a subshell with its own record.
-# Only the tests set BACKUP_NAVIGATOR_TEST_DIR.
+# Only the tests set BACKUP_NAVIGATOR_TEST_DIR and BACKUP_NAVIGATOR_TEST_SYS.
 NAVIGATOR_DIR="${BACKUP_NAVIGATOR_TEST_DIR:-/var/lib/ares-cbe-backup}"
+NAVIGATOR_SYS="${BACKUP_NAVIGATOR_TEST_SYS:-/sys}"
 NAVIGATOR_NAME_RE='navigator-[0-9]{8}T[0-9]{6}Z\.tar\.gz'
 NAVIGATOR_FILE='' NAVIGATOR_SIZE='' NAVIGATOR_HASH='' NAVIGATOR_CREATED='' NAVIGATOR_COPIED_AT=''
 NAVIGATOR_NEWEST=null NAVIGATOR_PROBLEM='' NAVIGATOR_COPIES=()
@@ -414,11 +422,12 @@ navigator_present() {
 }
 
 write_navigator_record() { # success|failure|notConnected|notInstalled [reason]
-  local now attempt success failure details copied_at
+  local now attempt success failure details copied_at seq
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  next_seq
   success="$(previous_group lastSuccess)"
   failure="$(previous_group lastFailure)"
-  attempt="{\"at\": \"$now\", \"outcome\": \"$1\""
+  attempt="{\"seq\": $seq, \"at\": \"$now\", \"outcome\": \"$1\""
   if [[ "$1" == failure ]]; then
     details="\"stage\": \"$STAGE\", \"reason\": \"$(failure_reason "$2")\"}"
     attempt+=", $details"
@@ -532,24 +541,55 @@ read_navigator() {
   NAVIGATOR_FILE="${BASH_REMATCH[1]}"
 }
 
+# True when the disk $1 is attached to this server; $2 is lsblk's transport for it. ⚑ ONLY WHAT IS KNOWN TO BE
+# LOCAL PASSES: a network disk of a kind not listed here, or one lsblk cannot name, is refused.
+navigator_local_disk() {
+  local disk="$NAVIGATOR_SYS/class/block/$1" path transport local_paths=0
+  case "$1:$2" in
+    nvme*)
+      # lsblk says "nvme" from the disk's name alone, also for one on another server. The controller knows:
+      # pcie, or tcp, rdma, fc or loop. A disk with more than one path has a controller for each.
+      for path in "$disk/device/transport" "$disk"/device/nvme*/transport; do
+        [[ -e "$path" ]] || continue
+        transport="$(cat "$path")" || return 1
+        [[ "$transport" == pcie ]] || return 1
+        local_paths=$((local_paths + 1))
+      done
+      (( local_paths > 0 )) ;;
+    # Older versions of lsblk give no transport for a memory card, eMMC or a virtual machine's disk.
+    mmcblk*|vd[a-z]*|*:sata|*:ata|*:sas|*:spi) return 0 ;;
+    *:usb)
+      # A USB drive of another computer, attached over the network (USB/IP), hangs on this virtual controller.
+      path="$(readlink -e "$disk")" || return 1
+      [[ "$path" != */vhci_hcd* ]] ;;
+    *) return 1 ;;
+  esac
+}
+
 # ⚑ "disk" AND "usb" ARE ONLY WHAT THE SETTINGS SAY. A shared folder on the network can be mounted at either
 # path, or at navigator/ itself. Ask the kernel what is really there, and go on only for a disk in or on this
-# server, and for the USB destination only a USB drive (the browser backup's rule before it ejects one).
+# server, and for the USB destination only a USB drive. Every disk under the folder must pass (LVM and RAID have
+# several), and none may be a loop device: its file can be anywhere.
 check_navigator_storage() {
-  local folder="${DEST_ROOT%/}/navigator" device layers='' problem="not a disk in this server"
+  local folder="${DEST_ROOT%/}/navigator" device layers='' name type transport disks=0 safe=1
+  local problem="not a disk in this server"
+  [[ "$KIND" != usb ]] || problem="not a USB drive"
   [[ -d "$folder" ]] || folder="$DEST_ROOT"
   need findmnt; need lsblk
   device="$(findmnt -T "$folder" -rn --nofsroot -o SOURCE)" || device=''
-  if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ && ! "$device" =~ ^/dev/(nbd|rbd|drbd) ]]; then
-    layers="$(lsblk -snro TYPE,TRAN -- "$device" 2>/dev/null)" || layers=''
+  if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]]; then
+    layers="$(lsblk -snro KNAME,TYPE,TRAN -- "$device" 2>/dev/null)" || layers=''
   fi
-  if [[ "$KIND" == usb ]]; then
-    problem="not a USB drive"
-    if [[ "$layers" =~ (^|$'\n')disk\ usb($|$'\n') ]]; then return 0; fi
-  elif [[ "$layers" =~ (^|$'\n')disk && ! "$layers" =~ (^|$'\n')disk\ (iscsi|fc|fcoe|tcp|rdma) ]]; then
-    return 0
-  fi
-  die "the backup folder is $problem, so Classroom Navigator's backup was not copied there"
+  while read -r name type transport; do
+    case "$type" in
+      disk)
+        disks=$((disks + 1))
+        if [[ "$KIND" == usb && "$transport" != usb ]] || ! navigator_local_disk "$name" "$transport"; then safe=0; fi ;;
+      loop) safe=0 ;;
+    esac
+  done <<<"$layers"
+  (( disks > 0 && safe )) \
+    || die "the backup folder is $problem, so Classroom Navigator's backup was not copied there"
 }
 
 # The names of our copies in navigator/, oldest first, in NAVIGATOR_COPIES. Other names are never ours.
@@ -575,17 +615,21 @@ store_navigator() { # copies to keep
   if [[ -e "$folder/$name" || -L "$folder/$name" ]]; then
     [[ -f "$folder/$name" && ! -L "$folder/$name" && "$(stat -c %s -- "$folder/$name")" -gt "$NAVIGATOR_SIZE" ]] \
       || die "the copy already in navigator/ is damaged: $name"
-    return 0
   fi
+  # Also when there is nothing to copy, and before the space check: a lower BACKUP_NAVIGATOR_KEEP must free its
+  # space now, on a full disk too, and a cleanup that was cut short must finish.
+  prune_navigator "$1" || prune_navigator_warning
+  [[ ! -e "$folder/$name" ]] || return 0
   # An older file than all the copies we keep would push out a newer one, or be deleted at once. Say so instead.
   list_navigator
   for copy in "${NAVIGATOR_COPIES[@]}"; do
     if [[ "$copy" > "$name" ]]; then newer=$((newer + 1)); fi
   done
   (( newer < $1 )) || die "$NAVIGATOR_FILE is older than the copies already kept, so it was not copied"
-  # age adds a header under 4 KiB and 16 bytes for each 64 KiB.
-  check_space $((NAVIGATOR_SIZE + NAVIGATOR_SIZE / 4096 + 4096))
   mkdir -p -- "$folder" || die 'cannot make the navigator folder'
+  # Measured in navigator/ itself, which can be a disk of its own. age adds a header under 4 KiB and 16 bytes for
+  # each 64 KiB.
+  check_space $((NAVIGATOR_SIZE + NAVIGATOR_SIZE / 4096 + 4096)) "$folder"
   STAGE=encrypt
   exec {hash_fd}> >(sha256sum >"$TMP/navigator-hash")
   hash_pid=$!
@@ -629,7 +673,7 @@ store_navigator() { # copies to keep
   NAVIGATOR_COPIED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 
-# Keeps the newest $1 copies by the time in their names. store_navigator made sure the new one is among them.
+# Keeps the newest $1 copies by the time in their names. store_navigator makes sure a new one is among them.
 prune_navigator() {
   local i remove
   list_navigator
@@ -639,6 +683,8 @@ prune_navigator() {
     rm -f -- "${WRITE_ROOT:?}/navigator/${NAVIGATOR_COPIES[i]:?}" || return 1
   done
 }
+
+prune_navigator_warning() { echo "backup-db: WARN could not remove Classroom Navigator's oldest copies" >&2; }
 
 copy_navigator() (
   STREAM=navigator; select_destination "$1"; STAGE=setup; FAIL_REASON=''; trap destination_exit EXIT
@@ -663,7 +709,7 @@ copy_navigator() (
   STAGE=done
   [[ -n "$NAVIGATOR_COPIED_AT" ]] || exit 0
   echo "backup-db: copied Classroom Navigator's backup to ${DEST_ROOT%/}/navigator/$NAVIGATOR_FILE.age"
-  prune_navigator "$keep" || echo "backup-db: WARN could not remove Classroom Navigator's oldest copies" >&2
+  prune_navigator "$keep" || prune_navigator_warning
 )
 
 copy_navigator_everywhere() {

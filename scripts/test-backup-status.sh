@@ -20,6 +20,23 @@ SANDBOX=""
 cleanup() { [[ -z "$SANDBOX" ]] || rm -rf "$SANDBOX"; }
 trap cleanup EXIT
 
+# Adds a disk to the sandbox's /sys: its name, its place under devices/, then controller=transport for NVMe. One
+# controller holds the disk's folder itself; more than one (multipath) are listed in a subsystem folder.
+sys_disk() {
+  local name="$1" place="$SANDBOX/sys/devices/$2" controller device
+  shift 2
+  mkdir -p "$place" "$SANDBOX/sys/class/block"
+  ln -sfn "$place" "$SANDBOX/sys/class/block/$name"
+  [[ $# -gt 0 ]] || return 0
+  device="${place%/*}"
+  for controller; do
+    [[ $# == 1 ]] || device="${place%/*}/${controller%=*}"
+    mkdir -p "$device"
+    printf '%s\n' "${controller#*=}" >"$device/transport"
+  done
+  ln -sfn "${place%/*}" "$place/device"
+}
+
 prepare_case() {
   cleanup
   SANDBOX="$(mktemp -d)"
@@ -299,17 +316,20 @@ else
   printf '%s\n' "$SANDBOX/usb /dev/test-usb ext4 8:17"
 fi
 EOF
-  cat >"$SANDBOX/home/bin/lsblk" <<'EOF'
+  # KNAME,TYPE,TRAN of a device and everything under it, as lsblk -s prints them. /dev/test-layers is what a case
+  # wrote to layers. Like the real one, it calls every NVMe disk "nvme": only sysfs knows which are remote.
+  cat >"$SANDBOX/home/bin/lsblk" <<EOF
 #!/usr/bin/env bash
-case "${*: -1}" in
-  /dev/test-usb) printf 'part \ndisk usb\n' ;;
-  /dev/test-disk) printf 'lvm \npart \ndisk nvme\n' ;;
-  /dev/test-iscsi) printf 'part \ndisk iscsi\n' ;;
-  /dev/loop*) printf 'loop \n' ;;
-  /dev/nbd*) printf 'disk \n' ;;
+case "\${*: -1}" in
+  /dev/test-usb) layers=\$'sdb1 part \nsdb disk usb' ;;
+  /dev/test-disk) layers=\$'dm-0 lvm \nnvme0n1p2 part nvme\nnvme0n1 disk nvme' ;;
+  /dev/test-layers) layers="\$(cat "$SANDBOX/layers")" ;;
   *) exit 32 ;;
 esac
+if [[ "\$*" == *KNAME* ]]; then printf '%s\n' "\$layers"; else cut -d' ' -f2- <<<"\$layers"; fi
 EOF
+  sys_disk sdb pci0000:00/usb1/sdb
+  sys_disk nvme0n1 pci0000:00/nvme/nvme0/nvme0n1 nvme0=pcie
   # The lock is exercised for real in the concurrency case at the end; here it always succeeds unless
   # a case asks for "another backup is running".
   cat >"$SANDBOX/home/bin/flock" <<EOF
@@ -412,7 +432,7 @@ run_navigator() { # backup-db.sh arguments
   env -i TZ=UTC TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
     PATH="$SANDBOX/home/bin:/usr/bin:/bin" BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${NAV_REMOTE-$USB}" \
     BACKUP_AGE_RECIPIENT="${NAV_ARES:-age1ares}" BACKUP_AGE_RECIPIENT_SCHOOL="${NAV_SCHOOL:-age1school}" BACKUP_NAVIGATOR_KEEP="${NAV_KEEP:-}" \
-    BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" TEST_ONLINE="${TEST_ONLINE:-0}" \
+    BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" BACKUP_NAVIGATOR_TEST_SYS="$SANDBOX/sys" TEST_ONLINE="${TEST_ONLINE:-0}" \
     FAIL_NAVIGATOR_AGE="${FAIL_NAVIGATOR_AGE:-}" SHRINK_NAVIGATOR="${SHRINK_NAVIGATOR:-}" \
     TEST_INSTALLATION_ID=11111111-1111-1111-1111-111111111111 \
     timeout 60 bash "$BACKUP" "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
@@ -585,7 +605,7 @@ if [[ "${1:-}" == --offsite-store ]]; then
       BACKUP_REPO_DIR="$SANDBOX/repo" TEST_INSTALLATION_ID="$school_id" TEST_ONLINE="${online:-1}" \
       BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${usb:-}" \
       BACKUP_BROWSER_CONTROL=1 BACKUP_OFFSITE_TEST_PORT="${port:-$store_port}" \
-      BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" \
+      BACKUP_NAVIGATOR_TEST_DIR="$SANDBOX/navigator" BACKUP_NAVIGATOR_TEST_SYS="$SANDBOX/sys" \
       BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL="${school_recipient-age1school}" DUMP_EXTRA="${dump_extra:-0}" \
       bash "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
   }
@@ -2194,6 +2214,8 @@ check "Navigator's copy is recorded and readable by the app" 'expected file, tim
   "$([[ "$(nav_record usb '"\(.lastSuccess.filename) \(.lastSuccess.createdAt) \(.lastSuccess.sizeBytes) \(.lastAttempt.outcome) \(.lastFailure) \(.newest.lastError)"')" == \
     "$copy.age 2026-12-09T10:00:00Z $(stat -c %s "$SANDBOX/navigator/$copy") success null null" &&
     "$(stat -c %a "$SANDBOX/repo/out/ops/backup/usb/navigator.json")" == 644 ]] && own_success disk usb && echo 0 || echo 1)"
+check 'the page can tell which place was looked at last' 'expected a later number for USB, though both can share one second' \
+  "$(ok test "$(nav_record usb .lastAttempt.seq)" -gt "$(nav_record disk .lastAttempt.seq)")"
 before="$(stat -c '%i %y' "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator/$copy.age") $(nav_record disk .lastSuccess)"
 run_navigator
 check 'the same latest.json copies nothing the second time' 'expected untouched files, success record and no third encryption' \
@@ -2218,18 +2240,32 @@ check 'only names of Navigator copies are deleted' "found: $(nav_names "$SANDBOX
   "$(ok test "$(nav_names "$SANDBOX/disk")" = "navigator-20250101T000000Z.tar.gz.age.bak ${kept}navigator-old.tar.gz.age notes.txt")"
 check "Navigator's cleanup leaves our own copies to our own rules" 'expected one disk and seven USB daily copies' \
   "$(ok test "$(archive_names "$SANDBOX/disk/daily" | wc -l) $(archive_names "$USB/daily" | wc -l)" = '1 7')"
+# Nothing new to copy: a lower number, or a cleanup that was cut short, is still put right.
+before="$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")"
+printf 'left by a cut-short cleanup' >"$USB/navigator/navigator-20261101T100000Z.tar.gz.age"
+run_navigator
+check 'a cleanup that was cut short is finished with no new file' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "${kept% }")"
+NAV_KEEP=3 run_navigator
+kept="$(printf 'navigator-202612%sT100000Z.tar.gz.age ' 06 07 08)"
+check 'a smaller BACKUP_NAVIGATOR_KEEP works at once, with no new file and no second encryption' "found: $(nav_names "$USB")" \
+  "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "${kept% }" && "$(nav_names "$SANDBOX/disk")" == *" ${kept}navigator-old"* &&
+    "$(nav_record usb .lastAttempt.outcome)" == success && "$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")" == "$before" ]] &&
+    own_success disk usb && echo 0 || echo 1)"
 navigator_backup 20261209T100000Z
 NAV_KEEP=2 run_navigator
 newest='navigator-20261208T100000Z.tar.gz.age navigator-20261209T100000Z.tar.gz.age'
 check 'a smaller BACKUP_NAVIGATOR_KEEP keeps the newest by date' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "$newest")"
 # Navigator was itself restored and names an older backup. It must not cost us a newer one.
-for keep in 1 2; do
+older_refused() { # copies to keep, names expected afterwards
   navigator_backup 20261101T100000Z
-  NAV_KEEP=$keep run_navigator
-  check "an older Navigator file never replaces newer copies (keep $keep)" "record: $(nav_record usb .lastAttempt); found: $(nav_names "$USB")" \
-    "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "$newest" && "$(nav_record usb .lastAttempt.reason)" == *'older than the copies already kept'* &&
-      "$(nav_record usb .lastSuccess.filename)" == navigator-20261209T100000Z.tar.gz.age ]] && own_success disk usb && echo 0 || echo 1)"
-done
+  NAV_KEEP=$1 run_navigator
+  check "an older Navigator file never replaces newer copies (keep $1)" "record: $(nav_record usb .lastAttempt); found: $(nav_names "$USB")" \
+    "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "$2" && "$(nav_record usb .lastAttempt.reason)" == *'older than the copies already kept'* ]] &&
+      own_success disk usb && echo 0 || echo 1)"
+}
+older_refused 2 "$newest"
+check 'a refused older file leaves the last success as it was' "record: $(nav_record usb .lastSuccess)" \
+  "$(ok test "$(nav_record usb .lastSuccess.filename)" = navigator-20261209T100000Z.tar.gz.age)"
 NAV_KEEP=3 run_navigator
 check 'an older Navigator file is copied while there is room for it' "found: $(nav_names "$USB")" \
   "$(ok test "$(nav_names "$USB")" = "navigator-20261101T100000Z.tar.gz.age $newest")"
@@ -2237,6 +2273,8 @@ navigator_backup 20261210T100000Z
 NAV_KEEP=0 run_navigator
 check 'BACKUP_NAVIGATOR_KEEP must be at least 1' 'expected a recorded failure and nothing deleted' \
   "$([[ $EXIT == 0 && "$(nav_record usb .lastAttempt.stage)" == setup && "$(nav_names "$USB" | wc -w)" == 3 ]] && own_success disk usb && echo 0 || echo 1)"
+# The older file was copied above. With a lower number it is one of those to delete, and it is not copied again.
+older_refused 1 navigator-20261209T100000Z.tar.gz.age
 
 # Every refusal: a recorded failure for Navigator, nothing copied, and our own backup as good as ever.
 refused_navigator() { # label stage
@@ -2317,10 +2355,49 @@ SHRINK_NAVIGATOR="navigator-$good.tar.gz" refused_navigator 'the file got shorte
 check 'the size is counted, not only the checksum' 'expected the size reason' \
   "$([[ "$(nav_record disk .lastFailure.reason)" == *'does not have the size'* ]] && echo 0 || echo 1)"
 # ⚑ The destination is a network share, or anything else that is not a disk here, whatever the settings call it.
-for share in nas:/export //nas/backups backup@nas:/srv overlay tmpfs /dev/test-iscsi /dev/nbd0 /dev/loop7 /dev/mapper/unknown; do
+for share in nas:/export //nas/backups backup@nas:/srv overlay tmpfs /dev/mapper/unknown; do
   prepare_navigator; navigator_backup "$good"
   printf '%s\t%s\n' "$share" "$SANDBOX" >"$SANDBOX/mounted"
   refused_navigator "destination on $share" destination
+done
+# Block devices whose bytes are on another computer, alone or under LVM or RAID, or beside a local disk.
+network_nvme() { # transport
+  sys_disk nvme1n1 virtual/nvme-fabrics/ctl/nvme1/nvme1n1 nvme1="$1"
+  printf 'nvme1n1p1 part nvme\nnvme1n1 disk nvme\n' >"$SANDBOX/layers"
+}
+for layers in 'nvme tcp' 'nvme rdma' 'nvme fc' 'nvme loop' 'nvme with no transport' 'nvme unknown to sysfs' 'nvme with one path on tcp' \
+  'nvme tcp under lvm' $'sda disk sata\nsdc disk iscsi' $'sdc1 part \nsdc disk iscsi' 'sdc disk fc' 'sdc disk fcoe' 'sdc disk ' \
+  $'dm-0 lvm \nnbd0 disk ' 'rbd0 disk ' $'drbd0 disk \nsda disk sata' 'etherd!e0.0 disk ' 'loop7 loop ' $'dm-0 lvm \nsda disk sata\nloop7 loop ' \
+  'usb over ip'; do
+  prepare_navigator; navigator_backup "$good"
+  printf '/dev/test-layers\t%s\n' "$SANDBOX" >"$SANDBOX/mounted"
+  case "$layers" in
+    'nvme with no transport') network_nvme tcp; rm "$SANDBOX/sys/devices/virtual/nvme-fabrics/ctl/nvme1/transport" ;;
+    'nvme unknown to sysfs') echo 'nvme1n1 disk nvme' >"$SANDBOX/layers" ;;
+    'nvme with one path on tcp')
+      sys_disk nvme1n1 virtual/nvme-subsystem/nvme-subsys1/nvme1n1 nvme1=pcie nvme2=tcp
+      echo 'nvme1n1 disk nvme' >"$SANDBOX/layers" ;;
+    'nvme tcp under lvm') network_nvme tcp; printf 'dm-0 lvm \nnvme1n1 disk nvme\nnvme0n1 disk nvme\n' >"$SANDBOX/layers" ;;
+    nvme*) network_nvme "${layers#* }" ;;
+    'usb over ip')
+      sys_disk sdc platform/vhci_hcd.0/usb5/5-1/sdc
+      printf 'sdc1 part \nsdc disk usb\n' >"$SANDBOX/layers" ;;
+    *) printf '%s\n' "$layers" >"$SANDBOX/layers" ;;
+  esac
+  refused_navigator "destination on ${layers//$'\n'/, }" destination
+done
+prepare_navigator
+sys_disk nvme1n1 virtual/nvme-subsystem/nvme-subsys1/nvme1n1 nvme1=pcie nvme2=pcie
+printf '/dev/test-layers\t%s\n' "$SANDBOX/disk" >"$SANDBOX/mounted"
+day=10
+for layers in 'sda disk sata' 'sda disk ata' 'sda disk sas' 'sdb disk usb' 'mmcblk0 disk ' 'vda disk ' 'nvme1n1 disk nvme' \
+  $'md0 raid1 \nsda disk sata\nnvme0n1 disk nvme'; do
+  navigator_backup "202612${day}T100000Z"
+  printf '%s\n' "$layers" >"$SANDBOX/layers"
+  run_navigator
+  check "Navigator's file is copied to a disk in the server: ${layers//$'\n'/, }" "record: $(nav_record disk .lastAttempt)" \
+    "$([[ $EXIT == 0 && "$(nav_record disk .lastAttempt.outcome)" == success && -s "$SANDBOX/disk/navigator/navigator-202612${day}T100000Z.tar.gz.age" ]] && echo 0 || echo 1)"
+  day=$((day + 1))
 done
 prepare_navigator; navigator_backup "$good"
 mkdir -p "$SANDBOX/disk/navigator" "$USB/navigator"
@@ -2363,6 +2440,21 @@ case "$(readlink -f "$2")" in */usb/*) free=272384 ;; esac
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 99999999 0 %s 1%% /\n' "$free"
 EOF
 refused_navigator 'no room' space
+# A small disk of its own is mounted at navigator/. The room beside it does not count.
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+free=20971520
+case "$(readlink -f "$2")" in */usb/*/navigator) free=272384 ;; */navigator) free=5253120 ;; esac
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 99999999 0 %s 1%% /\n' "$free"
+EOF
+mkdir -p "$SANDBOX/disk/navigator" "$USB/navigator"
+refused_navigator 'no room on the disk mounted at navigator/' space
+# The way out of a full disk is a lower number. It must work although the new file cannot be copied yet.
+for day in 01 02 03; do printf 'an earlier copy' >"$SANDBOX/disk/navigator/navigator-202612${day}T100000Z.tar.gz.age"; done
+NAV_KEEP=2 run_navigator
+check 'a smaller BACKUP_NAVIGATOR_KEEP frees space on a full disk' "found: $(nav_names "$SANDBOX/disk")" \
+  "$([[ $EXIT == 0 && "$(nav_record disk .lastAttempt.stage)" == space &&
+    "$(nav_names "$SANDBOX/disk")" == 'navigator-20261202T100000Z.tar.gz.age navigator-20261203T100000Z.tar.gz.age' ]] && own_success disk usb && echo 0 || echo 1)"
 prepare_navigator; navigator_backup "$good"
 FAIL_NAVIGATOR_AGE=1 refused_navigator 'age stops part way' encrypt
 printf 'half a copy' >"$SANDBOX/disk/navigator/.incoming"
