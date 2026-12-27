@@ -100,26 +100,13 @@ cmd=("$@")
 # ⚑ Checked, not assumed, because a MISSING bind source is the failure this wrapper exists to prevent
 # — Docker creates it as an empty DIRECTORY rather than erroring, and `envTemplateParity` would then
 # report a malformed template instead of an absent one.
-if [ ! -f USER_GUIDE.md ]; then
-  echo "error: no USER_GUIDE.md at the repo root ($PWD)." >&2
-  echo "       tests/unit/guideParity.spec.ts compares it against the in-app /guide page." >&2
-  exit 1
-fi
-if [ ! -f docs/OPS.md ]; then
-  echo "error: no docs/OPS.md at the repo root ($PWD)." >&2
-  echo "       tests/unit/guideParity.spec.ts checks the technician steps in its Part 1." >&2
-  exit 1
-fi
-if [ ! -f .env.example ]; then
-  echo "error: no .env.example at the repo root ($PWD)." >&2
-  echo "  It is tracked, so this means the checkout is incomplete or the root was resolved wrong." >&2
-  exit 1
-fi
-for f in docker-compose.yml scripts/backup-db.sh scripts/restore-db.sh; do
+# Every file the container mounts from the root must exist: Docker would create a missing one as an
+# empty folder. The list and the reason each file is mounted are DEV_DEPS_RO_FILES in dev-env.sh.
+for f in "${DEV_DEPS_RO_FILES[@]}"; do
   if [ ! -f "$f" ]; then
     echo "error: no $f at the repo root ($PWD)." >&2
-    echo "       tests/unit/backupStatusPathParity.spec.ts reads it to prove the app looks for the" >&2
-    echo "       backup records and restore journal exactly where the scripts write and compose mounts them." >&2
+    echo "       It is mounted read-only into the deps container for a unit spec (see DEV_DEPS_RO_FILES" >&2
+    echo "       in scripts/lib/dev-env.sh). The checkout is incomplete or the root was resolved wrong." >&2
     exit 1
   fi
 done
@@ -140,34 +127,14 @@ fi
 # list was inline in the CI step making the claim; consolidating here made it MORE consequential
 # (one edit now falsifies it at five call sites), so the reasoning lives with the code.
 #
-# FOUR MORE SINGLE-FILE MOUNTS have since been added, each for one parity spec, and each still ONE
-# FILE — never a directory. A directory mount would put `.git`, and the GITHUB_TOKEN a checkout
-# persists in it, inside a container running third-party dev dependencies:
-#   - `USER_GUIDE.md` (2026-08-21) — `guideParity.spec.ts`; the in-app `/guide` page and that file must
-#     state the same rules, and the obligation had been documented-only through two drifts.
-#   - `docs/OPS.md` (2026-12-11) — the same spec, Part 1: the technician's steps moved out of the Guide
-#     and their pins are checked against that file. It is one file, not the `docs/` folder.
-#   - `docker-compose.yml` + `scripts/backup-db.sh` (2026-08-21) — `backupStatusPathParity.spec.ts`.
-#     The app reads the backup record at a hardcoded container path, the script writes it at a host
-#     path, and compose is the only thing joining them; rename any one and the System row reports
-#     "Unknown" forever, silently. That is the `ARTIFACT_CACHE_DIR` failure class the env-template
-#     guard already exists for.
-#   - `scripts/restore-db.sh` (2026-10-21) — the same spec: Manage → System → Backups reads the restore
-#     journal that script writes, across the same mount.
-#   - `deploy/online/compose.template.yaml` (2026-12-27) — `postgresJit.spec.ts`: the release bundle
-#     that school servers run must keep Postgres' `jit=off`, like `docker-compose.yml` (issue 1325).
-# If a spec needs another, add another `:ro` line — one file, never the workspace.
+# The single-file `:ro` mounts from the root are DEV_DEPS_RO_FILES in dev-env.sh, with the reason each
+# is mounted and the rule that each is ONE FILE, never a folder. A new spec that reads another repo
+# file adds a line there; `.agentd/coder-check.sh` copies the same list, so the coder's check agrees.
 dev_deps_mounts
+dev_deps_ro_mounts
 exec docker run --rm \
   "${DEV_DEPS_MOUNTS[@]}" \
-  -v "$PWD/.env.example:/repo/.env.example:ro" \
-  -v "$PWD/USER_GUIDE.md:/repo/USER_GUIDE.md:ro" \
-  -v "$PWD/docs/OPS.md:/repo/docs/OPS.md:ro" \
-  -v "$PWD/docker-compose.yml:/repo/docker-compose.yml:ro" \
-  -v "$PWD/deploy/online/compose.template.yaml:/repo/deploy/online/compose.template.yaml:ro" \
-  -v "$PWD/scripts/backup-db.sh:/repo/scripts/backup-db.sh:ro" \
-  -v "$PWD/scripts/restore-db.sh:/repo/scripts/restore-db.sh:ro" \
-  -v "$PWD/scripts/test-restore-db-stack.sh:/repo/scripts/test-restore-db-stack.sh:ro" \
+  "${DEV_DEPS_RO_MOUNTS[@]}" \
   -e LESSON3_REPO_ROOT=/repo \
   ${docker_args[@]+"${docker_args[@]}"} \
   lesson3-deps "${cmd[@]}"
