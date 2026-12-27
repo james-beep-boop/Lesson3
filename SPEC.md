@@ -1143,7 +1143,8 @@ versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_Teac
 and one Word file per handout. Handouts use “Student number”. The ZIP keeps the Word builder's
 files byte for byte. When a slide has a `figure`, `diagram`
 or `table` block, the ZIP also contains `ReferenceFigures.pdf` with those slides for printing. Each
-file carries its own document ID when the presentation has them (§9). A version with no aids returns 404.
+file carries its own document ID when the presentation has them (§9). A lesson without handouts gets the
+same ZIP without handout files; its teacher notes come from the spec (issue 1315).
 The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson
 plan version, aids content, any document IDs and the presentation pictures used to generate the
 reference PDF.

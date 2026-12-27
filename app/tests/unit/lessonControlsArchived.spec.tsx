@@ -177,4 +177,24 @@ describe('a replaced version opened from the archive', () => {
     render(<LessonControls hasDraft />)
     expect(await screen.findByRole('button', { name: 'Continue editing' })).toBeTruthy()
   })
+
+  const DOWNLOADS = ['Download PowerPoint', 'Download PDF', 'Teacher aids (.zip)']
+  // The server lists only versions the viewer may read and so download (issue 1315, R2).
+  const newer = { id: 7, semver: '2.0.0' }
+  const older = { id: 6, semver: '0.9.0' }
+  const opened = { id: 1, semver: '1.0.0' }
+  it.each([
+    ['offers no download on a version open only for a draft', [newer, older], []],
+    ['offers no download there when no other version is listed', [], []],
+    ['keeps every download on a version the viewer may read', [newer, opened], DOWNLOADS],
+  ])('%s', async (_, versions, offered) => {
+    mocks.saved = deck({ replacedAt: REPLACED_AT })
+    render(<LessonControls collection="deck-versions" hasDraft versions={versions} />)
+    expect(await screen.findByRole('button', { name: 'Continue editing' })).toBeTruthy()
+    expect(DOWNLOADS.filter((name) => button(name))).toEqual(offered)
+    // The picker stays, so the viewer can still go to a version they can download.
+    expect(screen.queryByRole('combobox', { name: 'Presentation version' }) !== null).toBe(
+      versions.length > 1,
+    )
+  })
 })

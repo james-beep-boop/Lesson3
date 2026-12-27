@@ -12,7 +12,6 @@ import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from './referen
 import { deckArtifactKeys, deckBuildData, deckRenderer, findDeckPictures } from './renderVersion'
 
 export type DeckDownloadKind = 'pptx' | 'pdf' | 'aids'
-type Aids = Record<string, unknown>
 
 export async function deckDownloadArtifacts(
   req: PayloadRequest,
@@ -23,11 +22,11 @@ export async function deckDownloadArtifacts(
     versionId: number
     createdAt: string
     spec: Record<string, unknown>
-    aids?: Aids
+    aids: Record<string, unknown>
   },
 ) {
   const { planId, planVersion, lessonNumber, versionId, spec, aids } = inputs
-  const referenceFigures = aids && selectReferenceFigureSlides(spec)
+  const referenceFigures = selectReferenceFigureSlides(spec)
   const pictures = await findDeckPictures(req, planId, lessonNumber, spec, planVersion)
   const scopeInputs = {
     versionId,
@@ -36,17 +35,14 @@ export async function deckDownloadArtifacts(
     documents: spec.documents,
   }
   const keys = deckArtifactKeys({ ...scopeInputs, pictures })
-  const aidsScope =
-    referenceFigures && referenceFigures.positions.length
-      ? keys.slidesScope
-      : deckArtifactKeys({ ...scopeInputs, pictures: [] }).slidesScope
-  const aidsKey = aids
-    ? artifactKey({
-        scope: `${aidsScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
-        kind: 'zip',
-        doc: 'teacher-aids-v2',
-      })
-    : null
+  const aidsScope = referenceFigures.positions.length
+    ? keys.slidesScope
+    : deckArtifactKeys({ ...scopeInputs, pictures: [] }).slidesScope
+  const aidsKey = artifactKey({
+    scope: `${aidsScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
+    kind: 'zip',
+    doc: 'teacher-aids-v2',
+  })
 
   const renderer = (fullPlan: LessonBundleVersion) =>
     deckRenderer(req, { ...inputs, planVersion: fullPlan, pictures })
@@ -54,11 +50,10 @@ export async function deckDownloadArtifacts(
   async function render(fullPlan: LessonBundleVersion, kind: DeckDownloadKind): Promise<Buffer> {
     const { file, timestamp, writeCache } = renderer(fullPlan)
     if (kind !== 'aids') return file(kind)
-    if (!aids || !aidsKey) throw new Error('This version has no teacher aids.')
 
     let referenceFiguresPdf: Buffer | null = null
     let referenceFiguresFailed = false
-    if (referenceFigures && referenceFigures.positions.length) {
+    if (referenceFigures.positions.length) {
       try {
         referenceFiguresPdf = await buildReferenceFiguresPdf(await file('pdf'), referenceFigures)
       } catch (err) {

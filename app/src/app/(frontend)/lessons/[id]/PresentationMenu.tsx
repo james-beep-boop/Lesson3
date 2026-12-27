@@ -46,7 +46,6 @@ import { presentationMenuKey } from './presentationMenuKey'
 export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   lessonNumber: number
   madeForTitle?: string | null
-  hasAids?: boolean
   semver?: string | null
   canFavorite?: boolean
   /** The viewer can read two or more versions of it: offer Compare. */
@@ -216,7 +215,7 @@ export default function PresentationMenu({
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   // Keep pending downloads busy even if the teacher closes and reopens the panel.
   const [preparing, setPreparing] = useState<Record<string, boolean>>({})
-  const { id, lessonNumber, madeForTitle, hasAids, semver, favorite } = deck
+  const { id, lessonNumber, madeForTitle, semver, favorite } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
@@ -321,14 +320,12 @@ export default function PresentationMenu({
               preparing={preparing.pptx}
               download={download}
             />
-            {hasAids && (
-              <PresentationDownload
-                inline
-                format="aids"
-                preparing={preparing.aids}
-                download={download}
-              />
-            )}
+            <PresentationDownload
+              inline
+              format="aids"
+              preparing={preparing.aids}
+              download={download}
+            />
           </div>
           {currentStar}
           {showMessage && (
@@ -386,15 +383,9 @@ export default function PresentationMenu({
               <PresentationDownload format="pdf" preparing={preparing.pdf} download={download} />
               <PresentationDownload format="pptx" preparing={preparing.pptx} download={download} />
             </MenuFormatRow>
-            {hasAids && (
-              <MenuFormatRow label="Teacher aids">
-                <PresentationDownload
-                  format="aids"
-                  preparing={preparing.aids}
-                  download={download}
-                />
-              </MenuFormatRow>
-            )}
+            <MenuFormatRow label="Teacher aids">
+              <PresentationDownload format="aids" preparing={preparing.aids} download={download} />
+            </MenuFormatRow>
             {titleNote}
           </MenuGroup>
           {(currentStar || favoriteDetails) && (

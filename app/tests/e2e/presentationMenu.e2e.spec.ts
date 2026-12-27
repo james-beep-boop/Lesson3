@@ -207,6 +207,7 @@ test('a Teacher downloads and asks for editing access from the simpler lesson pa
   await expect(box.locator('.lesson-presentation__downloads').getByRole('button')).toHaveText([
     'PDF',
     'PowerPoint',
+    'Teacher aids',
   ])
   await expect(box.getByRole('button', { name: 'Add to favourites' })).toHaveAttribute(
     'aria-pressed',
@@ -303,7 +304,7 @@ test('a Teacher with editing access keeps the Presentation and Share menus and t
   // The DOWNLOAD group shows the short names; each button's accessible name keeps the full meaning.
   await expect(
     menu.getByRole('group', { name: 'Download' }).locator('.share-menu__row').getByRole('button'),
-  ).toHaveText(['PDF', 'PPTX'])
+  ).toHaveText(['PDF', 'PPTX', '.zip'])
   await expect(menu.getByRole('button', { name: 'Add to favourites' })).toBeVisible()
   // Below the downloads, the Share menu's items for this presentation (issue 654).
   await expect(menu.getByRole('link', { name: 'Message a colleague' })).toHaveAttribute(
@@ -405,7 +406,7 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   await expect(menu.getByRole('link').first()).toHaveText('Edit presentation')
   await expect(
     menu.getByRole('group', { name: 'Download' }).locator('.share-menu__row').getByRole('button'),
-  ).toHaveText(['PDF', 'PPTX'])
+  ).toHaveText(['PDF', 'PPTX', '.zip'])
   await expect(menu.getByRole('button', { name: 'Add to favourites' })).toBeVisible()
   expect(await lessonRow(page, 1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
   await menu.getByRole('link', { name: 'Edit presentation' }).click()

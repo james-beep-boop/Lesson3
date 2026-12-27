@@ -147,7 +147,7 @@ export async function classroomDeckArtifacts(
 }
 
 // Tags are quoted entity-tags so the list value can be used verbatim as the ETag.
-function changeTag(prefix: string, ...keys: (string | null)[]) {
+function changeTag(prefix: string, ...keys: string[]) {
   return `"${prefix}-${createHash('sha256').update(JSON.stringify(keys)).digest('hex')}"`
 }
 

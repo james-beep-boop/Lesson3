@@ -82,9 +82,9 @@ export default async function LessonControlsServer({
       : null
     const deckId = relId(version?.deck)
     const caller = staffUser(user)
-    const [deck, choices, aidSource, favorites] =
+    const [deck, choices, favorites] =
       deckId == null
-        ? [null, { docs: [] }, null, undefined]
+        ? [null, { docs: [] }, undefined]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -114,16 +114,6 @@ export default async function LessonControlsServer({
                 changeNote: true,
               },
             }),
-            // The caller can read this version. Only pass the presence of the system-only aids.
-            payload.findByID({
-              collection: deckSeries.versions,
-              id: versionId,
-              depth: 0,
-              overrideAccess: true,
-              showHiddenFields: true,
-              disableErrors: true,
-              select: { aids: true },
-            }),
             caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
           ])
     const favorite = deckId == null ? undefined : favorites?.get(deckId)
@@ -132,7 +122,6 @@ export default async function LessonControlsServer({
         key={`${collection}/${versionId}`}
         collection={collection}
         deckPlanId={relId(deck?.lessonPlan)}
-        deckHasAids={!!aidSource?.aids?.length}
         favoriteId={
           caller && choices.docs.some((choice) => choice.id === versionId)
             ? favorite?.versionId === versionId

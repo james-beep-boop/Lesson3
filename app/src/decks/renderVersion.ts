@@ -300,26 +300,25 @@ export const deckInputFields = {
 } as const
 
 /**
- * A stored version's spec and teacher aids as the builders take them; `aids` is undefined without
- * handouts. The builders stop when only some of a presentation's documents have an ID. Uploads refuse
- * that now, but a version stored before may have it: all its files are then made without document
- * IDs, and cached as such (issue 1212).
+ * A stored version's spec and teacher aids as the builders take them. A version without handouts has an
+ * empty `aids` list: its teacher notes come from the spec alone (issue 1315). The builders stop when
+ * only some of a presentation's documents have an ID. Uploads refuse that now, but a version stored
+ * before may have it: all its files are then made without document IDs, and cached as such (issue 1212).
  */
 export function deckBuildInputs(
   req: PayloadRequest,
   version: Pick<DeckVersion, 'id' | keyof typeof deckInputFields>,
-): { spec: Record<string, unknown>; aids?: Record<string, unknown> } {
+): { spec: Record<string, unknown>; aids: Record<string, unknown> } {
   const spec = readDeckSpec(version.spec)
   if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
-  const file = readDeckAidsFile(version)
-  const aids = Array.isArray(file.aids) && file.aids.length ? file : undefined
+  const aids = readDeckAidsFile(version)
   const missing = missingDocumentIds(spec, aids)
   if (!missing.length) return { spec, aids }
   req.payload.logger.warn(
     { versionId: version.id, missing },
     'Presentation files are made without document IDs: some of the IDs are missing',
   )
-  return { spec: withoutDocumentIds(spec), aids: aids && withoutDocumentIds(aids) }
+  return { spec: withoutDocumentIds(spec), aids: withoutDocumentIds(aids) }
 }
 
 /**

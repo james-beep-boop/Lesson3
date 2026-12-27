@@ -34,7 +34,7 @@ export type AttachmentUpdate = {
  *
  * ⚑ "ANY VERSION", NOT "THE OFFICIAL ONE". This is the `hasAids` of the save confirmation below (it
  * is signed into the HMAC), and it decides whether a warning says "and its teacher aids". It is not
- * the lesson page's check, which looks only at the Official version; do not merge the two.
+ * about the lesson page's download, which every presentation has (its teacher notes, issue 1315).
  */
 export async function presentationsWithAids(
   req: TxSource,
