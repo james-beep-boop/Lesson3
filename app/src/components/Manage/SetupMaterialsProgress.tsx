@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
@@ -14,6 +14,21 @@ const labels = {
   importFailed: 'Teaching materials import stopped',
   renderFailed: 'Some files could not be prepared',
   ready: 'Teaching materials ready',
+}
+
+const dismissalKey = 'lesson3.setup-preparation-warning'
+
+function watchDismissal(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  return () => window.removeEventListener('storage', onChange)
+}
+
+function savedDismissal() {
+  try {
+    return window.localStorage.getItem(dismissalKey)
+  } catch {
+    return null
+  }
 }
 
 export function SetupMaterialsProgress({
@@ -30,8 +45,12 @@ export function SetupMaterialsProgress({
   onRetryImport?: () => void
 }) {
   const label = useId()
+  const [dismissedHere, setDismissedHere] = useState<string>()
+  const dismissed = useSyncExternalStore(watchDismissal, savedDismissal, () => null)
+  const failedRun = status?.state === 'renderFailed' ? status.preparationId : undefined
   if (status?.skipped || status?.state === 'empty' || (status?.state === 'ready' && !showReady))
     return null
+  if (failedRun && (failedRun === dismissed || failedRun === dismissedHere)) return null
 
   const Heading = showReady ? 'h3' : 'h2'
   const state = status?.state
@@ -42,6 +61,9 @@ export function SetupMaterialsProgress({
         {unavailable && <p>Couldn’t check the latest progress.</p>}
         {state === 'importFailed' && (
           <p>The import did not finish. Check the ZIPs and try again.</p>
+        )}
+        {status?.state === 'preparing' && status.failedCount > 0 && (
+          <p>Some files could not be prepared. The server is still preparing other files.</p>
         )}
         {state === 'renderFailed' && <p>Try downloading those files from Lessons.</p>}
       </div>
@@ -66,6 +88,22 @@ export function SetupMaterialsProgress({
         <Link href="/setup" prefetch={false}>
           Open school setup
         </Link>
+      )}
+      {failedRun && (
+        <button
+          className="btn btn--quiet"
+          type="button"
+          onClick={() => {
+            setDismissedHere(failedRun)
+            try {
+              window.localStorage.setItem(dismissalKey, failedRun)
+            } catch {
+              // The warning still closes on this page when browser storage is off.
+            }
+          }}
+        >
+          Dismiss warning on this browser
+        </button>
       )}
     </section>
   )

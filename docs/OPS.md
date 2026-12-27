@@ -129,6 +129,7 @@ You can use Content Manager while the server works. As a Site Administrator, loo
 are done and the percentage. The box goes away when the files are ready. If you see a problem,
 read the message and choose **Open school setup**. If the import failed, check the ZIPs and try
 again. If some files could not be prepared, try downloading those files from **Lessons**.
+When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 To add more later, open **Manage → Upload lesson plans, presentations and documents**. On a phone,
 connect to the school Wi-Fi and choose the ZIP saved on the phone. To load a whole grade, choose

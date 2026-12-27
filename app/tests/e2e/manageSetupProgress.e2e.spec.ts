@@ -84,7 +84,9 @@ test('follows both stages from school setup to Manage on a narrow screen', async
     await page.goBack()
     await expect(bar(stage1)).toBeVisible()
 
-    await settings({ setupPreparation: { plans: [preparingVersion], decks: [], startedAt } })
+    await settings({
+      setupPreparation: { plans: [preparingVersion], decks: [], startedAt, jobIds: [prepJob.id] },
+    })
     await expect(bar(stage2)).toHaveAttribute('value', '0')
     await expect(bar(stage2)).toHaveAttribute('max', '1')
     await expect(page.getByText('0 of 1 lesson plans and presentations done (0%).')).toBeVisible()
@@ -98,6 +100,15 @@ test('follows both stages from school setup to Manage on a narrow screen', async
     })
     await expect(setupLink).toHaveCount(0)
     await expect(materialsBars).toHaveCount(0)
+    const laterExport = await payload.create({
+      collection: 'payload-jobs',
+      data: {
+        taskSlug: 'generateVersionArtifact',
+        input: { versionId: preparingVersion, kind: 'pdf' },
+        waitUntil,
+      },
+    })
+    jobs.push(laterExport.id)
     await page.reload()
     await expect(setupLink).toHaveCount(0)
   } finally {

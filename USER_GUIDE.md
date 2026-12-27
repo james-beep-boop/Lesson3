@@ -758,6 +758,8 @@ You can use the site while the server works. As a Site Administrator, look at th
 to see whether teaching materials are being imported or prepared. While files are being prepared,
 you can see how many are done and the percentage. The box goes away when the files are ready.
 If you see a problem, read the message and choose **Open school setup** to check again.
+If some files could not be prepared, try downloading them from **Lessons**.
+When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in
 Classroom Navigator, and choose **Connect to Content Manager**. Classroom Navigator can then show

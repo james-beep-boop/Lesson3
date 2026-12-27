@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { ManageSetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
 import { teachingMaterialsProgress } from '@/lib/setupProgress'
 
-vi.mock('next/link', () => ({ default: 'a' }))
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: string }) => (
+    <a href={href}>{children}</a>
+  ),
+}))
 
 const base = { finished: true, skipped: false, teachers: 0, planCount: 1, deckCount: 0 }
 const importing = { ...base, state: 'importing' } satisfies SetupProgress
@@ -16,6 +20,8 @@ const preparing = {
   cleanupWarnings: undefined,
   done: 13,
   total: 844,
+  failedCount: 0,
+  preparationId: '1:2026-12-01T00:00:00Z',
   progress: teachingMaterialsProgress(13, 844),
 } satisfies SetupProgress
 const stage1 = 'Step 1 of 2 — Importing teaching materials'
@@ -30,8 +36,39 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it('shows an early failure alongside progress and polls until the final warning can be dismissed', async () => {
+  const mixed = { ...preparing, failedCount: 1 }
+  const failed = { ...mixed, state: 'renderFailed' } as const
+  fetchStatus
+    .mockResolvedValueOnce(Response.json(mixed))
+    .mockResolvedValueOnce(Response.json(failed))
+  const page = render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+  await tick()
+  expect(screen.getByText(/The server is still preparing other files/)).toBeTruthy()
+  expect(screen.getByRole('progressbar', { name: stage2 }).getAttribute('value')).toBe('13')
+  const dismiss = 'Dismiss warning on this browser'
+  expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
+  await tick()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: dismiss }))
+  expect(screen.queryByRole('heading', { name: 'Some files could not be prepared' })).toBeNull()
+  page.unmount()
+  const remounted = render(<ManageSetupMaterialsProgress initialStatus={failed} />)
+  expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
+  remounted.unmount()
+  render(
+    <ManageSetupMaterialsProgress
+      initialStatus={{ ...failed, preparationId: '2:2026-12-02T00:00:00Z' }}
+    />,
+  )
+  expect(screen.getByRole('button', { name: dismiss })).toBeTruthy()
+  await tick()
+  expect(fetchStatus).toHaveBeenCalledTimes(2)
 })
 
 it('shows each stage and removes the panel when the files are ready', async () => {

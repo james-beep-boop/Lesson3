@@ -2,26 +2,53 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { teachingMaterialsProgress } from '../../lib/setupProgress'
-import { poolDb, rowsOf } from '../../lib/txDb'
+import { poolDb } from '../../lib/txDb'
 import type { SystemSetting } from '../../payload-types'
-import type { CleanupWarning } from '../aresUpload/types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
+import { hasPreparation, preparationJobs, type SetupPreparation } from './preparation'
 
-type Preparation = {
-  plans: unknown[]
-  decks: unknown[]
-  startedAt: string
-  cleanupWarnings?: unknown
-}
+async function preparationProgress(
+  payload: Payload,
+  settings: SystemSetting,
+  prep: SetupPreparation,
+) {
+  const total = new Set(prep.plans).size + new Set(prep.decks).size
+  let pendingCount = 0
+  let failedCount = prep.completion?.failedCount ?? 0
+  let done = total - failedCount
 
-function hasPreparation(prep: unknown): prep is Preparation {
-  return (
-    isObject(prep) &&
-    Array.isArray(prep.plans) &&
-    Array.isArray(prep.decks) &&
-    typeof prep.startedAt === 'string'
-  )
+  if (!prep.completion) {
+    const jobs = await preparationJobs(payload, prep)
+    const pending = new Set(jobs.filter(({ failed }) => !failed).map(({ file }) => file))
+    const failed = new Set(jobs.filter(({ failed }) => failed).map(({ file }) => file))
+    pendingCount = pending.size
+    failedCount = failed.size
+    done = total - new Set([...pending, ...failed]).size
+    if (!prep.jobIds || !pendingCount) {
+      // Older records are bound to the observed jobs on their first read. Once work ends, keep
+      // the result even after job pruning. The conditional write cannot replace a newer import
+      // or another request's snapshot. Match only this setup field so school settings stay intact.
+      const saved: SetupPreparation = { ...prep, jobIds: prep.jobIds ?? jobs.map(({ id }) => id) }
+      if (!pendingCount) saved.completion = { at: new Date().toISOString(), failedCount }
+      await poolDb(payload).execute(sql`
+        UPDATE system_settings
+        SET setup_preparation = ${JSON.stringify(saved)}::jsonb
+        WHERE setup_materials_job_id IS NOT DISTINCT FROM ${settings.setupMaterialsJobId ?? null}
+          AND setup_preparation = ${JSON.stringify(prep)}::jsonb
+      `)
+    }
+  }
+
+  return {
+    cleanupWarnings: prep.cleanupWarnings,
+    state: pendingCount ? 'preparing' : failedCount ? 'renderFailed' : 'ready',
+    progress: teachingMaterialsProgress(done, total),
+    done,
+    total,
+    failedCount,
+    preparationId: `${settings.setupMaterialsJobId ?? ''}:${prep.startedAt}`,
+  } as const
 }
 
 export async function readSetupProgress(payload: Payload, initialSettings: SystemSetting) {
@@ -58,40 +85,7 @@ export async function readSetupProgress(payload: Payload, initialSettings: Syste
   }
   const prep = settings.setupPreparation
   if (hasPreparation(prep)) {
-    const plans = new Set(prep.plans)
-    const decks = new Set(prep.decks)
-    const pending = new Set<string>()
-    const failed = new Set<string>()
-    const rows =
-      plans.size || decks.size
-        ? rowsOf(
-            await poolDb(payload).execute(sql`
-      SELECT task_slug AS task, input, has_error
-      FROM payload_jobs
-      WHERE task_slug IN ('generateVersionArtifact', 'prewarmDeckArtifacts')
-        AND completed_at IS NULL
-        AND (has_error IS NOT TRUE OR created_at >= ${prep.startedAt}::timestamptz)
-    `),
-          )
-        : []
-    for (const row of rows) {
-      if (!isObject(row.input)) continue
-      const plan = row.task === 'generateVersionArtifact'
-      const id = plan ? row.input.versionId : row.input.deckVersionId
-      if ((plan ? plans : decks).has(id))
-        (row.has_error ? failed : pending).add(`${row.task}:${id}`)
-    }
-    const failedCount = [...failed].filter((id) => !pending.has(id)).length
-    const total = plans.size + decks.size
-    const done = total - pending.size - failedCount
-    return {
-      ...base,
-      cleanupWarnings: prep.cleanupWarnings as CleanupWarning[] | undefined,
-      state: failedCount ? 'renderFailed' : pending.size ? 'preparing' : 'ready',
-      progress: teachingMaterialsProgress(done, total),
-      done,
-      total,
-    } as const
+    return { ...base, ...(await preparationProgress(payload, settings, prep)) }
   }
   if (!settings.setupMaterialsJobId) return { ...base, state: 'empty' } as const
   return {

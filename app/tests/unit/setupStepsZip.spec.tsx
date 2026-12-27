@@ -62,6 +62,8 @@ it('shows the installed materials warning and links to the older copy in Manage'
     progress: '',
     done: 2,
     total: 2,
+    failedCount: 0,
+    preparationId: '1:2026-12-01T00:00:00Z',
     materialsDate: '2026-12-01',
     cleanupWarnings: [
       {

@@ -1841,7 +1841,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     imported or prepared. While files are being prepared, you can see how many are
                     done and the percentage. The box goes away when the files are ready. If you see
                     a problem, read the message and choose <strong>Open school setup</strong> to
-                    check again.
+                    check again. If some files could not be prepared, try downloading them from{' '}
+                    <strong>Lessons</strong>. When preparation has ended, choose{' '}
+                    <strong>Dismiss warning on this browser</strong> to close the warning.
                   </p>
                   <p>
                     If the school uses {CLASSROOM_APP_NAME}, connect it next. Stay signed in, open
