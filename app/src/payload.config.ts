@@ -48,6 +48,7 @@ import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifacts, prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
+import { recoverInterruptedJobs } from './jobs/interruptedJobs'
 import { clearArtifactsForNewRender } from './generator/artifactCache'
 import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
 import { DECK_RENDER_VERSION } from './decks/renderVersion'
@@ -436,6 +437,10 @@ export default buildConfig({
       allowBootstrap: process.env.ALLOW_FIRST_USER_BOOTSTRAP === '1',
     })
     if (refusal) throw new Error(refusal)
+    // Only in the app's own server: a `payload run` script also comes here, while the app may be
+    // running jobs. Next sets NEXT_RUNTIME; scripts do not have it. A failure stops this start, and the
+    // next request tries again.
+    if (process.env.NEXT_RUNTIME === 'nodejs') await recoverInterruptedJobs(payload)
     // Every new record is stamped with this installation's id (`fields/identity.ts`). A push-built
     // dev/test database has no settings row until something writes one; production never needs this.
     await ensureInstallationIdForPush(payload)
