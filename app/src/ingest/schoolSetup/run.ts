@@ -34,6 +34,38 @@ export function setupZip(ticket: string) {
   return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
 }
 
+/** After the import has committed: queue the exports of every Official and return what to wait for. */
+export async function prepareSetupFiles(
+  req: PayloadRequest,
+  startedAt: string,
+  cleanupWarnings: CleanupWarning[] = [],
+): Promise<SetupPreparation> {
+  const preparation: SetupPreparation = { plans: [], decks: [], startedAt }
+  if (cleanupWarnings.length) preparation.cleanupWarnings = cleanupWarnings
+  try {
+    // Seeded schools can already hold Official materials whose exports have not been built.
+    const read = {
+      where: { officialVersion: { exists: true } },
+      select: { officialVersion: true },
+      pagination: false,
+      depth: 0,
+    } as const
+    const [plans, decks] = await Promise.all([
+      req.payload.find({ collection: 'lesson-plans', ...read }),
+      req.payload.find({ collection: 'decks', ...read }),
+    ])
+    const planIds = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
+    const deckIds = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
+    for (const id of planIds) await prewarmVersionArtifacts(req, id)
+    await prewarmDeckArtifacts(req.payload, { versions: deckIds })
+    preparation.plans = planIds
+    preparation.decks = deckIds
+  } catch (err) {
+    req.payload.logger.error({ err }, 'Could not prepare files after school setup')
+  }
+  return preparation
+}
+
 export async function runSetupImport(
   req: PayloadRequest,
   input: Omit<SetupImport, 'phone' | 'ticket'>,
@@ -63,29 +95,7 @@ export async function runSetupImport(
       })
     : undefined
   if (save) {
-    const preparation: SetupPreparation = { plans: [], decks: [], startedAt }
-    if (tx?.cleanupWarnings.length) preparation.cleanupWarnings = tx.cleanupWarnings
-    try {
-      // Seeded schools can already hold Official materials whose exports have not been built.
-      const read = {
-        where: { officialVersion: { exists: true } },
-        select: { officialVersion: true },
-        pagination: false,
-        depth: 0,
-      } as const
-      const [plans, decks] = await Promise.all([
-        req.payload.find({ collection: 'lesson-plans', ...read }),
-        req.payload.find({ collection: 'decks', ...read }),
-      ])
-      const planIds = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
-      const deckIds = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
-      for (const id of planIds) await prewarmVersionArtifacts(req, id)
-      await prewarmDeckArtifacts(req.payload, { versions: deckIds })
-      preparation.plans = planIds
-      preparation.decks = deckIds
-    } catch (err) {
-      req.payload.logger.error({ err }, 'Could not prepare files after school setup')
-    }
+    const preparation = await prepareSetupFiles(req, startedAt, tx?.cleanupWarnings)
     try {
       await save(preparation)
     } catch (err) {

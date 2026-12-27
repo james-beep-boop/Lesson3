@@ -14,6 +14,8 @@ vi.mock('../../src/jobs/prewarmDeckArtifacts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/jobs/prewarmDeckArtifacts')>()),
   prewarmDeckArtifacts,
 }))
+const recoverInterruptedJobs = vi.hoisted(() => vi.fn())
+vi.mock('../../src/jobs/interruptedJobs', () => ({ recoverInterruptedJobs }))
 vi.mock('../../src/lib/errorTracking', () => ({ captureException }))
 // Boot must never empty a real cache folder from a unit test (issue 1054).
 vi.mock('../../src/generator/artifactCache', async (importOriginal) => ({
@@ -132,6 +134,22 @@ it.each([
     }),
   )
 })
+
+it.each([
+  ['the app server', 'nodejs', 1],
+  ['a script, which can run beside the app', undefined, 0],
+])(
+  'recovers interrupted jobs at the start of %s',
+  { timeout: 30_000 },
+  async (_, runtime, calls) => {
+    vi.stubEnv('NEXT_RUNTIME', runtime)
+    const config = await (await import('../../src/payload.config')).default
+    const payload = bootPayload(config)
+    await config.onInit!(payload as unknown as Payload)
+    expect(recoverInterruptedJobs).toHaveBeenCalledTimes(calls)
+    await vi.waitFor(() => expect(payload.db.commitTransaction).toHaveBeenCalledTimes(1))
+  },
+)
 
 it('skips the warmer when the users table does not exist', { timeout: 30_000 }, async () => {
   const config = await (await import('../../src/payload.config')).default
