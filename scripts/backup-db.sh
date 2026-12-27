@@ -570,13 +570,20 @@ navigator_local_disk() {
 # path, or at navigator/ itself. Ask the kernel what is really there, and go on only for a disk in or on this
 # server, and for the USB destination only a USB drive. Every disk under the folder must pass (LVM and RAID have
 # several), and none may be a loop device: its file can be anywhere.
+# ⚑ ONLY FILESYSTEMS THAT LIVE ON THE ONE DEVICE findmnt NAMES. Btrfs, ZFS, bcachefs and F2FS can spread or mirror
+# files over more disks than that, one of them perhaps on another computer, so any type not listed is refused.
+# ext4 is Ubuntu's own choice; the rest are what USB drives come with (fuseblk is NTFS through ntfs-3g).
 check_navigator_storage() {
-  local folder="${DEST_ROOT%/}/navigator" device layers='' name type transport disks=0 safe=1
+  local folder="${DEST_ROOT%/}/navigator" device filesystem layers='' name type transport disks=0 safe=1
   local problem="not a disk in this server"
   [[ "$KIND" != usb ]] || problem="not a USB drive"
   [[ -d "$folder" ]] || folder="$DEST_ROOT"
   need findmnt; need lsblk
-  device="$(findmnt -T "$folder" -rn --nofsroot -o SOURCE)" || device=''
+  read -r device filesystem < <(findmnt -T "$folder" -rn --nofsroot -o SOURCE,FSTYPE) || device=''
+  case "$filesystem" in
+    ext2|ext3|ext4|xfs|vfat|exfat|ntfs|ntfs3|fuseblk) ;;
+    *) die "the backup folder's filesystem type (${filesystem:-unknown}) is not one that is always a single disk, so Classroom Navigator's backup was not copied there" ;;
+  esac
   if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]]; then
     layers="$(lsblk -snro KNAME,TYPE,TRAN -- "$device" 2>/dev/null)" || layers=''
   fi

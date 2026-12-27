@@ -301,12 +301,14 @@ EOF
 
   cat >"$SANDBOX/home/bin/findmnt" <<EOF
 #!/usr/bin/env bash
-# What is mounted at a backup folder: "device<TAB>path" lines in mounted, the last match wins.
+# What is mounted at a backup folder: "device<TAB>path" lines in mounted, the last match wins. Its filesystem is
+# ext4 unless a case wrote another type to filesystem.
 if [[ " \$* " == *" --nofsroot "* ]]; then
   source=/dev/test-disk; [[ "\$2" != "$SANDBOX/usb"* ]] || source=/dev/test-usb
   while IFS=\$'\t' read -r device path; do
     [[ "\$2" != "\$path"* ]] || source="\$device"
   done < <(cat "$SANDBOX/mounted" 2>/dev/null)
+  [[ "\$*" != *FSTYPE* ]] || source+=" \$(cat "$SANDBOX/filesystem" 2>/dev/null || echo ext4)"
   printf '%s\n' "\$source"
 elif [[ " \$* " == *" -o TARGET "* ]]; then
   printf '%s\n' "$SANDBOX/usb"
@@ -2385,6 +2387,20 @@ for layers in 'nvme tcp' 'nvme rdma' 'nvme fc' 'nvme loop' 'nvme with no transpo
     *) printf '%s\n' "$layers" >"$SANDBOX/layers" ;;
   esac
   refused_navigator "destination on ${layers//$'\n'/, }" destination
+done
+# The named device is a disk in the server, but these filesystems can keep a mirror on another one: a Btrfs RAID1
+# with an NVMe-over-TCP member shows only the local disk here.
+for filesystem in btrfs zfs bcachefs f2fs nfs4 fuse.sshfs ''; do
+  prepare_navigator; navigator_backup "$good"
+  printf '%s\n' "$filesystem" >"$SANDBOX/filesystem"
+  refused_navigator "local disk with filesystem '$filesystem'" destination
+done
+for filesystem in vfat exfat ntfs3 fuseblk; do
+  prepare_navigator; navigator_backup "$good"
+  printf '%s\n' "$filesystem" >"$SANDBOX/filesystem"
+  run_navigator
+  check "Navigator's file is copied to a USB drive formatted as $filesystem" "record: $(nav_record usb .lastAttempt)" \
+    "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "navigator-$good.tar.gz.age" ]] && own_success usb && echo 0 || echo 1)"
 done
 prepare_navigator
 sys_disk nvme1n1 virtual/nvme-subsystem/nvme-subsys1/nvme1n1 nvme1=pcie nvme2=pcie

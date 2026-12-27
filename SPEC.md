@@ -3000,10 +3000,11 @@ dates and charts come later.
     kept. The file holds learners' names and marks, so it never goes off-site or to a `remote`
     destination. The setting's name is not trusted for that: the folder must really be on a disk in the
     server, or on a USB drive for the USB copy, never on a network share or network disk. Every disk under
-    it must have a known local connection, and for NVMe the controller is asked. Navigator's folder is read only
-    and untrusted: exact file name, plain files, no links, and size and SHA-256 checked on the bytes that
-    are encrypted. An older file never pushes out a newer copy; that is recorded as a failure. **Our own success never depends on
-    it:** the result has its own record (`out/ops/backup/<disk|usb>/navigator.json`) and its own line on
+    it must have a known local connection, and for NVMe the controller is asked. Filesystems that can
+    span several disks (Btrfs, ZFS) are refused. Navigator's folder is read only and untrusted: exact
+    file name, plain files, no links, and size and SHA-256 checked on the bytes that are encrypted. An
+    older file never pushes out a newer copy; that is recorded as a failure. **Our own success never
+    depends on it:** the result has its own record (`out/ops/backup/<disk|usb>/navigator.json`) and its own line on
     the Backups page, and changes neither our records nor the exit status. Our listing, pruning and
     restore never touch `navigator/`, and neither does the backup taken before an undo.
   - **One installation per destination:** `.lesson3-installation` at the destination root holds the
