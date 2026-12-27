@@ -7,8 +7,7 @@ ConditionPathExists=/srv/lesson3/.env
 StartLimitIntervalSec=0
 
 [Service]
-Type=exec
-RemainAfterExit=yes
+Type=oneshot
 # scripts/school/install-services.sh puts the real installation folder in every path in this file.
 Environment=LESSON3_INSTALL_DIR=/srv/lesson3
 ExecStart=/srv/lesson3/scripts/school/first-start.sh
