@@ -2,86 +2,36 @@
  * Classroom Navigator's school key over the real network (issue 1090; contract
  * docs/CLASSROOM-MANAGER-API.md §7): who may make and revoke it, from where, and the few reads it
  * opens. What happens to a request already running is in `tests/int/classroomKey.int.spec.ts`.
- *
- * ⚑ "FROM THE SCHOOL SERVER ITSELF" is the port Docker publishes on the server's loopback address alone
- * (`lib/serverOnlyPort.ts`). The test runner reaches it over the Compose network, which
- * `docker-compose.test.yml` trusts as a proxy, so it names the caller with `X-Forwarded-For: 127.0.0.1`
- * and a loopback `Host`. The same request on the main port is a device that forges both. What the
- * published ports really let through, from the server and from its network address, is checked in
- * `scripts/test-restore-db-stack.sh`. `fetch` cannot set `Host`, so this uses `node:http`.
+ * `helpers/classroomKeyWire.ts` says how a test calls from the school server itself.
  */
 import { randomUUID } from 'node:crypto'
-import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
 
-import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { clearLoginTargetBudget, drizzleOf } from '../helpers/db'
+import {
+  cookie,
+  MAIN,
+  MAKE,
+  makeClassroomKey,
+  removeClassroomKeys,
+  send,
+  withKey,
+  type Answer,
+  type Headers,
+} from '../helpers/classroomKeyWire'
+import { clearLoginTargetBudget } from '../helpers/db'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
-import { HTTP_BASE, login } from '../helpers/httpWire'
+import { login } from '../helpers/httpWire'
 
-const MAKE = '/api/v1/classroom/key'
 const REVOKE = '/api/manage/classroom-key/revoke'
 const STAFF = '/api/v1/classroom/staff'
-
-type Headers = Record<string, string>
-type Answer = { status: number; headers: IncomingHttpHeaders; text: string }
-
-const SERVER: Headers = { Host: '127.0.0.1:13001', 'X-Forwarded-For': '127.0.0.1' }
-const SERVER_ONLY = new URL(HTTP_BASE)
-SERVER_ONLY.port = '13001'
-const MAIN = new URL(HTTP_BASE)
-const cookie = (token: string): Headers => ({ Cookie: `payload-token=${token}` })
-const withKey = (key: string): Headers => ({ Authorization: `classroom-keys API-Key ${key}` })
-
-/** One request, from the server itself unless `headers` or `base` says otherwise. */
-function send(
-  method: string,
-  path: string,
-  headers: Headers = {},
-  body?: unknown,
-  base = SERVER_ONLY,
-): Promise<Answer> {
-  const payload = body === undefined ? undefined : JSON.stringify(body)
-  return new Promise((resolve, reject) => {
-    const req = httpRequest(
-      {
-        hostname: base.hostname,
-        port: base.port || 80,
-        path,
-        method,
-        headers: {
-          ...SERVER,
-          ...(payload === undefined
-            ? {}
-            : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
-          ...headers,
-        },
-      },
-      (res) => {
-        let text = ''
-        res.setEncoding('utf8')
-        res.on('data', (chunk: string) => (text += chunk))
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, text }))
-        res.on('error', reject)
-      },
-    )
-    req.on('error', reject)
-    req.end(payload)
-  })
-}
 
 const ROLES = ['siteAdmin', 'subjectAdmin', 'teacher'] as const
 let fx: RoleFixture
 const tokens = {} as Record<(typeof ROLES)[number], string>
 
-const removeKeys = () => drizzleOf(fx.payload).execute(sql`DELETE FROM classroom_keys`)
-
-async function makeKey(): Promise<string> {
-  const res = await send('POST', MAKE, cookie(tokens.siteAdmin))
-  expect(res.status, res.text).toBe(201)
-  return (JSON.parse(res.text) as { key: string }).key
-}
+const removeKeys = () => removeClassroomKeys(fx.payload)
+const makeKey = () => makeClassroomKey(tokens.siteAdmin)
 
 function expectRefused(res: Answer, status: number, error: string, label = '') {
   expect(res.status, `${label} ${res.text}`).toBe(status)

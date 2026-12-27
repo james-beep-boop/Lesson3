@@ -14,6 +14,13 @@ import { consumeRateLimit } from '../../src/lib/rateLimit'
 import { relId } from '../../src/lib/relId'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../../src/payload-types'
 import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
+import {
+  MAIN,
+  makeClassroomKey,
+  removeClassroomKeys,
+  send,
+  withKey,
+} from '../helpers/classroomKeyWire'
 import { drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { HTTP_BASE, login, url } from '../helpers/httpWire'
@@ -283,6 +290,18 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
   expect(Object.keys((await JSZip.loadAsync(await notes.arrayBuffer())).files)).toEqual([
     'Lesson1_TeacherNotes.docx',
   ])
+  await expectError(aidsPath(), 401, 'not_signed_in', '')
+  await expectError(aidsPath(withoutDeck), 404, 'not_found')
+  // The school key opens it from the school server itself, never on the public port.
+  try {
+    const key = withKey(await makeClassroomKey(admin))
+    expect((await send('GET', aidsPath(), key)).status).toBe(200)
+    const refused = await send('GET', aidsPath(), key, undefined, MAIN)
+    expect(refused.status, refused.text).toBe(403)
+    expect(JSON.parse(refused.text)).toEqual({ error: 'not_from_server' })
+  } finally {
+    await removeClassroomKeys(fx.payload)
+  }
   expect(changed.unit.lessonPlan.tag).not.toBe(before.unit.lessonPlan.tag)
   expect(changed.presentation?.tag).not.toBe(before.presentation?.tag)
 
