@@ -566,7 +566,7 @@ describe('the page', () => {
 })
 
 describe('the composers', () => {
-  const PRIVACY = 'Please don&#x27;t write students&#x27; names or ID numbers.'
+  const PRIVACY = 'Please don&#x27;t write learners&#x27; names or ID numbers.'
   const composers = [
     <TopicComposer key="t" authorId={7} initialReference={null} />,
     <TopicComposer

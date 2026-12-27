@@ -66,7 +66,7 @@ test('a slide saved with the reason Mistake is counted on Most edited, and its r
   const box = saveBox(page)
   await expect(box).toContainText('You changed slide 3. This should make version 1.0.1.')
   await expect(box).toContainText('Why did you change it? (optional)')
-  await expect(box).toContainText("Please don't write students' names or ID numbers.")
+  await expect(box).toContainText("Please don't write learners' names or ID numbers.")
 
   // Cancel saves nothing and keeps the change.
   await box.getByRole('button', { name: 'Cancel' }).click()

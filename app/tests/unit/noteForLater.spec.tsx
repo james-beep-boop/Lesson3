@@ -45,7 +45,10 @@ it('saves a note on the lesson, adds it to the count and gives the next box a ne
   onLesson([10])
   expect(screen.getByRole('link', { name: 'You have 1 note on this lesson' })).toBeTruthy()
   await press('Note for later')
-  expect(screen.getByText("Please don't write students' names or ID numbers.")).toBeTruthy()
+  expect(
+    screen.getByText("Only you can see these notes. They stay on this school's server."),
+  ).toBeTruthy()
+  expect(screen.getByText("Please don't write learners' names or ID numbers.")).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   write('Needs a warm-up')
   await press('Save')

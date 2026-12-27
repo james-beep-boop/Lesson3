@@ -15,6 +15,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { sql } from '@payloadcms/db-postgres'
 
+import { expectSharingNotice } from '../helpers/sharingNotice'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions'
@@ -111,6 +112,7 @@ test.describe('Discussions', () => {
     await page.context().clearCookies()
     await loginAs(page, fx, 'teacher')
     await page.goto(topicUrl)
+    await expectSharingNotice(page)
     await expect(page.getByText('What changed in the starter?')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Compare changes' })).toHaveCount(0)
     const [landing] = await Promise.all([
@@ -318,6 +320,7 @@ test.describe('Discussions', () => {
     )
 
     await teacher.goto(`${BASE}/discuss`)
+    await expectSharingNotice(teacher)
     await expect(
       primaryNav(teacher).getByRole('link', { name: 'Discuss (unread discussions)' }),
     ).toBeVisible()

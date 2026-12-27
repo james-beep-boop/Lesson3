@@ -813,7 +813,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     Your reason helps ARES decide what to fix. People who can edit this subject and
                     grade can read the note on <em>Discuss → Most edited</em>. Do not write
-                    students’ names or ID numbers.
+                    learners’ names or ID numbers.
                   </p>
                   <p>
                     You need a computer to edit a lesson plan. On a phone, <em>Edit</em> on the
@@ -885,7 +885,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Your reason helps ARES decide what to fix. The note stays with the version,
                     where people who can open that version can read it. To read it, view the
                     presentation, press <em>More</em>, then <em>Version history</em>. Do not write
-                    students’ names or ID numbers.
+                    learners’ names or ID numbers.
                   </p>
                   <p>
                     A new version whose text doesn’t fit is not saved until you shorten it. Which
@@ -1270,8 +1270,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    Do not write students’ names or ID numbers in a post. Everyone with an account
-                    can read it.
+                    Do not write learners’ names or ID numbers in posts or messages because they can
+                    be read at other schools and are kept in backups away from the school.
                   </p>
                   <p>
                     Search covers titles only. Only a Site administrator can delete a thread. You
@@ -1308,7 +1308,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     No time to write a post? On a lesson plan page, open a lesson and choose{' '}
                     <em>Note for later</em>. If you can edit a presentation, the button is also
                     below each slide in the presentation editor. Choose a tag, write a few words, or
-                    do both, then choose <em>Save</em>. Do not write students’ names or ID numbers.
+                    do both, then choose <em>Save</em>. Do not write learners’ names or ID numbers.
                   </p>
                   <p>
                     Only you can see your notes. They are at the top of <em>Discuss</em>, under{' '}
