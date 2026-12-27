@@ -99,6 +99,7 @@ import * as migration_20261225_224829_deck_slide_fields from './20261225_224829_
 import * as migration_20261226_053025_deck_handout_drawings from './20261226_053025_deck_handout_drawings'
 import * as migration_20261226_163702_saved_version_changes from './20261226_163702_saved_version_changes'
 import * as migration_20261226_213021_plan_saved_changes from './20261226_213021_plan_saved_changes'
+import * as migration_20261227_145626_curation_approval from './20261227_145626_curation_approval'
 
 export const migrations = [
   {
@@ -605,5 +606,10 @@ export const migrations = [
     up: migration_20261226_213021_plan_saved_changes.up,
     down: migration_20261226_213021_plan_saved_changes.down,
     name: '20261226_213021_plan_saved_changes',
+  },
+  {
+    up: migration_20261227_145626_curation_approval.up,
+    down: migration_20261227_145626_curation_approval.down,
+    name: '20261227_145626_curation_approval',
   },
 ]

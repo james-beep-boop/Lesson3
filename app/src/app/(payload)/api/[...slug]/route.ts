@@ -30,6 +30,17 @@ function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeo
     const path = new URL(request.url).pathname.replace(/\/$/, '')
     // A school key opens its few reads and nothing else, whatever cookie comes with it (issue 1090).
     if (isClassroomKeyRequest(request.headers) && !isClassroomKeyAddress(request.method, path)) {
+      if (
+        request.method === 'POST' &&
+        /^\/api\/(lesson-bundle-versions|deck-versions)\/[^/]+\/(curation-approval|make-official)$/.test(
+          path,
+        )
+      ) {
+        return Response.json(
+          { error: 'forbidden' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } },
+        )
+      }
       return Response.json(
         { error: 'not_signed_in' },
         { status: 401, headers: { 'Cache-Control': 'no-store' } },

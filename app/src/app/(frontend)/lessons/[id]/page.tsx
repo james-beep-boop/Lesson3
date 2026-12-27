@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
 import { getSession, requireUserOrNotFound } from '@/lib/session'
-import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
+import { isEditorFor, isSiteAdmin, isSubjectAdminFor, toId } from '@/access'
 import {
   findReadableDeckVersions,
   findReadablePlan,
@@ -24,7 +24,12 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
-import { deckSeries, planSeries, versionRoundNote } from '@/lib/versionSeries'
+import {
+  deckSeries,
+  isImportedPlanVersion,
+  planSeries,
+  versionRoundNote,
+} from '@/lib/versionSeries'
 import { findVersionLinkTargets } from '@/lib/versionLinkTargets'
 import ShareMenu from './ShareMenu'
 import PresentationMenu, {
@@ -42,6 +47,8 @@ import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import RequestEditingButton from '@/components/RequestEditingButton'
 import { hasPendingEditingRequest } from '@/lib/editingAccessRequests'
+import { curationApproverName } from '@/lib/curationApproval'
+import CurationApprovalLabel from '@/components/CurationApprovalLabel'
 import VersionsChip from '@/components/VersionsChip'
 import { lessonPageHref, readSelectedVersion } from '@/lib/selectedDeliverables'
 import {
@@ -144,13 +151,17 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
   const sgId = toId(plan.subjectGrade as never)
   const canEdit = isEditorFor(user, sgId)
   const canMakeOfficial = isSubjectAdminFor(user, sgId)
+  const canApprove = isSiteAdmin(user)
   // Only the signed-in user's own pending request for this subject-grade counts (issue 729).
-  const [versions, { forumEnabled, advancedTools, onlineSchool }, editingRequested] =
-    await Promise.all([
-      readVersions(payload, plan.id, user, canEdit),
-      systemFlagsForRender(payload),
-      !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
-    ])
+  const [
+    versions,
+    { forumEnabled, advancedTools, onlineSchool, classroomManager },
+    editingRequested,
+  ] = await Promise.all([
+    readVersions(payload, plan.id, user, canEdit),
+    systemFlagsForRender(payload),
+    !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
+  ])
   const mode = resolveMode({ advancedTools })
 
   const { officialId, official, requested, selected, title } = lessonPageVersion(
@@ -231,7 +242,11 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
     // "Saved by" (the selected version's author) and "Updated by" (who uploaded the Official). Each
     // name is read for its own user id, once even when both are the same person.
     canEdit
-      ? readLessonUserNames(payload, user, [relId(selected.author), notice?.uploaderId])
+      ? readLessonUserNames(payload, user, [
+          relId(selected.author),
+          notice?.uploaderId,
+          canApprove ? relId(selected.curationApprovedBy) : null,
+        ])
       : new Map<number, string | null>(),
     // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
     // teachers most need Combine, so this is the one Combine starting point Standard keeps.
@@ -420,10 +435,15 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
         ? payload.find({
             collection: 'deck-versions',
             where: { id: { in: deckVersionIds } },
-            depth: 0,
+            depth: canApprove ? 1 : 0,
             pagination: false,
             overrideAccess: true,
-            select: { semver: true },
+            select: {
+              semver: true,
+              curationApprovedAt: true,
+              ...(canApprove ? { curationApprovedBy: true } : {}),
+            },
+            populate: { users: { name: true } },
           })
         : { docs: [] },
       findPersonalPresentationFavorites(
@@ -458,6 +478,9 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
         {
           ...deck,
           semver: deckVersion?.semver ?? null,
+          approved: Boolean(deckVersion?.curationApprovedAt),
+          curationApprover: canApprove && deckVersion ? curationApproverName(deckVersion) : null,
+          shownIsOfficial: relId(deck.officialVersion) === officialByDeck.get(deck.id),
           madeForTitle: madeFor.get(deck.id) ?? null,
           canFavorite: true,
           canCompare:
@@ -504,10 +527,15 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
           </>
         }
       >
-        {canEdit && (
+        {(canEdit || selected.curationApprovedAt) && (
           <p className="lesson-context">
             Lesson version {releaseVersionLabel(selected)}
             {selectedId === officialId && <strong className="official-tag"> · Official</strong>}
+            {selected.curationApprovedAt && (
+              <CurationApprovalLabel
+                approver={canApprove ? names.get(relId(selected.curationApprovedBy) ?? 0) : null}
+              />
+            )}
             {roundNote && <span> · {roundNote}</span>}
           </p>
         )}
@@ -578,6 +606,10 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
             <EditActions
               versionId={selectedId}
               canMakeOfficial={canMakeOfficial && !archived}
+              canApprove={canApprove && !archived}
+              imported={isImportedPlanVersion(selected)}
+              approved={Boolean(selected.curationApprovedAt)}
+              showClassroomNotice={!canApprove && Boolean(classroomManager)}
               officialVersionId={officialId ?? null}
               hasDraft={hasDraft}
             />

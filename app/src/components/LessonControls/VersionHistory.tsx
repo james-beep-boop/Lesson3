@@ -5,6 +5,7 @@ import Link from 'next/link'
 
 import { formatDay } from '../../lib/formatDate'
 import type { VersionChoice } from '../CombineVersions'
+import CurationApprovalLabel from '../CurationApprovalLabel'
 import Modal from '../Modal'
 
 /** A version in the history: who saved it, and the optional reason they gave (issue 1295). */
@@ -14,6 +15,8 @@ export interface HistoryVersion extends VersionChoice {
   /** The names of its tags: "Mistake". */
   reasons?: string[]
   reasonNote?: string | null
+  curationApprovedAt?: string | null
+  curationApprover?: string | null
 }
 
 /**
@@ -24,12 +27,14 @@ export default function VersionHistory({
   versions,
   labels,
   currentId,
+  officialId,
   href,
   onClose,
 }: {
   versions: HistoryVersion[]
   labels: ReadonlyMap<number, string>
   currentId: number
+  officialId?: number | null
   href: (id: number) => string
   onClose: () => void
 }) {
@@ -47,6 +52,10 @@ export default function VersionHistory({
                 `${labels.get(version.id)} (viewing)`
               ) : (
                 <Link href={href(version.id)}>{labels.get(version.id)}</Link>
+              )}
+              {version.id === officialId && <span> · Official</span>}
+              {version.curationApprovedAt && (
+                <CurationApprovalLabel approver={version.curationApprover} />
               )}
             </dt>
             <dd>

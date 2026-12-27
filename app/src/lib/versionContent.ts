@@ -24,6 +24,9 @@ export const DROP_KEYS = new Set([
   'lineageKeys',
   'aresReleaseId',
   'aresReleaseDate',
+  'curationApprovedAt',
+  'curationApprovedBy',
+  'curationDecision',
   'aresIdentityReleaseId',
   'aresIdentityReleaseDate',
   // Rounds and replaced versions (issue 770, `fields/versionRound.ts`): local, system-only, never

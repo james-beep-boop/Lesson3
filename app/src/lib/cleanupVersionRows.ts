@@ -68,6 +68,8 @@ export async function readCleanupVersions(
     await db.execute(sql`
       SELECT v."id", v."semver", v."round", v."subject_grade_id", v."author_id",
         to_char(v."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "created_at",
+        to_char(v."curation_approved_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "curation_approved_at",
+        ${isSiteAdmin(user) ? sql`v."curation_approved_by_id",` : sql``}
         ${parentColumn} AS "parent_id",
         ${isPlan ? sql`v."title", v."meta_substrand_name"` : sql`v."spec_lesson_title_short"`}
       FROM ${sql.identifier(series.versionsTable)} v
@@ -79,16 +81,18 @@ export async function readCleanupVersions(
     `),
   )
   return rows.map((row) => {
+    const text = (value: unknown) => (value == null ? null : String(value))
     const common = {
       id: Number(row.id),
       semver: row.semver == null ? null : String(row.semver),
       round: row.round == null ? null : Number(row.round),
       subjectGrade: id(row.subject_grade_id),
       author: id(row.author_id),
-      createdAt: row.created_at == null ? null : String(row.created_at),
+      createdAt: text(row.created_at),
+      curationApprovedAt: text(row.curation_approved_at),
+      curationApprovedBy: id(row.curation_approved_by_id),
       parentId: id(row.parent_id),
     }
-    const text = (value: unknown) => (value == null ? null : String(value))
     return isPlan
       ? {
           ...common,

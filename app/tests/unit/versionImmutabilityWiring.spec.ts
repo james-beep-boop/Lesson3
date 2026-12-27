@@ -12,6 +12,8 @@
  */
 import { describe, it, expect } from 'vitest'
 
+import { DeckVersions } from '../../src/collections/DeckVersions'
+import { protectCurationApproval } from '../../src/fields/curationApproval'
 import { LessonBundleVersions } from '../../src/collections/LessonBundleVersions'
 import {
   enforceVersionImmutable,
@@ -68,3 +70,18 @@ describe('sourceVersion field-access wiring (system-set provenance, PR #57)', ()
     expect(sourceVersion?.admin?.readOnly).toBe(true)
   })
 })
+
+it.each([LessonBundleVersions, DeckVersions])(
+  'keeps curation approval out of ordinary $slug writes',
+  (collection) => {
+    expect(collection.hooks?.beforeChange).toContain(protectCurationApproval)
+    const data = {
+      semver: '1.0.1',
+      curationApprovedAt: '2026-12-27T00:00:00Z',
+      curationApprovedBy: 999,
+      curationDecision: 'Forged',
+    }
+    const run = protectCurationApproval as (a: unknown) => unknown
+    expect(run({ data })).toEqual({ semver: '1.0.1' })
+  },
+)

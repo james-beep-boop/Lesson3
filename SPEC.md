@@ -812,6 +812,17 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including first ingest, import and Make Official. A system import has no actor; related deletions
   clear the nullable references. Existing rows are not backfilled. Submitted audit values are ignored.
 
+- **Curation approval (issue 1333):** a lesson plan or presentation version may carry the time a
+  Site Administrator marked it as approved by SeaVuria's curation committee, the approving account
+  and an optional decision date or number. The mark belongs to the saved snapshot and stays when the
+  Official pointer moves, or when the version is deleted and restored. Deleting the account clears
+  the link. Save, Combine, private drafts and imports start without approval.
+  Starting fresh for a different school clears approval from the ARES releases it keeps.
+- Making an edited version Official can record the mark in the same transaction. A Site
+  Administrator can also add or remove the mark on the current Official version without moving the
+  pointer. Classroom Navigator shows a version from `/api/v1/classroom/current` when
+  `matchesAresRelease` or `approvedByCuration` is true, and otherwise keeps its ARES copy.
+
 ### Rounds and replaced versions (issue 770)
 
 An upload can **replace** a lesson plan or presentation instead of adding a release to it (the upload
@@ -1824,6 +1835,11 @@ or saved versions require the administrator to check the files again.
 ---
 
 ## 8. Roles & authorization
+
+- **Curation approval:** only a Site Administrator may set or remove the mark on a saved lesson
+  plan or presentation version. Content Manager records the school's decision without trying to
+  verify the committee's approval. Everyone who can read the version can see its mark, and only
+  Site Administrators can see who approved it.
 
 - **A student user type is expected (2026-12-13):** it will be its own auth collection and gets
   nothing by default: it is treated as signed out (`staffUser` in `access/staffUser.ts`) until

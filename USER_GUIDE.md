@@ -649,10 +649,28 @@ drafts and saved versions under Lesson plans and Presentations.
 
 *Who: Subject-grade admin, Site admin*
 
-On a lesson page, choose *Make Official* on a saved version and then *OK*. It becomes the Official
-version Teachers see. The version it replaces is kept; to remove a version, use its *Delete* button.
+On a lesson page, choose *Make Official* on a saved version and confirm. It becomes the version
+teachers see in Content Manager. The version it replaces is kept; to remove a version, use its *Delete* button.
 To make a saved presentation version Official, open it from *Manage → Presentations* and choose
 *Make Official*. A presentation has its own version numbers, separate from the lesson plan’s.
+
+### Mark a version approved by the curation committee
+
+Only a Site administrator can add or remove this mark. The school decides when to use it.
+Content Manager cannot check the committee's approval.
+
+1. Choose **Make Official** on an edited lesson plan or presentation.
+2. Tick **Approved by the curation committee** only if SeaVuria's curation committee has approved
+   this version.
+3. If you have it, enter the **Decision date or number**.
+4. Choose **Make Official**. The approval label appears beside **Official**.
+
+To add the mark later, open the Official version and choose **Add curation approval**.
+To take the mark off, choose **Remove curation approval** and confirm. The same version stays Official.
+
+Making an edited version Official without the mark changes what teachers see in Content Manager only.
+Classroom Navigator will start using the mark after a later update.
+Until then, it shows its own copy of the ARES lessons.
 
 ### Review saved versions
 

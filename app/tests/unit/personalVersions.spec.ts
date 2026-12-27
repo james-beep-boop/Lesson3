@@ -28,11 +28,12 @@ const version = {
   createdAt: '2026-10-22T10:00:00.000Z',
 }
 
-function reqWith(plans: unknown[]) {
-  const find = vi.fn(async ({ collection }: { collection: string }) => ({
-    docs: collection === 'lesson-bundle-versions' ? [version] : plans,
+function reqWith(plans: unknown[], versions: unknown[] = [version]) {
+  const find = vi.fn(async ({ collection }: { collection: string; select?: unknown }) => ({
+    docs: collection === 'lesson-bundle-versions' ? versions : plans,
   }))
-  return { req: { payload: { find } } as unknown as PayloadRequest, find }
+  const findByID = vi.fn(async () => ({ name: 'Amina' }))
+  return { req: { payload: { find, findByID } } as unknown as PayloadRequest, find, findByID }
 }
 
 describe('listPersonalVersions', () => {
@@ -64,10 +65,40 @@ describe('listPersonalVersions', () => {
     })
   })
 
-  it('a version that IS its plan’s Official is marked, not deletable, with no Compare baseline', async () => {
-    const { req } = reqWith([{ id: 9, officialVersion: 40 }])
+  it('an Official version shows approval and has no Delete or Compare', async () => {
+    const curationApprovedAt = '2026-12-27T10:00:00.000Z'
+    const { req, find, findByID } = reqWith(
+      [{ id: 9, officialVersion: 40 }],
+      [{ ...version, curationApprovedAt, curationApprovedBy: 13 }],
+    )
     const [row] = await listPersonalVersions(req, user)
-    expect(row).toMatchObject({ official: 'yes', officialVersionId: null, canDelete: false })
+    expect(find).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ select: expect.objectContaining({ curationApprovedAt: true }) }),
+    )
+    expect(find.mock.calls[0]![0].select).not.toHaveProperty('curationApprovedBy')
+    expect(row).toMatchObject({
+      official: 'yes',
+      officialVersionId: null,
+      canDelete: false,
+      curationApprovedAt,
+    })
+    expect(row).not.toHaveProperty('curationApprover')
+    expect(findByID).not.toHaveBeenCalled()
+  })
+
+  it('looks up the approver’s name for a Site administrator', async () => {
+    const { req, find, findByID } = reqWith(
+      [{ id: 9, officialVersion: 40 }],
+      [{ ...version, curationApprovedAt: '2026-12-27T10:00:00.000Z', curationApprovedBy: 13 }],
+    )
+    const siteAdmin: User = { ...user, roles: ['siteAdmin'] }
+    const [row] = await listPersonalVersions(req, siteAdmin)
+    expect(find.mock.calls[0]![0].select).toHaveProperty('curationApprovedBy', true)
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'users', id: 13, select: { name: true } }),
+    )
+    expect(row.curationApprover).toBe('Amina')
   })
 
   // ⚑ Distinct from `unknown` (Codex, /simplify review): the plan WAS read and simply has no Official
@@ -90,6 +121,7 @@ describe('listPersonalVersions', () => {
                 subjectGrade: 3,
                 author: 7,
                 semver: '1.0.0',
+                curationApprovedAt: '2026-12-27T10:00:00.000Z',
                 spec: { lesson_title_short: 'Equal parts' },
               },
             ]
@@ -117,6 +149,7 @@ describe('listPersonalVersions', () => {
       official: 'yes',
       officialVersionId: null,
       canDelete: false,
+      curationApprovedAt: '2026-12-27T10:00:00.000Z',
     })
   })
 })

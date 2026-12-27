@@ -117,6 +117,14 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     }
   }
 
+  it('renders the product name with a space in the curation approval instructions', async () => {
+    await renderGuide(user({ roles: ['siteAdmin'] }))
+    openSections('Manage', 'Review a saved version and make it Official')
+    expect(
+      screen.getByText(`changes what teachers see in ${PRODUCT_NAME} only.`, { exact: false }),
+    ).toBeTruthy()
+  })
+
   it.each([
     [true, ['Sign in and go to', CLASSROOM_APP_NAME, PRODUCT_NAME], ['Confirm and go to']],
     [false, ['Sign in'], ['Save and sign in']],

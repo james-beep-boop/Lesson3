@@ -169,6 +169,38 @@ describe('Combine save gate', () => {
   })
 })
 
+it('leaves approval on the source when saving a new version or combining it', async () => {
+  const base = `/api/lesson-bundle-versions/${fx.version.id}`
+  const mark = await fetch(url(`${base}/curation-approval`), {
+    method: 'POST',
+    headers: { Authorization: `JWT ${tokens.siteAdmin}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approvedByCuration: true, decision: '17' }),
+  })
+  expect(mark.status, await mark.clone().text()).toBe(200)
+  const source = await fx.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: fx.version.id,
+    depth: 0,
+  })
+  expect(source.curationApprovedAt).toBeTruthy()
+  for (const second of ['', parent.id]) {
+    const res = await save(
+      form(second, {
+        curationApprovedAt: source.curationApprovedAt,
+        curationApprovedBy: source.curationApprovedBy,
+        curationDecision: source.curationDecision,
+      }),
+      tokens.editor,
+    )
+    expect(res.status, await res.clone().text()).toBe(200)
+    const { id } = await res.json()
+    const copy = await fx.payload.findByID({ collection: 'lesson-bundle-versions', id, depth: 0 })
+    expect(copy.curationApprovedAt).toBeFalsy()
+    expect(copy.curationApprovedBy).toBeFalsy()
+    expect(copy.curationDecision).toBeFalsy()
+  }
+})
+
 describe('Combine save provenance', () => {
   it.each([
     ['Teacher with editing access', 'editor'],
