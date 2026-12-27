@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 
 import PasswordInput from '@/components/PasswordInput'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '@/lib/aresSchoolCode'
+import { EMAIL_ADDRESS_HINT, parseRecipientEmail } from '@/lib/emailAddress'
 import { linkIsLoopback } from '@/lib/emailLinkBase'
 import { MAX_SCHOOL_NAME_LENGTH } from '@/lib/schoolName'
 import { normalizeSchoolAddress } from '@/lib/schoolAddress'
@@ -24,21 +25,44 @@ const SCHOOL_KINDS = [
   },
 ] as const
 
+/**
+ * The server's reason for a 400: the plain sentences of `parseSetupBody`, or Payload's field
+ * message. Other answers keep the general sentence, so no internal detail reaches the page.
+ */
+async function serverMessage(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { errors?: { message?: unknown }[] }
+    const message = body.errors?.[0]?.message
+    return typeof message === 'string' && message.trim() && message.length <= 200
+      ? message.trim()
+      : null
+  } catch {
+    return null
+  }
+}
+
 export function SchoolSetupForm() {
   // Asked first, before anything else; null until the technician taps one of the two buttons.
   const [online, setOnline] = useState<boolean | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState(false)
   const validCode = normalizeAresSchoolCode(code)
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
+    setEmailError(false)
     const details = Object.fromEntries(new FormData(event.currentTarget))
     if (online === null) return
     if (!validCode) {
       setError(ARES_SCHOOL_CODE_HINT)
+      return
+    }
+    // The browser accepts `name@school`; the server's check does not (Mark's v1.26 test).
+    if (!parseRecipientEmail(details.email)) {
+      setEmailError(true)
       return
     }
     if (details.password !== details.passwordAgain) {
@@ -70,7 +94,10 @@ export function SchoolSetupForm() {
       if (response.status === 403) {
         setError('This school is already set up. Reload this page to sign in.')
       } else {
-        setError('Could not set up the school. Check the details and try again.')
+        setError(
+          (response.status === 400 && (await serverMessage(response))) ||
+            'Could not set up the school. Check the details and try again.',
+        )
       }
     } catch {
       setError('Could not reach the server. Please try again.')
@@ -169,10 +196,18 @@ export function SchoolSetupForm() {
               name="email"
               type="email"
               autoComplete="username"
-              aria-describedby="setup-email-help"
+              aria-describedby={
+                emailError ? 'setup-email-error setup-email-help' : 'setup-email-help'
+              }
+              aria-invalid={emailError || undefined}
               required
               disabled={busy}
             />
+            {emailError && (
+              <span id="setup-email-error" className="inline-error" role="alert">
+                {EMAIL_ADDRESS_HINT}
+              </span>
+            )}
             <span id="setup-email-help">This is your sign-in name. No email is sent.</span>
           </div>
           <div>

@@ -11,6 +11,7 @@ import { generatePayloadCookie } from 'payload/shared'
 
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { hasRegisteredUsers } from '../lib/firstUserBootstrap'
+import { EMAIL_ADDRESS_HINT, parseRecipientEmail } from '../lib/emailAddress'
 import { linkIsLoopback } from '../lib/emailLinkBase'
 import { parseSchoolName } from '../lib/schoolName'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../lib/schoolAddress'
@@ -45,6 +46,9 @@ export function parseSetupBody(raw: unknown) {
   if (typeof name !== 'string' || !name.trim()) throw new APIError('Enter your name.', 400)
   if (typeof email !== 'string' || !email.trim())
     throw new APIError('Enter your email address.', 400)
+  // Payload's own email check would refuse it later with a message the page cannot use.
+  const address = parseRecipientEmail(email)
+  if (!address) throw new APIError(EMAIL_ADDRESS_HINT, 400)
   if (typeof password !== 'string' || !password.trim() || password.length < 8) {
     throw new APIError('Use at least 8 characters for the password.', 400)
   }
@@ -57,7 +61,7 @@ export function parseSetupBody(raw: unknown) {
     aresSchoolCode,
     onlineSchool,
     schoolAddress: schoolAddress && !linkIsLoopback(schoolAddress) ? schoolAddress : null,
-    userData: { name: name.trim(), email: email.trim(), password },
+    userData: { name: name.trim(), email: address, password },
   }
 }
 
