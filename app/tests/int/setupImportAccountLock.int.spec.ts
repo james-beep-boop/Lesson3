@@ -104,4 +104,5 @@ it('leaves the administrator free to sign in and save while the setup import is 
     vi.unstubAllEnvs()
     await rm(dir, { recursive: true, force: true })
   }
-})
+  // A whole setup import (review, write, prepare): 4 s locally, more on CI's shared runners.
+}, 60_000)
