@@ -1773,6 +1773,8 @@ keeps its existing copies and login. Set the school to Online again to resume ba
 
 The school backup login uses `curl` and rclone with the chunker backend.
 
+New off-site copies leave out Notes for later because the notes can contain learners' names.
+
 For a browser restore on the Online school server, press **Choose a backup**, select a copy marked
 **Kenya Lessons (off-site)** and follow the same password and date steps as for USB. The school
 server reads its locked recovery key from the disk backup folder. From a terminal as the backup

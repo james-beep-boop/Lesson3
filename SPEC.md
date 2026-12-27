@@ -2935,11 +2935,13 @@ dates and charts come later.
   it watches), hosted Sentry deferred (external data flow). `docs/OPS.md` → "Error tracking" is canonical
   for the state and the reasoning.
 - **Automated, encrypted backups** (Postgres dumps and supporting files); snapshot before migrations.
+  Copies sent to `backups.kenyalessons.org` leave out the rows in Notes for later and its child
+  tables because notes can contain learners' names.
   Supporting files live in the `supporting-files` directory of the app's named volume at
   `ARTIFACT_CACHE_DIR`. The database and its file directory stay paired during a staged restore,
   swap and undo. Each destination has a `files/` pool alongside the backup streams. Each distinct
   supporting file is encrypted with `age` to the backup's recipients and stored at
-  `files/<plaintext-sha256>.age`. The outer encrypted archive keeps its existing name and holds
+  `files/<plaintext-sha256>.age`. The outer encrypted archive holds
   `database.dump` and `supporting-files-v1.tsv` (stored name, plaintext size and SHA-256). It is
   accompanied by a plain `<backup name>.files` containing only the required hashes and a
   `<backup name>.files.sha256` to detect damage to that list. Each pool records its recipient set.

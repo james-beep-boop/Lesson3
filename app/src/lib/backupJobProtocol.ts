@@ -152,6 +152,13 @@ export function isBackupId(id: string): boolean {
   return !!fields && fields[0] === id && fields[3].length <= 247 && !id.includes('..')
 }
 
+// Match scripts/lib/backup-common.sh, including copies downloaded to disk or USB.
+export function backupWithoutNotes(path: string): boolean {
+  const filename = path.slice(path.lastIndexOf('/') + 1)
+  const suffix = /-\d{8}T\d{6}Z(.*)$/.exec(filename)?.[1]
+  return suffix !== undefined && /^(?:-(?:weekly|monthly))?-without-notes\.dump\.age$/.test(suffix)
+}
+
 export function backupDate(id: string, zone: 'kenya' | 'utc' = 'kenya') {
   const at = backupInstant(id)
   const date = new Date(at)

@@ -24,6 +24,7 @@ trap cleanup EXIT
 # The tables a current schema has that the gate looks at, plus one it only reports.
 ALL_TABLES=$'lesson_bundle_versions\nlesson_plans\nmessages\nsubject_grades\nsubjects\nusers'
 FULL_COUNTS=$'lesson_bundle_versions 9\nlesson_plans 3\nmessages 0\nsubject_grades 4\nsubjects 2\nusers 12'
+NOTES_NOTICE='Notes for later are kept only at the school, so they are not in this copy.'
 INSTALLED=$'20260608_024132_initial\n20260608_145602_lesson_entities\n20260608_224715_bundle_versioning'
 # The storage key the stubbed database gives a database name (the same function is in the stub).
 stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
@@ -291,6 +292,7 @@ if [[ "${1:-}" == --offsite-store ]]; then
   OFFSITE_TEST_ID="$id" run '' --offsite --from "daily/$name" --discard-check || EXIT=$?
   check 'the chunked copy from the store passes the restore drill' passed
   check 'the downloaded archive reaches pg_restore' called 'PGDMP custom-format bytes'
+  check 'the store copy reports that it omits Notes for later' has "$NOTES_NOTICE"
   [[ "$fail" == 0 ]]
   exit 0
 fi
@@ -313,6 +315,33 @@ prepare_case
 run_case "$ALL_TABLES" "$FULL_COUNTS"
 check "full backup passes" passed
 check "full backup prints no NOTE" lacks 'NOTE'
+check "full backup does not claim notes are missing" lacks "$NOTES_NOTICE"
+
+for label in without-notes weekly-without-notes monthly-without-notes; do
+  prepare_case
+  marked="$SANDBOX/lesson3-20261020T030000Z-$label.dump.age"
+  cp "$SANDBOX/backup.dump.age" "$marked"
+  run '' --local-file "$marked"
+  check "a downloaded $label copy restores" passed
+  check "a downloaded $label copy reports the omission before restore" \
+    has "$NOTES_NOTICE"$'\nrestore-db: using local file'
+  check "a downloaded $label copy includes the omission in its result" \
+    has "whole-schema row-count check, not a row-by-row comparison against live."$'\n'"$NOTES_NOTICE"
+done
+
+prepare_case
+marked="$SANDBOX/lesson3-20261020T030000Z-without-notes.dump.age"
+cp "$SANDBOX/backup.dump.age" "$marked"
+DBS="lesson3 lesson3_incoming_*" run '2026-10-20' --local-file "$marked" --into lesson3 --force-prod
+check "live restore of a downloaded off-site copy succeeds" passed
+check "live confirmation mentions missing notes" has "$NOTES_NOTICE"$'\n'"Type the backup's date"
+check "live result mentions missing notes" has "$NOTES_NOTICE"$'\nrestore-db: now sign in'
+
+prepare_case
+lookalike="$SANDBOX/lesson3-20261020T030000Z-premigrate-20261019T120000Z-without-notes.dump.age"
+cp "$SANDBOX/backup.dump.age" "$lookalike"
+run '' --local-file "$lookalike"
+check "a premigrate label ending in without-notes still describes a full backup" lacks "$NOTES_NOTICE"
 
 # Supporting files must match the dump and are restored to the drill database's directory.
 prepare_case

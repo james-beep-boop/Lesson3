@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BackupJobsPanel } from '../../src/components/Manage/BackupJobsPanel'
 
@@ -26,4 +26,66 @@ it('loads recent backup jobs when the browser has no AbortSignal.any', async () 
   expect(fetch).toHaveBeenCalledWith('/api/backup-control/recent', {
     signal: expect.objectContaining({ aborted: false }),
   })
+})
+
+const notesNotice = 'Notes for later are kept only at the school, so they are not in this copy.'
+const marked = 'lesson3-20261227T030000Z-without-notes.dump.age'
+const unmarked = 'lesson3-20261226T030000Z.dump.age'
+const json = (body: object) => ({ ok: true, json: async () => body })
+
+it('warns before restoring a marked copy, including one downloaded to USB', async () => {
+  const backups = [
+    { id: `offsite/daily/${marked}`, place: 'offsite', at: '2026-12-27T03:00:00Z' },
+    { id: `usb/daily/${marked}`, place: 'usb', at: '2026-12-27T03:00:00Z' },
+    { id: `offsite/daily/${unmarked}`, place: 'offsite', at: '2026-12-26T03:00:00Z' },
+  ].map((backup) => ({ ...backup, bytes: 100, stream: 'daily' }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.endsWith('/recent') ? json({ jobs: [] }) : json({ result: 'listed', backups }),
+    ),
+  )
+  render(<BackupJobsPanel usb={false} />)
+  await screen.findByText('No backup jobs yet.')
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a backup' }))
+  const picker = await screen.findByRole('combobox', { name: 'Backup' })
+  const confirm = () => fireEvent.click(screen.getByRole('button', { name: 'Restore this backup' }))
+
+  confirm()
+  expect(screen.getByText(notesNotice)).toBeTruthy()
+  fireEvent.change(picker, { target: { value: backups[1].id } })
+  confirm()
+  expect(screen.getByText(notesNotice)).toBeTruthy()
+  fireEvent.change(picker, { target: { value: backups[2].id } })
+  confirm()
+  expect(screen.queryByText(notesNotice)).toBeNull()
+})
+
+it.each([
+  ['restore', `disk/daily/${marked}`, true],
+  ['restore', `offsite/daily/${unmarked}`, false],
+  ['restore', `disk/premigrate/lesson3-20261228T030000Z-premigrate-${marked}`, false],
+  ['resume', 'a'.repeat(32), true],
+])('reports whether the completed %s restored a copy without notes', async (job, target, warns) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      json({
+        jobs: [],
+        restore: {
+          receipt: {
+            job,
+            target,
+            at: '2026-12-27T05:00:00Z',
+            actor: 'School administrator',
+            result: 'restore-finished',
+          },
+          journal: job === 'resume' ? { state: 'provisional', notesOmitted: true } : null,
+        },
+      }),
+    ),
+  )
+  render(<BackupJobsPanel usb={false} />)
+  await screen.findByText(/The recovery step finished/)
+  expect(Boolean(screen.queryByText(notesNotice))).toBe(warns)
 })
