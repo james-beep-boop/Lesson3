@@ -4,6 +4,7 @@ import type { Payload } from 'payload'
 
 import type { CompareGroup } from '@/generator/htmlDiffCache'
 import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
+import { CURATION_APPROVAL_LABEL } from '@/lib/curationApproval'
 import { changeSummary, groupAnchorId } from '@/lib/compareGroups'
 import { docSectionId } from '@/lib/lessonAnchors'
 import { relId } from '@/lib/relId'
@@ -42,7 +43,7 @@ function panesOf(g: CompareGroup): { old: string | null; new: string | null } {
 }
 
 type ComparedVersion = Parameters<typeof releaseVersionLabel>[0] &
-  Parameters<typeof versionRoundNote>[1]
+  Parameters<typeof versionRoundNote>[1] & { curationApprovedAt?: string | null }
 
 export type CompareSearchParams = Promise<{ from?: string | string[]; to?: string | string[] }>
 
@@ -122,6 +123,7 @@ export async function renderComparePage({
       releaseVersionLabel(v),
       versionRoundNote(series, v, parent.round),
       v.id === officialId ? 'Official' : null,
+      v.curationApprovedAt ? CURATION_APPROVAL_LABEL : null,
     ]
       .filter(Boolean)
       .join(' · ')

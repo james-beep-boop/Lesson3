@@ -240,6 +240,9 @@ export interface LessonPlan {
  */
 export interface LessonBundleVersion {
   id: number;
+  curationApprovedAt?: string | null;
+  curationApprovedBy?: (number | null) | User;
+  curationDecision?: string | null;
   setupFileDate?: string | null;
   uid?: string | null;
   releaseFingerprint?: string | null;
@@ -613,6 +616,9 @@ export interface Deck {
  */
 export interface DeckVersion {
   id: number;
+  curationApprovedAt?: string | null;
+  curationApprovedBy?: (number | null) | User;
+  curationDecision?: string | null;
   aresReleaseDate?: string | null;
   setupFileDate?: string | null;
   uid?: string | null;
@@ -1720,6 +1726,9 @@ export interface LessonPlansSelect<T extends boolean = true> {
  * via the `definition` "lesson-bundle-versions_select".
  */
 export interface LessonBundleVersionsSelect<T extends boolean = true> {
+  curationApprovedAt?: T;
+  curationApprovedBy?: T;
+  curationDecision?: T;
   setupFileDate?: T;
   uid?: T;
   releaseFingerprint?: T;
@@ -1973,6 +1982,9 @@ export interface DecksSelect<T extends boolean = true> {
  * via the `definition` "deck-versions_select".
  */
 export interface DeckVersionsSelect<T extends boolean = true> {
+  curationApprovedAt?: T;
+  curationApprovedBy?: T;
+  curationDecision?: T;
   aresReleaseDate?: T;
   setupFileDate?: T;
   uid?: T;

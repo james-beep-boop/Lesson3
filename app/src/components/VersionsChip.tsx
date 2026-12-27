@@ -26,6 +26,8 @@ import { useRouter } from 'next/navigation'
 
 import { formatDay } from '@/lib/formatDate'
 import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
+import { curationApproverName } from '@/lib/curationApproval'
+import CurationApprovalLabel from './CurationApprovalLabel'
 import FavoriteToggle from './FavoriteToggle'
 import Modal from './Modal'
 import { sortVersionsOfficialFirst } from '@/lib/versionsOrder'
@@ -38,6 +40,8 @@ interface PanelVersion {
   replacedAt?: string | null
   releaseFingerprint?: string | null
   aresReleaseDate?: string | null
+  curationApprovedAt?: string | null
+  curationApprovedBy?: { name?: string | null } | number | null
   createdAt?: string | null
   author?: { name?: string | null } | number | null
 }
@@ -82,7 +86,7 @@ export default function VersionsChip({
       const vRes = await fetch(
         `/api/lesson-bundle-versions?where[lessonPlan][equals]=${planId}&depth=1&pagination=false` +
           `&select[semver]=true&select[createdAt]=true&select[author]=true&select[releaseFingerprint]=true&select[aresReleaseDate]=true` +
-          `&select[round]=true&select[replacedAt]=true`,
+          `&select[round]=true&select[replacedAt]=true&select[curationApprovedAt]=true&select[curationApprovedBy]=true`,
         { credentials: 'same-origin' },
       )
       if (!vRes.ok) throw new Error(`versions fetch failed (${vRes.status})`)
@@ -185,6 +189,9 @@ export default function VersionsChip({
                       <span className="vp-semver">
                         {releaseVersionLabel(v)}
                         {isOfficial && <span className="official-tag"> · Official</span>}
+                        {v.curationApprovedAt && (
+                          <CurationApprovalLabel approver={curationApproverName(v)} />
+                        )}
                         {roundNote && <span> · {roundNote}</span>}
                         {isCurrent && <span className="vp-current-tag"> · viewing</span>}
                       </span>

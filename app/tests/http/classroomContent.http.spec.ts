@@ -7,7 +7,7 @@ import type { DeckCheckPosition } from '../../src/decks'
 import { readDeckAids, readDeckSpec, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
-import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
+import { ARES_RELEASE_CONTEXT, RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint'
 import { consumeRateLimit } from '../../src/lib/rateLimit'
@@ -22,7 +22,13 @@ import {
   withKey,
 } from '../helpers/classroomKeyWire'
 import { drizzleOf } from '../helpers/db'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createUserVerified,
+  deleteUserFixture,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { HTTP_BASE, login, url } from '../helpers/httpWire'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
@@ -31,6 +37,7 @@ const ROOT = '/api/v1/classroom'
 const raw = { ...withAresIds(pilotBundle), FINAL_EXPLANATION: {}, SUMMARY_TABLE: {} }
 const unitId = raw.META.unitId
 const lessonId = raw.LESSONS[0]!.lessonId
+const releaseDate = '2026-12-21'
 const withoutDeck = raw.LESSONS[1]!.lessonId
 const docPath = (id = unitId, doc = 'lessonSequence', query = '?format=docx') =>
   `${ROOT}/units/${id}/documents/${doc}${query}`
@@ -69,8 +76,14 @@ async function planVersion(semver: string, imported: boolean, sourceVersion?: nu
       semver,
       sourceVersion,
       author: imported ? undefined : fx.users.editor.id,
+      ...forgedApproval(),
     } as never,
-    context: imported ? { [RELEASE_FINGERPRINT_CONTEXT]: releaseFingerprint(input) } : {},
+    context: imported
+      ? {
+          [RELEASE_FINGERPRINT_CONTEXT]: releaseFingerprint(input),
+          [ARES_RELEASE_CONTEXT]: { date: releaseDate },
+        }
+      : {},
   })
 }
 
@@ -126,7 +139,13 @@ async function expectError(path: string, status: number, error: string, token = 
   expect(await res.json()).toEqual({ error })
 }
 
-type VersionEntry = { version: string; tag: string; matchesAresRelease: boolean }
+type VersionEntry = {
+  version: string
+  tag: string
+  matchesAresRelease: boolean
+  approvedByCuration: boolean
+  aresRelease: { fingerprint: string; date: string | null } | null
+}
 type Unit = {
   unitId: string
   lessonPlan: VersionEntry & { documents: string[] }
@@ -204,13 +223,24 @@ async function waitForFile(path: string, token = teacher) {
 it('prepares a cold document and aids ZIP, then serves all file types with the listed ETag', async () => {
   const { unit, presentation } = await current()
   expect(unit).toMatchObject({ subject: fx.subject.name, grade: fx.subjectGrade.grade })
-  expect(unit.lessonPlan).toMatchObject({ version: official.semver, matchesAresRelease: true })
+  expect(official.curationApprovedAt).toBeFalsy()
+  expect(unit.lessonPlan).toMatchObject({
+    version: official.semver,
+    matchesAresRelease: true,
+    approvedByCuration: false,
+    aresRelease: { fingerprint: official.releaseFingerprint, date: releaseDate },
+  })
   expect(unit.lessonPlan.documents).toContain('lessonSequence')
   expect(unit.lessonPlan.documents).not.toContain('finalExplanation')
   expect(unit.lessons.find((lesson) => lesson.lessonId === withoutDeck)?.presentation).toBeNull()
   expect(presentation).toMatchObject({
     version: '1.0.0',
     matchesAresRelease: true,
+    approvedByCuration: false,
+    aresRelease: {
+      fingerprint: deckVersion.releaseFingerprint,
+      date: deckVersion.aresReleaseDate ?? null,
+    },
     hasAids: true,
   })
 
@@ -252,7 +282,7 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
         sourceVersion: deckVersion.id,
         author: imported ? undefined : fx.users.editor.id,
         spec: storeDeckSpec(raw),
-        ...(imported ? storeDeckAids(aids) : {}),
+        ...(imported ? { ...storeDeckAids(aids), aresReleaseDate: releaseDate } : {}),
       } as never,
       context: imported ? { [DECK_IMPORT_CONTENT]: { raw, aids } } : {},
     })
@@ -306,7 +336,7 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
   expect(changed.presentation?.tag).not.toBe(before.presentation?.tag)
 
   await planVersion('3.0.0', true, official.id)
-  await deckCopy('2.0.0', true)
+  const importedDeck = await deckCopy('2.0.0', true)
   await pointPlan(official.id)
   await pointDeck(deckVersion.id)
   const waiting = await current()
@@ -320,6 +350,15 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
     tag: before.presentation?.tag,
     matchesAresRelease: false,
   })
+  await pointDeck(importedDeck.id)
+  try {
+    expect((await current()).presentation?.aresRelease).toEqual({
+      fingerprint: importedDeck.releaseFingerprint,
+      date: releaseDate,
+    })
+  } finally {
+    await pointDeck(deckVersion.id)
+  }
 })
 
 it('returns only the caller’s own favorite notes, at the Official positions', async () => {
@@ -541,5 +580,234 @@ it('answers 503 with a retry time when the existing export budget is used up', a
       sql`DELETE FROM rate_limit_counters WHERE bucket_key = ${`export:${id}`}`,
     )
     await pointPlan(official.id)
+  }
+})
+
+function forgedApproval() {
+  return {
+    curationApprovedAt: '2026-12-01T00:00:00.000Z',
+    curationApprovedBy: fx.users.siteAdmin.id,
+    curationDecision: 'Forged',
+  }
+}
+
+const versionPost = (
+  path: string,
+  token?: string,
+  data?: { approvedByCuration: boolean; decision?: string },
+) =>
+  fetch(url(path), {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `JWT ${token}` } : {}),
+      ...(data ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: data ? JSON.stringify(data) : undefined,
+  })
+
+it('records and revokes school approval for either Official version, including on the kept list', async () => {
+  const local = await planVersion('3.0.13', false, official.id)
+  const localDeck = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '3.0.14',
+      author: fx.users.editor.id,
+      sourceVersion: deckVersion.id,
+      spec: deckVersion.spec,
+      ...forgedApproval(),
+    },
+  })
+  const subjectAdmin = await login(fx.users.subjectAdmin.email, fx.password)
+  const decision = '2026-12-27, decision 14'
+  const set = { approvedByCuration: true, decision }
+  const remove = { approvedByCuration: false }
+  const key = withKey(await makeClassroomKey(admin))
+  const cases = [
+    {
+      collection: 'lesson-bundle-versions',
+      candidate: local,
+      original: official,
+      point: pointPlan,
+    },
+    { collection: 'deck-versions', candidate: localDeck, original: deckVersion, point: pointDeck },
+  ] as const
+  try {
+    for (const { collection, candidate, original, point } of cases) {
+      const base = `/api/${collection}/${candidate.id}`
+      const approval = `${base}/curation-approval`
+      const promote = `${base}/make-official`
+      expect(candidate.curationApprovedAt).toBeFalsy()
+      expect(candidate.curationApprovedBy).toBeFalsy()
+      expect(candidate.curationDecision).toBeFalsy()
+      for (const data of [set, remove]) {
+        expect((await versionPost(approval, undefined, data)).status).toBe(401)
+        for (const token of [teacher, editing, subjectAdmin]) {
+          expect((await versionPost(approval, token, data)).status).toBe(403)
+        }
+        expect((await send('POST', approval, key, data)).status).toBe(403)
+        const missing = `/api/${collection}/2147483647/curation-approval`
+        expect((await versionPost(missing, admin, data)).status).toBe(404)
+      }
+      expect((await versionPost(approval, admin, set)).status).toBe(409)
+      expect((await versionPost(promote, undefined, set)).status).toBe(401)
+      for (const token of [teacher, editing, subjectAdmin]) {
+        expect((await versionPost(promote, token, set)).status).toBe(403)
+      }
+      expect((await send('POST', promote, key, set)).status).toBe(403)
+      const missingPromotion = `/api/${collection}/2147483647/make-official`
+      expect((await versionPost(missingPromotion, admin, set)).status).toBe(404)
+      const response = await versionPost(promote, subjectAdmin)
+      expect(response.status, await response.clone().text()).toBe(200)
+
+      const entry = async () => {
+        const { unit, presentation } = await current()
+        return collection === 'deck-versions' ? presentation : unit.lessonPlan
+      }
+      const unmarked = await entry()
+      expect(unmarked).toMatchObject({
+        version: candidate.semver,
+        matchesAresRelease: false,
+        approvedByCuration: false,
+        aresRelease: null,
+      })
+
+      const add = await versionPost(approval, admin, set)
+      expect(add.status, await add.clone().text()).toBe(200)
+      expect(await entry()).toMatchObject({ tag: unmarked?.tag, approvedByCuration: true })
+      const systemRead = () => fx.payload.findByID({ collection, id: candidate.id, depth: 0 })
+      const marked = await systemRead()
+      expect(marked.curationApprovedAt).toBeTruthy()
+      expect(marked.curationApprovedBy).toBe(fx.users.siteAdmin.id)
+      expect(marked.curationDecision).toBe(decision)
+      const teacherRead = await read(`${base}?depth=1`)
+      expect(teacherRead.status).toBe(200)
+      expect(await teacherRead.json()).not.toHaveProperty('curationApprovedBy')
+
+      // A trusted ordinary Payload update cannot remove or overwrite the mark either.
+      await fx.payload.update({
+        collection,
+        id: candidate.id,
+        data: { curationApprovedAt: null, curationApprovedBy: null, curationDecision: 'Forged' },
+      })
+      expect(await systemRead()).toMatchObject({
+        curationApprovedAt: marked.curationApprovedAt,
+        curationApprovedBy: fx.users.siteAdmin.id,
+        curationDecision: decision,
+      })
+
+      const removed = await versionPost(approval, admin, remove)
+      expect(removed.status, await removed.clone().text()).toBe(200)
+      expect(await entry()).toMatchObject({ tag: unmarked?.tag, approvedByCuration: false })
+      const cleared = await systemRead()
+      expect(cleared.curationApprovedAt).toBeFalsy()
+      expect(cleared.curationApprovedBy).toBeFalsy()
+      expect(cleared.curationDecision).toBeFalsy()
+
+      await point(original.id)
+      const invalidDecision = await versionPost(promote, admin, {
+        ...set,
+        decision: 'a'.repeat(121),
+      })
+      expect(invalidDecision.status).toBe(400)
+      expect((await entry())?.version).toBe(original.semver)
+      const both = await versionPost(promote, admin, set)
+      expect(both.status, await both.clone().text()).toBe(200)
+      expect(await entry()).toMatchObject({ version: candidate.semver, approvedByCuration: true })
+
+      // The ARES version cannot be promoted with this tick. Even though the pointer write came
+      // first, the refused approval rolls back that write too.
+      const refused = await versionPost(
+        `/api/${collection}/${original.id}/make-official`,
+        admin,
+        set,
+      )
+      expect(refused.status).toBe(409)
+      expect(await entry()).toMatchObject({ version: candidate.semver, approvedByCuration: true })
+      await point(original.id)
+    }
+  } finally {
+    await pointPlan(official.id)
+    await pointDeck(deckVersion.id)
+    await removeClassroomKeys(fx.payload)
+  }
+})
+
+it('restores approval with the same version and keeps it after its approver is deleted', async () => {
+  const approver = await createUserVerified(fx.payload, {
+    name: `${MARK}curation approver`,
+    email: `${MARK}curation-approver@example.test`,
+    password: fx.password,
+    roles: ['siteAdmin'],
+  })
+  const token = await login(approver.email, fx.password)
+  const local = await planVersion('3.0.15', false, official.id)
+  const localDeck = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '3.0.16',
+      author: fx.users.editor.id,
+      sourceVersion: deckVersion.id,
+      spec: deckVersion.spec,
+    },
+  })
+  const cases = [
+    {
+      collection: 'lesson-bundle-versions',
+      candidate: local,
+      original: official,
+      point: pointPlan,
+    },
+    { collection: 'deck-versions', candidate: localDeck, original: deckVersion, point: pointDeck },
+  ] as const
+  try {
+    for (const { collection, candidate, original, point } of cases) {
+      const base = `/api/${collection}/${candidate.id}`
+      const promoted = await versionPost(`${base}/make-official`, token, {
+        approvedByCuration: true,
+        decision: 'Committee decision 16',
+      })
+      expect(promoted.status, await promoted.clone().text()).toBe(200)
+      const find = () => fx.payload.findByID({ collection, id: candidate.id, depth: 0 })
+      const marked = await find()
+      expect(marked.curationApprovedBy).toBe(approver.id)
+      await point(original.id)
+
+      const deleted = await fetch(url(base), {
+        method: 'DELETE',
+        headers: { Authorization: `JWT ${admin}` },
+      })
+      expect(deleted.status, await deleted.clone().text()).toBe(200)
+      const held = await read('/api/recently-deleted', admin)
+      expect(held.status).toBe(200)
+      const entry = (await held.json()).items.find(
+        (item: { kind: string; version: string }) =>
+          item.kind === collection && item.version === candidate.semver,
+      )
+      expect(entry).toBeDefined()
+      const restored = await versionPost(`/api/recently-deleted/${entry.id}/restore`, admin)
+      expect(restored.status, await restored.clone().text()).toBe(200)
+      expect(await find()).toMatchObject({
+        curationApprovedAt: marked.curationApprovedAt,
+        curationApprovedBy: approver.id,
+        curationDecision: 'Committee decision 16',
+      })
+    }
+    await deleteUserFixture(fx.payload, approver.id)
+    for (const { collection, candidate, point } of cases) {
+      const restored = await fx.payload.findByID({ collection, id: candidate.id, depth: 0 })
+      expect(restored.curationApprovedAt).toBeTruthy()
+      expect(restored.curationApprovedBy).toBeFalsy()
+      await point(candidate.id)
+    }
+    const { unit, presentation } = await current()
+    expect(unit.lessonPlan.approvedByCuration).toBe(true)
+    expect(presentation?.approvedByCuration).toBe(true)
+  } finally {
+    await pointPlan(official.id)
+    await pointDeck(deckVersion.id)
   }
 })

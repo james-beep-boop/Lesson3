@@ -7,8 +7,8 @@ teacher's own notes (section 6, issue 1093) and notes for later (section 6a, iss
 answers issue 1080 and follows the agreed design discussed in issue 1040.
 
 Classroom Navigator and Content Manager (this repository, "Lesson3") run on the same school server.
-Teachers sign in once, with their Content Manager account. Classroom Navigator reads Official lesson
-content from Content Manager when it needs it and keeps no copies or accounts of its own.
+Teachers sign in once, with their Content Manager account. Classroom Navigator keeps its own ARES
+lessons and reads eligible Official versions from Content Manager (section 5).
 
 Every address below starts with `/api/v1/classroom/` unless it says otherwise. `v1` is part of the
 contract: Lesson3 covers these addresses with tests and changes them only with notice to Classroom
@@ -20,7 +20,7 @@ Navigator, by adding a `v2` beside `v1`.
 | --- | --- | --- |
 | Staff accounts and sign-in | Owns them: staff list, passwords, approval, roles, password reset | Uses Content Manager's sign-in; keeps no passwords |
 | Students | Never sees them | Owns them, with permanent student IDs |
-| Lesson content | Owns it, who may edit it, and which version is Official | Reads the Official content |
+| Lesson content | Owns it, who may edit it, and which version is Official | Uses an eligible Official version or keeps its ARES copy (section 5) |
 | Uploads of new ARES releases | Owns them | Nothing |
 | Classes and teaching | Nothing | Classes, class lists, certifications, PRE/POST tests and results |
 | Backups | Its own data | Its own data |
@@ -29,9 +29,10 @@ Navigator, by adding a `v2` beside `v1`.
 ## 2. Words and numbers
 
 - **Official.** Each lesson plan and each presentation has exactly one Official version at every
-  school. Classroom Navigator always shows the school's Official version. There is no other "master"
-  version. When an upload brings a new ARES release, the Site administrator confirms on the upload
-  review which versions become Official.
+  school. Content Manager shows that version by default. Classroom Navigator uses it when it matches
+  the latest ARES release at the school or carries the school's curation approval (section 5).
+  When an upload brings a new ARES release, the Site administrator confirms on the upload review
+  which versions become Official.
 - **Version numbers** follow Semantic Versioning (`MAJOR.MINOR.PATCH`). An ARES upload starts at
   `1.0.0`; a teacher's saved edit adds to the last number (`1.0.0` → `1.0.1`); a new ARES release
   either starts again at `1.0.0` ("Replace") or takes the next major (`2.0.0`, "Add as a new
@@ -167,6 +168,10 @@ apps keep the same, renewed sign-in.
 
 ## 5. Reading lesson content
 
+For each lesson plan and presentation, Classroom Navigator shows the version from Content Manager
+when `matchesAresRelease` or `approvedByCuration` is `true`. Otherwise, it keeps the ARES version
+it already has. The endpoints still report and serve the school's Official versions.
+
 ### 5.1 Who can read
 
 - **The signed-in person** (cookie, as in 4.3): sees exactly what they see in Content Manager. For
@@ -198,6 +203,8 @@ GET /api/v1/classroom/current
         "version": "2.0.0",
         "tag": "\"lp-4f2a91c0\"",
         "matchesAresRelease": true,
+        "approvedByCuration": false,
+        "aresRelease": { "fingerprint": "ares-content-v1:sha256:…", "date": "2026-12-21" },
         "documents": ["lessonSequence", "compactTeacherGuide", "summaryTable", "studentSummaryTable", "finalExplanation", "teacherKey"]
       },
       "lessons": [
@@ -209,6 +216,8 @@ GET /api/v1/classroom/current
             "version": "1.0.0",
             "tag": "\"pr-9b01de77\"",
             "matchesAresRelease": false,
+            "approvedByCuration": true,
+            "aresRelease": null,
             "ready": true,
             "hasAids": true,
             "checks": [
@@ -231,6 +240,12 @@ GET /api/v1/classroom/current
   release fingerprint and has not been replaced. It is `false` for a local edit, an Official version
   without a release fingerprint, or when a newer import is waiting. Content Manager only knows about
   releases uploaded at this school.
+- `approvedByCuration` is `true` when the Official version is marked **Approved by the curation
+  committee** by a Site administrator, and `false` otherwise. Setting or removing the mark takes
+  effect on the next read.
+- `aresRelease` is an object with the stored ARES `fingerprint` and `date` for an Official version
+  with ARES release provenance. `date` is a calendar date (`YYYY-MM-DD`) or `null` when unknown.
+  `aresRelease` is `null` for local versions and old imports without a stored fingerprint.
 - Units and lessons without permanent ARES IDs are omitted.
 - `presentation` is `null` for a lesson with no Official presentation.
 - `hasAids` is `true` for every presentation: a lesson without handouts still has its teacher notes.
@@ -284,7 +299,8 @@ are removed when space runs short and renamed when Content Manager's output chan
 
 A Teacher with editing access keeps their own notes by editing a presentation's speaker notes, saving
 a new version and starring it as their **favorite** (one favorite per presentation per person).
-Classroom Navigator shows the **Official** deck and, beside it, that teacher's notes.
+Classroom Navigator can show the teacher's notes beside the **Official** deck when it uses that
+deck under the rule in section 5.
 
 ```
 GET /api/v1/classroom/lessons/{lessonId}/my-notes
@@ -527,8 +543,8 @@ one-time code for each (Manage → Users → Add people). No placeholder IDs are
    the staff list (section 8).
 3. Add **Connect to Content Manager** (section 7) and keep the key on the server only.
 4. Read lesson content only through section 5, by unit and lesson ID, using the tags to stay current.
-5. Show the Official deck, the check positions, and the signed-in teacher's own notes beside it
-   (section 6).
+5. When showing the Official deck under the rule in section 5, show the check positions and the
+   signed-in teacher's own notes beside it (section 6).
 6. Mark `docs/LESSON3_READ_INTEGRATION_PROPOSAL.md` in its repository as replaced by this document.
 7. Add **Note for later** on the presentation screen, hold notes until they are sent, and send them
    with section 6a, after step 4 is in place.

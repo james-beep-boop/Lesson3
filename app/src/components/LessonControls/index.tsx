@@ -42,7 +42,7 @@ import {
   useFormModified,
 } from '@payloadcms/ui'
 
-import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
+import { isEditorFor, isSiteAdmin, isSubjectAdminFor, staffUser, toId } from '../../access'
 import FavoriteToggle from '../FavoriteToggle'
 import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { canDeleteVersionDoc } from '../../access/versioning'
@@ -103,6 +103,8 @@ import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './
 import { initialCollapseActions } from './initialCollapse'
 import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
 import CompareToOfficialLink, { compareToOfficialHref } from '../CompareToOfficialLink'
+import CurationApprovalLabel from '../CurationApprovalLabel'
+import { CURATION_APPROVAL_LABEL } from '../../lib/curationApproval'
 import { useMakeOfficial } from '../useMakeOfficial'
 import {
   focusField,
@@ -167,6 +169,7 @@ export default function LessonControls({
   draftCombineSuggestion = null,
   draftFieldLabels,
   roundNote = null,
+  imported = false,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
   flags?: SystemFlags
@@ -180,6 +183,7 @@ export default function LessonControls({
   draftFieldLabels?: Readonly<Record<string, string>>
   /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
   roundNote?: string | null
+  imported?: boolean
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
@@ -731,11 +735,17 @@ export default function LessonControls({
   // Make Official for a presentation version (issue 740), the lesson page's own logic for plans.
   // On success the bar's pointer is set here: the effect above does not re-run for the same id, and
   // the refresh brings the server-rendered version picker up to date.
+  const canApprove = isSiteAdmin(staffUser(user))
+  const sourceApproval = versions.find((version) => version.id === Number(id))
   const promotion = useMakeOfficial({
     series,
     versionId: id ?? '',
-    onDone: () => {
-      if (parentId != null) setOfficialPointer({ planId: parentId, versionId: Number(id) })
+    canApprove,
+    imported,
+    showClassroomNotice: !canApprove && Boolean(flags?.classroomManager),
+    onDone: (promoted) => {
+      if (promoted && parentId != null)
+        setOfficialPointer({ planId: parentId, versionId: Number(id) })
       router.refresh()
     },
   })
@@ -1459,6 +1469,9 @@ export default function LessonControls({
                 {sourceIsOfficial ? 'Official version' : 'Not Official'}
               </span>
             )}
+            {sourceApproval?.curationApprovedAt && (
+              <CurationApprovalLabel approver={sourceApproval.curationApprover} />
+            )}
             {!recoveryWarning && indicator}
           </div>
         </div>
@@ -1552,6 +1565,8 @@ export default function LessonControls({
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
                       {versionLabels.get(version.id)}
+                      {version.id === officialVersionId ? ' · Official' : ''}
+                      {version.curationApprovedAt ? ` · ${CURATION_APPROVAL_LABEL}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1677,6 +1692,20 @@ export default function LessonControls({
               {promotion.busy ? 'Updating…' : 'Make Official'}
             </Button>
           )}
+          {isDeck && canApprove && !archived && sourceIsOfficial === true && (
+            <Button
+              buttonStyle="secondary"
+              size="small"
+              disabled={promotion.busy || busy || (editing && modified)}
+              onClick={() =>
+                void promotion.changeApproval(Boolean(sourceApproval?.curationApprovedAt))
+              }
+            >
+              {sourceApproval?.curationApprovedAt
+                ? 'Remove curation approval'
+                : 'Add curation approval'}
+            </Button>
+          )}
           {!editing && canDelete && (
             <Button buttonStyle="error" size="small" onClick={onDelete} disabled={saving}>
               Delete
@@ -1768,11 +1797,13 @@ export default function LessonControls({
           onClose={() => setSaveBox(null)}
         />
       )}
+      {isDeck && promotion.confirmation}
       {historyOpen && (
         <VersionHistory
           versions={versions}
           labels={versionLabels}
           currentId={Number(id)}
+          officialId={officialVersionId}
           href={(versionId) =>
             editVersionHref({
               collection,

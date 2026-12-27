@@ -243,4 +243,29 @@ describe('version authority after a lock wait', () => {
     },
     30_000,
   )
+
+  it('refuses curation approval after the caller loses Site Administrator access while waiting', async () => {
+    const { user, jwt } = await caller()
+    let pending!: Promise<Response>
+    await whileLockHeld(
+      fx.payload,
+      sql`SELECT id FROM lesson_bundle_versions WHERE id = ${fx.version.id} FOR UPDATE`,
+      async () => {
+        pending = fetch(url(`/api/lesson-bundle-versions/${fx.version.id}/curation-approval`), {
+          method: 'POST',
+          headers: jsonHeaders(jwt),
+          body: JSON.stringify({ approvedByCuration: true }),
+        })
+        expect(await stillPendingAfterWindow(pending)).toBe(true)
+        await revoke(user.id, 'demoted')
+      },
+    )
+    expect((await pending).status).toBe(403)
+    const row = await fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: fx.version.id,
+      depth: 0,
+    })
+    expect(row.curationApprovedAt).toBeFalsy()
+  }, 30_000)
 })

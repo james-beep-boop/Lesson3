@@ -26,10 +26,12 @@ import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import {
   nextVersionEndpoint,
   promoteVersionEndpoint,
+  curationApprovalEndpoint,
   saveVersionEndpoint,
 } from '../endpoints/versionEdit'
 import { changedSlideFields, savedChangeFields } from '../fields/savedChange'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
+import { curationApprovalFields, protectCurationApproval } from '../fields/curationApproval'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { holdBeforeDelete, requireCompleteDelete } from '../hooks/deletedItems'
@@ -90,7 +92,12 @@ export const DeckVersions: CollectionConfig = {
         return data
       },
     ],
-    beforeChange: [enforceVersionImmutable, recordPlanLessonTitle, stampDeckAncestry],
+    beforeChange: [
+      enforceVersionImmutable,
+      protectCurationApproval,
+      recordPlanLessonTitle,
+      stampDeckAncestry,
+    ],
     // ⚑ The same delete race as plans (`decks.official_version_id` is ON DELETE SET NULL). The lock and
     // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
     beforeDelete: [
@@ -118,10 +125,12 @@ export const DeckVersions: CollectionConfig = {
     }),
     nextVersionEndpoint(deckSeries),
     promoteVersionEndpoint(deckSeries),
+    curationApprovalEndpoint(deckSeries),
     deckSlidePreviewEndpoint,
     savedDeckSlidePreviewEndpoint,
   ],
   fields: [
+    ...curationApprovalFields,
     {
       name: 'aresReleaseDate',
       type: 'text',

@@ -254,6 +254,7 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
         officialChangedFrom: _officialChangedFrom,
         officialChangedBy: _officialChangedBy,
         author: _author,
+        curationApprovedBy: _curationApprovedBy,
         sourceVersion: _sourceVersion,
         mergedFrom: _mergedFrom,
         ...data
@@ -267,6 +268,7 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
     await db.execute(sql`
       UPDATE lesson_bundle_versions SET
         author_id = (SELECT id FROM users WHERE id = ${relId(doc.author)}),
+        curation_approved_by_id = (SELECT id FROM users WHERE id = ${relId(doc.curationApprovedBy)}),
         source_version_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.sourceVersion ?? null}),
         merged_from_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.mergedFrom ?? null})
       WHERE id = ${doc.id}
@@ -276,6 +278,7 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
     await db.execute(sql`
       UPDATE deck_versions SET
         author_id = (SELECT id FROM users WHERE id = ${relId(doc.author)}),
+        curation_approved_by_id = (SELECT id FROM users WHERE id = ${relId(doc.curationApprovedBy)}),
         source_version_id = (SELECT id FROM deck_versions WHERE id = ${doc.sourceVersion ?? null})
       WHERE id = ${doc.id}
     `)
