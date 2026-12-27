@@ -1,9 +1,11 @@
-import { rm } from 'node:fs/promises'
+import { readdir, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { SUPPORTING_DOCUMENT_ID } from '@/fields/supportingDocumentId'
 import { relId } from '@/lib/relId'
+import { poolDb, rowsOf } from '@/lib/txDb'
 import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import type { SupportingFile } from '@/payload-types'
@@ -243,4 +245,42 @@ export async function removeRolledBackFiles(payload: Payload, written: string[])
       payload.logger.error({ err, filename }, 'Could not remove a rolled-back supporting file')
     })
   }
+}
+
+/** The names `SupportingFiles` gives every stored file: a random UUID and the extension. */
+const storedName = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\.[a-z\d]+)?$/
+
+/**
+ * Remove the files an import wrote before the server stopped (issue 1324). PostgreSQL rolled back
+ * their rows, but the process that would have called `removeRolledBackFiles` is gone, and a new import
+ * writes every file again under new names.
+ *
+ * ⚑ Call it only at start-up, when no import is running: a running import's files have no committed
+ * row either. A file goes only if it was written after the stopped import was queued (`since`) and
+ * neither a live record nor one in Recently deleted names it.
+ */
+export async function removeAbandonedFiles(payload: Payload, since: number) {
+  const directory = storageDirectory(payload)
+  const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [] // nothing was ever stored
+    throw error
+  })
+  const written: string[] = []
+  for (const name of names) {
+    if (storedName.test(name) && (await stat(join(directory, name))).mtimeMs >= since)
+      written.push(name)
+  }
+  if (!written.length) return
+  const inUse = new Set(
+    rowsOf(
+      await poolDb(payload).execute(sql`
+        SELECT filename FROM supporting_files WHERE filename IS NOT NULL
+        UNION ALL SELECT filename FROM recently_deleted_files
+      `),
+    ).map(({ filename }) => filename),
+  )
+  await removeRolledBackFiles(
+    payload,
+    written.filter((name) => !inUse.has(name)),
+  )
 }

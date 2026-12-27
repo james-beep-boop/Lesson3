@@ -1,25 +1,35 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq } from 'payload'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { setupStepsEndpoints } from '../../src/endpoints/setupSteps'
 import { runSetupImport, setupZip, type SetupImport } from '../../src/ingest/schoolSetup/run'
 import { recoverInterruptedJobs } from '../../src/jobs/interruptedJobs'
+import { supportingFilePath } from '../../src/lib/deletedItems'
+import { relId } from '../../src/lib/relId'
 import { sqlIdList } from '../../src/lib/txDb'
 import { drizzleOf } from '../helpers/db'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  deckPrewarmsSince,
+  enqueuedKindsFor,
+  lastJobId,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 let fx: RoleFixture
 
-beforeAll(async () => {
+beforeEach(async () => {
   fx = await setupRoleFixture()
 }, 60_000)
 
-afterAll(async () => {
+afterEach(async () => {
   await fx?.teardown()
 })
 
@@ -58,7 +68,21 @@ const claim = (ids: (number | string)[]) =>
     where: { id: { in: ids } },
   })
 
-it('lets setup skip or start again after the server stopped during the import', async () => {
+const filePath = (name: string) => supportingFilePath(fx.payload, name)
+const storedNames = () =>
+  readdir(dirname(filePath('any'))).catch((error: NodeJS.ErrnoException): string[] => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+
+/** Run `test` for a school with one ZIP to import: a plan, a presentation and a handout. */
+async function withMaterials(
+  test: (materials: {
+    start: () => Promise<{ status: number; jobId: number }>
+    selectionOf: (jobId: number) => Promise<SetupImport>
+    imported: () => Promise<{ plans: number[]; decks: number[]; files: string[] }>
+  }) => Promise<void>,
+) {
   const { payload } = fx
   const original = await settings()
   const dir = await mkdtemp(join(tmpdir(), 'setup-interrupted-int-'))
@@ -69,90 +93,66 @@ it('lets setup skip or start again after the server stopped during the import', 
     release.plan.META.subject = fx.subject.name
     release.plan.META.grade = fx.subjectGrade.grade
     release.plan.META.titleDoc = `${MARK} interrupted setup`
+    const handout = await readFile(
+      new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url),
+    )
     await writeFile(
       join(dir, 'materials.zip'),
       await setupZipFixture(
         [
           { path: 'plan.json', data: release.plan, kind: 'lesson-plan' },
           { path: 'L01.spec.json', data: release[1].spec, kind: 'lesson-deck' },
+          {
+            path: `${release.plan.META.filePrefix}_StudentMaterials.pdf`,
+            data: handout,
+            kind: 'supporting-file',
+          },
         ],
         '2026-12-01',
       ),
     )
-    const versions = async () => {
-      const [plans, decks] = await Promise.all([
-        payload.find({
-          collection: 'lesson-bundle-versions',
-          where: { 'meta.unitId': { equals: release.plan.META.unitId } },
-        }),
-        payload.find({
-          collection: 'deck-versions',
-          where: { 'spec.lessonId': { equals: release[1].ids.lessonId } },
-        }),
-      ])
-      return { plans: plans.docs, decks: decks.docs }
-    }
     const { sources } = (await setup({ action: 'preview' })).data as unknown as {
       sources: { id: string }[]
     }
     const selected = sources.map(({ id }) => id).filter((id) => id !== 'installed')
     expect(selected).toHaveLength(1)
-    /** Check the ZIPs, then use them: the setup screen's "Start again". Returns the import job. */
-    const start = async () => {
-      const token = (await setup({ action: 'preview', selected })).data!.token
-      const { status } = await setup({ action: 'use', selected, token })
-      return { status, token, jobId: (await settings()).setupMaterialsJobId! }
-    }
-
-    const first = await start()
-    expect(first.status).toBe(202)
-    // The import gets as far as its last write before the commit, and the server stops.
-    const { input } = await payload.findByID({ collection: 'payload-jobs', id: first.jobId })
-    const { selection } = input as unknown as { selection: SetupImport }
-    await expect(
-      runSetupImport(await adminReq(), selection, undefined, async () => {
-        throw new Error('power cut')
-      }),
-    ).rejects.toThrow('power cut')
-    expect(await versions()).toEqual({ plans: [], decks: [] })
-    const phoneZip = setupZip(selection.ticket)
-    await mkdir(dirname(phoneZip), { recursive: true })
-    await writeFile(phoneZip, 'left by the dead process')
-    await claim([first.jobId])
-    expect(await setupState()).toBe('importing')
-    expect((await setup({ action: 'skip-materials' })).status).toBe(409)
-    expect((await start()).status).toBe(409)
-
-    await recoverInterruptedJobs(payload)
-
-    expect(await setupState()).toBe('importFailed')
-    expect(await payload.findByID({ collection: 'payload-jobs', id: first.jobId })).toMatchObject({
-      processing: false,
-      hasError: true,
-      error: { message: expect.stringContaining('Interrupted') },
+    await test({
+      /** Check the ZIPs, then use them: the setup screen's "Start again". */
+      start: async () => {
+        const token = (await setup({ action: 'preview', selected })).data!.token
+        const { status } = await setup({ action: 'use', selected, token })
+        return { status, jobId: (await settings()).setupMaterialsJobId! }
+      },
+      selectionOf: async (id) => {
+        const { input } = await payload.findByID({ collection: 'payload-jobs', id })
+        return (input as unknown as { selection: SetupImport }).selection
+      },
+      /** The versions and stored files this ZIP has given the school. */
+      imported: async () => {
+        const [plans, decks] = await Promise.all([
+          payload.find({
+            collection: 'lesson-bundle-versions',
+            where: { 'meta.unitId': { equals: release.plan.META.unitId } },
+            depth: 0,
+          }),
+          payload.find({
+            collection: 'deck-versions',
+            where: { 'spec.lessonId': { equals: release[1].ids.lessonId } },
+            depth: 0,
+          }),
+        ])
+        const files = await payload.find({
+          collection: 'supporting-files',
+          where: { lessonPlan: { equals: relId(plans.docs[0]?.lessonPlan) ?? 0 } },
+          depth: 0,
+        })
+        return {
+          plans: plans.docs.map(({ id }) => id),
+          decks: decks.docs.map(({ id }) => id),
+          files: files.docs.map(({ filename }) => filename!),
+        }
+      },
     })
-    await expect(readFile(phoneZip)).rejects.toMatchObject({ code: 'ENOENT' })
-    expect((await setup({ action: 'skip-materials' })).status).toBe(200)
-
-    const again = await start()
-    expect(again.status).toBe(202)
-    expect(again.jobId).not.toBe(first.jobId)
-    const run = await payload.jobs.run({ where: { id: { equals: again.jobId } } })
-    expect(run.jobStatus?.[again.jobId]?.status).toBe('success')
-    expect(await setupState()).toMatch(/^(preparing|ready)$/)
-    const { plans, decks } = await versions()
-    expect(plans).toMatchObject([{ semver: '1.0.0' }])
-    expect(decks).toMatchObject([{ semver: '1.0.0' }])
-    for (const [collection, version] of [
-      ['lesson-plans', plans[0].id],
-      ['decks', decks[0].id],
-    ] as const) {
-      const { totalDocs } = await payload.count({
-        collection,
-        where: { officialVersion: { equals: version } },
-      })
-      expect(totalDocs).toBe(1)
-    }
   } finally {
     vi.unstubAllEnvs()
     await payload.updateGlobal({
@@ -165,7 +165,159 @@ it('lets setup skip or start again after the server stopped during the import', 
     })
     await rm(dir, { recursive: true, force: true })
   }
-}, 120_000)
+}
+
+it(
+  'lets setup skip or start again after the server stopped during the import',
+  () =>
+    withMaterials(async ({ start, selectionOf, imported }) => {
+      const { payload } = fx
+      const before = await storedNames()
+      const newFiles = async () => (await storedNames()).filter((name) => !before.includes(name))
+
+      const first = await start()
+      expect(first.status).toBe(202)
+      const selection = await selectionOf(first.jobId)
+      // The import gets as far as its last write before the commit, and the server stops. An error
+      // rolls the database back in the same way, but it also tidies up the files; put them back.
+      const abandoned: [string, Buffer][] = []
+      await expect(
+        runSetupImport(await adminReq(), selection, undefined, async () => {
+          for (const name of await newFiles())
+            abandoned.push([name, await readFile(filePath(name))])
+          throw new Error('power cut')
+        }),
+      ).rejects.toThrow('power cut')
+      expect(abandoned).toHaveLength(1)
+      for (const [name, bytes] of abandoned) await writeFile(filePath(name), bytes)
+      const phoneZip = setupZip(selection.ticket)
+      await mkdir(dirname(phoneZip), { recursive: true })
+      await writeFile(phoneZip, 'left by the dead process')
+      await claim([first.jobId])
+      expect(await imported()).toEqual({ plans: [], decks: [], files: [] })
+      expect(await setupState()).toBe('importing')
+      expect((await setup({ action: 'skip-materials' })).status).toBe(409)
+      expect((await start()).status).toBe(409)
+
+      await recoverInterruptedJobs(payload)
+
+      expect(await setupState()).toBe('importFailed')
+      expect(await payload.findByID({ collection: 'payload-jobs', id: first.jobId })).toMatchObject(
+        {
+          processing: false,
+          hasError: true,
+          error: { message: expect.stringContaining('Interrupted') },
+        },
+      )
+      await expect(readFile(phoneZip)).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(await newFiles()).toEqual([])
+      expect((await setup({ action: 'skip-materials' })).status).toBe(200)
+
+      const again = await start()
+      expect(again.status).toBe(202)
+      expect(again.jobId).not.toBe(first.jobId)
+      const run = await payload.jobs.run({ where: { id: { equals: again.jobId } } })
+      expect(run.jobStatus?.[again.jobId]?.status).toBe('success')
+      expect(await setupState()).toMatch(/^(preparing|ready)$/)
+      const { plans, decks, files } = await imported()
+      expect([plans.length, decks.length, files.length]).toEqual([1, 1, 1])
+      expect(await newFiles()).toEqual(files)
+      for (const [collection, version] of [
+        ['lesson-plans', plans[0]],
+        ['decks', decks[0]],
+      ] as const) {
+        const { totalDocs } = await payload.count({
+          collection,
+          where: { officialVersion: { equals: version } },
+        })
+        expect(totalDocs).toBe(1)
+      }
+    }),
+  120_000,
+)
+
+it.each([
+  ['before any file preparation was queued', ['generateVersionArtifact', 'prewarmDeckArtifacts']],
+  ['before the presentation preparation was queued', ['prewarmDeckArtifacts']],
+])(
+  'finishes an import that was committed when the server stopped %s',
+  (_, notQueued) =>
+    withMaterials(async ({ start, selectionOf, imported }) => {
+      const { payload } = fx
+      const { jobId } = await start()
+      // As the job does it, but the process stops before the preparation is queued and saved.
+      await runSetupImport(
+        await adminReq(),
+        await selectionOf(jobId),
+        undefined,
+        async (setupPreparation, req) => {
+          if (!('installed' in setupPreparation)) return
+          await payload.updateGlobal({ slug: 'system-settings', data: { setupPreparation }, req })
+        },
+      )
+      await payload.db.deleteMany({
+        collection: 'payload-jobs',
+        where: { and: [{ id: { greater_than: jobId } }, { taskSlug: { in: notQueued } }] },
+      })
+      const installed = await imported()
+      expect([installed.plans.length, installed.decks.length]).toEqual([1, 1])
+      await claim([jobId])
+      const recoveredAt = await lastJobId(payload)
+
+      await recoverInterruptedJobs(payload)
+
+      expect(await setupState()).toBe('importing')
+      const run = await payload.jobs.run({ where: { id: { equals: jobId } } })
+      expect(run.jobStatus?.[jobId]?.status).toBe('success')
+      expect(await setupState()).toBe('preparing')
+      expect(await deckPrewarmsSince(payload, recoveredAt)).toContain(installed.decks[0])
+      expect(await enqueuedKindsFor(payload, installed.plans[0])).toEqual(new Set(['docx', 'pdf']))
+      expect(await imported()).toEqual(installed)
+    }),
+  120_000,
+)
+
+it('removes only the files a stopped import left without a record', async () => {
+  const { payload } = fx
+  const { id: jobId } = await payload.jobs.queue({
+    task: 'aresUpload',
+    input: { uploadId: 'gone', signature: 'none' },
+  })
+  const data = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+  const create = (title: string) =>
+    payload.create({
+      collection: 'supporting-files',
+      user: fx.users.siteAdmin,
+      data: { lessonPlan: fx.plan.id, title: `${MARK}${title}`, kind: 'quick-check' },
+      file: { name: 'worksheet.pdf', mimetype: 'application/pdf', data, size: data.length },
+    })
+  const live = await create('Live')
+  const held = await create('In Recently deleted')
+  await payload.delete({ collection: 'supporting-files', id: held.id, req: await adminReq() })
+  const pdf = `${randomUUID()}.pdf`
+  const picture = `${randomUUID()}.png`
+  const older = `${randomUUID()}.pdf`
+  const other = `${MARK}not-an-import.pdf`
+  try {
+    for (const name of [pdf, picture, older, other]) await writeFile(filePath(name), data)
+    const lastYear = new Date('2025-12-01')
+    await utimes(filePath(older), lastYear, lastYear)
+    await claim([jobId])
+
+    await recoverInterruptedJobs(payload)
+
+    const names = await storedNames()
+    expect(names).toEqual(expect.arrayContaining([live.filename, held.filename, older, other]))
+    expect(names).not.toContain(pdf)
+    expect(names).not.toContain(picture)
+  } finally {
+    for (const name of [pdf, picture, older, other]) await rm(filePath(name), { force: true })
+    await payload.db.deleteMany({
+      collection: 'payload-jobs',
+      where: { id: { equals: jobId } },
+    })
+  }
+}, 60_000)
 
 it('runs safe interrupted jobs again, fails the others, and leaves the rest alone', async () => {
   const { payload } = fx

@@ -17,13 +17,15 @@ import { rm } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload, TaskType } from 'payload'
 
+import { removeAbandonedFiles } from '../ingest/importSupportingFiles'
 import { setupZip, type SetupImport } from '../ingest/schoolSetup/run'
 import { poolDb, rowsOf } from '../lib/txDb'
 
 /** What to do with each task's interrupted job. The type makes a new task choose. */
 const AFTER_INTERRUPTION: Record<Exclude<TaskType, 'inline'>, 'run again' | 'fail'> = {
   // The Site Administrator decides: "Start again" checks the ZIPs afresh, or they skip. The import is
-  // one transaction, so an interrupted one left nothing in the database.
+  // one transaction, so an interrupted one left nothing in the database. The exception, an import that
+  // had already committed, is run again: see `committedImport` below.
   setupTeachingMaterials: 'fail',
   // The upload's state was in the dead process's memory, so there is nothing left to run.
   aresUpload: 'fail',
@@ -59,6 +61,11 @@ export async function recoverInterruptedJobs(payload: Payload): Promise<void> {
   const failTasks = Object.entries(AFTER_INTERRUPTION)
     .filter(([, action]) => action === 'fail')
     .map(([task]) => sql`${task}`)
+  // The import saves `setupPreparation` in its own transaction ("Use these" clears it), so once it is
+  // there the materials are installed. Failing that job would report them ready with their Word, PDF
+  // and PowerPoint files never queued. Run again, the job only does what was left.
+  const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+  const committedImport = (settings.setupPreparation && settings.setupMaterialsJobId) || 0
   const error = JSON.stringify({ message: 'Interrupted: the server stopped during this job' })
   const failed = rowsOf(
     await db.execute(sql`
@@ -66,9 +73,10 @@ export async function recoverInterruptedJobs(payload: Payload): Promise<void> {
       SET "processing" = false, "has_error" = true, "error" = ${error}::jsonb,
         "total_tried" = COALESCE("total_tried", 0) + 1, "updated_at" = now()
       WHERE ${interrupted}
-        AND ("task_slug" IN (${sql.join(failTasks, sql`, `)})
+        AND (("task_slug" IN (${sql.join(failTasks, sql`, `)}) AND "id" <> ${committedImport})
           OR COALESCE("total_tried", 0) + 1 >= ${MAX_TRIES})
-      RETURNING "id", "task_slug" AS "task", "input"
+      RETURNING "id", "task_slug" AS "task", "input",
+        extract(epoch FROM "created_at") * 1000 AS "queuedAt"
     `),
   )
   const released = rowsOf(
@@ -84,13 +92,16 @@ export async function recoverInterruptedJobs(payload: Payload): Promise<void> {
     { failed: failed.map(({ id, task }) => ({ id, task })), released },
     'Recovered jobs interrupted when the server stopped',
   )
-  // The dead import never reached its own clean-up of a ZIP sent from a phone, which can be large.
-  for (const { task, input } of failed) {
-    if (task !== 'setupTeachingMaterials') continue
+  // A dead import never reached its own clean-up. Its files can fill the disk before the next import:
+  // the documents and pictures it stored, and the ZIP sent from a phone.
+  for (const { task, input, queuedAt } of failed) {
+    if (task !== 'setupTeachingMaterials' && task !== 'aresUpload') continue
     try {
-      await rm(setupZip((input as { selection: SetupImport }).selection.ticket), { force: true })
+      await removeAbandonedFiles(payload, Number(queuedAt))
+      if (task === 'setupTeachingMaterials')
+        await rm(setupZip((input as { selection: SetupImport }).selection.ticket), { force: true })
     } catch (err) {
-      payload.logger.error({ err }, 'Could not remove the temporary school setup ZIP')
+      payload.logger.error({ err, task }, 'Could not remove the files of an interrupted import')
     }
   }
 }
