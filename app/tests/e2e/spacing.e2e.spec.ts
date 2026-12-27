@@ -511,7 +511,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
 
   await page.goto(`${BASE}/discuss`)
   await expect(page.getByRole('link', { name: 'Start a discussion' })).toBeVisible()
-  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
+  await expectHeadingGap(page, ':is(.school-name, .disc-notice)')
   await audit(page, 'Discussions list')
   await page.goto(`${BASE}/discuss/most-discussed`)
   await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
@@ -520,7 +520,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
   await audit(page, 'Most edited')
   await page.goto(`${BASE}/discuss/${topicId}`)
-  await expectHeadingGap(page, '.disc-post--opening')
+  await expectHeadingGap(page, '.disc-notice')
   await audit(page, 'Discussion topic')
   await page.getByRole('button', { name: 'More ▾' }).click()
   await expect(page.locator('.disc-moderation .share-menu')).toBeVisible()
@@ -533,7 +533,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await audit(page, 'Discussion reference picker')
 
   await page.goto(`${BASE}/messages`)
-  await expectHeadingGap(page, '.msg-section')
+  await expectHeadingGap(page, '.disc-notice')
   const message = page.locator('.msg', { hasText: `${MARK}Hello` })
   await expect(message).toBeVisible()
   await audit(page, 'Messages list')
@@ -541,7 +541,8 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await expect(message.locator('.msg-reply__body')).toBeVisible()
   await audit(page, 'Message reply')
   await page.getByRole('button', { name: 'New message' }).click()
-  await expectHeadingGap(page, '.msg-compose')
+  await expect(page.locator('.msg-compose')).toBeVisible()
+  await expectHeadingGap(page, '.disc-notice')
   await audit(page, 'Compose a message')
 
   // A Site administrator's short page (#856); the teacher's grid has its own test below.
@@ -571,7 +572,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await page.goto(`${BASE}${lessonPath}`)
   await expectHeadingGap(page, '.lesson-release-notice')
   await page.goto(`${BASE}/discuss`)
-  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
+  await expectHeadingGap(page, ':is(.school-name, .disc-notice)')
 })
 
 test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {
