@@ -191,9 +191,9 @@ async function probeArtifactCache(): Promise<SystemFact> {
 
 /**
  * ⚑ WHOLE MEGABYTES, AND "MB" WITH A 1024-BASED DIVISOR. Nobody reading this screen cares about exact
- * sizes (operator, 2026-08-21), so there is no decimal place and no unit negotiation: the cap is
- * 536,870,912 bytes, which every operating system displays as "512 MB", and a row reading "512 MiB"
- * invites "is that the 512 I configured?". Strictly these are mebibytes wearing the familiar label,
+ * sizes (operator, 2026-08-21), so there is no decimal place and no unit negotiation: the default cap is
+ * 8,589,934,592 bytes, which every operating system displays as "8 GB" and this row as "8192 MB", and a
+ * row reading "8 GiB" invites "is that the 8 GB I configured?". Strictly these are mebibytes wearing the familiar label,
  * which is the right trade for a figure whose only job is "roughly how full is it".
  *
  * The one guard is the floor: rounding alone would print "0 MB" for a small backup, which reads as a

@@ -1312,16 +1312,17 @@ Keep the source folder in place and unchanged until the command finishes.
 
 ## Temporary document storage
 
-The generated-file cache defaults to 512 MB. For a full grade, allow about **5 MB per Official
-presentation** for its PowerPoint and PDF together, plus space for the lesson plans' Word (DOCX) and
-PDF files. For 271 presentations, that is about 1,355 MB before the lesson plans and any extra room
-for other cached files.
+The generated-file cache defaults to 8 GB (8589934592 bytes). That keeps every prepared file for a
+full grade, which needs about 6.5 GB: the PowerPoint and PDF for each Official presentation, plus
+the lesson plans' Word (DOCX) and PDF files. A school with more grades should raise it.
 
 Check **Temporary document storage** in **Manage → Installation status** to see how much space is in use
 and whether background preparation has skipped files since the app started. To make more room,
-raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate the app container
-so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
-can replace older temporary copies.
+set `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes, for example `17179869184` for 16 GB)
+and recreate the app container so it reads the new setting. A `.env` made before this default
+changed still holds the old `ARTIFACT_CACHE_MAX_BYTES=536870912` (512 MB); change that line too.
+Teachers can still request files when the cache is full. Their downloads can replace older
+temporary copies.
 
 Some updates change how documents are made. When the app starts after such an update, it empties the
 prepared copies, because the old copies can no longer be used. It then prepares each Official lesson

@@ -32,8 +32,9 @@ import { positiveIntEnv } from '../lib/env'
 const CACHE_DIR = process.env.ARTIFACT_CACHE_DIR || path.join(process.cwd(), '.artifact-cache')
 
 // Fail fast on a malformed override rather than the old `Number(env) || default`, which would
-// silently ignore a typo and keep the 512 MB default (audit 2026-07-05, Codex #7).
-const MAX_BYTES = positiveIntEnv('ARTIFACT_CACHE_MAX_BYTES', 512 * 1024 * 1024) // 512 MB
+// silently ignore a typo and keep the default (audit 2026-07-05, Codex #7).
+// 8 GiB holds a full grade of prepared files (about 6.5 GB); see docs/OPS.md "Temporary document storage".
+const MAX_BYTES = positiveIntEnv('ARTIFACT_CACHE_MAX_BYTES', 8 * 1024 * 1024 * 1024) // 8 GiB
 const STALE_TMP_AGE_MS = 60 * 60 * 1000
 let staleTempCleanup: Promise<void> | null = null
 
