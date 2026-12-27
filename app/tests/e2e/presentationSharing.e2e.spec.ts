@@ -310,7 +310,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     const title = `${MARK}Slide 5 has a mistake`
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/discuss/new?deckVersion=${deckVersionId}`)
-    await expect(page.getByText("Please don't write students' names or ID numbers.")).toBeVisible()
+    await expect(page.getByText("Please don't write learners' names or ID numbers.")).toBeVisible()
     await page.getByLabel('Title').fill(title)
     await page.getByLabel('Post', { exact: true }).fill('The label points at the wrong part.')
     await page.getByLabel('Which slide?').selectOption('5')
@@ -362,7 +362,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       .click()
     await page.getByRole('button', { name: 'Note for later' }).click()
     const box = page.getByRole('dialog', { name: 'Note for later' })
-    await expect(box).toContainText("Please don't write students' names or ID numbers.")
+    await expect(box).toContainText("Please don't write learners' names or ID numbers.")
     await box.getByRole('button', { name: 'Too long', exact: true }).click()
     await box.getByLabel('Note', { exact: true }).fill(text)
     await box.getByRole('button', { name: 'Save', exact: true }).click()

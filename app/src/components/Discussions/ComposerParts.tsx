@@ -10,7 +10,7 @@ import type { ComposerPhase } from '@/lib/discussionComposer'
  * feedback agreement (issue 1192): keep it in every composer.
  */
 export const POST_HINT =
-  "Please don't write students' names or ID numbers. Plain text. Web links become clickable."
+  "Please don't write learners' names or ID numbers. Plain text. Web links become clickable."
 
 /** Post / Posting… / Try again, and the last attempt's message. Shared by both composers. */
 export function ComposerActions({

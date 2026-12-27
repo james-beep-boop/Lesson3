@@ -78,7 +78,10 @@ function NoteBox({
   return (
     <Modal title="Note for later" onClose={() => !sending && onClose()}>
       <div className="modal__form">
-        <p className="modal__body">{about}. Only you can see this note.</p>
+        <p className="modal__body">{about}.</p>
+        <p className="modal__body">
+          Only you can see these notes. They stay on this school&apos;s server.
+        </p>
         <div className="modal__tags" role="group" aria-label={`Tags (up to ${MAX_POST_TAGS})`}>
           <TagButtons tags={tags} onChange={setTags} disabled={locked} />
         </div>
@@ -94,7 +97,7 @@ function NoteBox({
             readOnly={locked}
           />
           <span id={`${textId}-hint`}>
-            Please don&apos;t write students&apos; names or ID numbers.
+            Please don&apos;t write learners&apos; names or ID numbers.
           </span>
         </div>
         {state.message && (

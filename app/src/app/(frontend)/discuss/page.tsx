@@ -1,3 +1,4 @@
+import SharingNotice from '@/components/Discussions/SharingNotice'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
@@ -66,6 +67,7 @@ export default async function DiscussionsPage({
         }
       />
       <SchoolName name={await schoolNameForRender(payload)} />
+      <SharingNotice />
       {!forumEnabled && (
         <p className="disc-notice" role="status">
           Discussions are switched off. You can redact posts and delete threads here.

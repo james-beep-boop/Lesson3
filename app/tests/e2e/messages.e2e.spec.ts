@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 
+import { expectSharingNotice } from '../helpers/sharingNotice'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
@@ -21,6 +22,7 @@ test.describe('Messages compose and reply', () => {
     try {
       await loginAs(sender, fx, 'teacher')
       await sender.goto(`${BASE}/messages`)
+      await expectSharingNotice(sender)
       await expect(sender.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
       await sender.getByRole('button', { name: 'New message' }).click()
       const to = sender.getByRole('combobox', { name: 'To', exact: true })
