@@ -38,6 +38,13 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import {
+  MAIN,
+  makeClassroomKey,
+  removeClassroomKeys,
+  send,
+  withKey,
+} from '../helpers/classroomKeyWire'
 import { login } from '../helpers/httpWire'
 import { drawnHandout } from '../helpers/drawnHandout'
 import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
@@ -331,6 +338,64 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   const pending = await uploadResponse<UploadReport>(response)
   expect(deckRow(pending).status).toBe('replace')
   expect((await importCheckedUpload(sendUpload('siteAdmin'), pending, choices)).status).toBe(400)
+})
+
+it('serves the Classroom Manager notes for a presentation without handouts only from the school server (issue 1315)', async () => {
+  const release = pilotV2Release()
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: {
+      title: `${MARK}Classroom notes only`,
+      subjectGrade: fx.subjectGrade.id,
+      aresUnitId: release.plan.META.unitId,
+      aresLessons: release.plan.LESSONS.map(({ lessonId }) => ({ lessonId })),
+    },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(release.plan),
+      title: `${MARK}Classroom notes only v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+
+  // First without a handout file, then with an empty handout list: neither has handouts. Each upload
+  // carries the spec's pictures, which the renderer needs to make the notes.
+  const { spec } = release[1]
+  const specZip = await deckUploadZip({ 1: spec }, {}, 'L01.zip')
+  await seedRealDeck(specZip, plan.id, 1)
+  const noHandouts = { aids: [], no_aid_reason: 'Students write in their books.' }
+  const zip = await JSZip.loadAsync(await specZip.arrayBuffer())
+  zip.file('L1.aids.json', JSON.stringify(noHandouts))
+  const emptyZip = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'L01.zip')
+  const path = `/api/v1/classroom/lessons/${release.plan.LESSONS[0]!.lessonId}/aids`
+  const admin = await login(fx.users.siteAdmin.email, fx.password)
+  const key = withKey(await makeClassroomKey(admin))
+  // The school server answers once the notes are ready; the public port refuses the school key.
+  const expectSchoolServerOnly = async () => {
+    await expect
+      .poll(async () => (await send('GET', path, key)).status, { timeout: 120_000, interval: 5000 })
+      .toBe(200)
+    const publicPort = await send('GET', path, key, undefined, MAIN)
+    expect(publicPort.status, publicPort.text).toBe(403)
+    expect(JSON.parse(publicPort.text)).toEqual({ error: 'not_from_server' })
+  }
+  try {
+    await expectSchoolServerOnly()
+    const emptied = await upload('siteAdmin', [emptyZip], plan.id, true)
+    expect(emptied.imported).toContain(deckRow(emptied).id)
+    await expectSchoolServerOnly()
+  } finally {
+    await removeClassroomKeys(fx.payload)
+  }
 })
 
 it('round-trips ARES drawings across uploads, a slide edit and an Official version change', async () => {
