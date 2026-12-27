@@ -241,6 +241,12 @@ describe('getting started over HTTP', () => {
           officialChangedBy: uploaderId,
           officialChangeSource: 'upload',
         })
+        // Prove this fixture would block the old lock before testing the wire response.
+        await expect(
+          drizzleOf(payload).execute(
+            sql`SELECT id FROM users WHERE id = ${uploaderId} FOR UPDATE NOWAIT`,
+          ),
+        ).rejects.toMatchObject({ cause: { code: '55P03' } })
         saving = post(action, 'siteAdmin')
         const response = await Promise.race([
           saving,
