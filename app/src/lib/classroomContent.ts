@@ -4,7 +4,9 @@ import type { PayloadRequest, Where } from 'payload'
 
 import { deckDownloadArtifacts } from '../decks/downloadArtifacts'
 import { deckBuildInputs, deckInputFields } from '../decks/renderVersion'
+import { artifactFolderMark } from '../generator/artifactCache'
 import { versionScope } from '../generator/exportArtifacts'
+import { GENERATOR_RENDER_VERSION } from '../generator/renderVersion'
 import { CLASSROOM_KEYS_SLUG } from './classroomManager'
 import {
   deckOnPlanVersion,
@@ -97,7 +99,7 @@ export async function readClassroomUnits(req: PayloadRequest, where?: Where) {
 type Unit = Awaited<ReturnType<typeof readClassroomUnits>>[number]
 
 /** The presentations this caller can read that have an Official version, each on its lesson. */
-async function officialDecks(req: PayloadRequest, units: Unit[], lessonId?: string) {
+export async function readOfficialDecks(req: PayloadRequest, units: Unit[], lessonId?: string) {
   if (!units.length) return []
   const byPlan = new Map(units.map((unit) => [unit.plan.id, unit]))
   const { docs: decks } = await req.payload.find({
@@ -122,7 +124,7 @@ async function officialDecks(req: PayloadRequest, units: Unit[], lessonId?: stri
   })
 }
 
-type OfficialDeck = Awaited<ReturnType<typeof officialDecks>>[number]
+type OfficialDeck = Awaited<ReturnType<typeof readOfficialDecks>>[number]
 
 /** ⚑ Whole presentations: at most {@link READ_AT_ONCE} of them, or a full grade fills the memory. */
 async function withDeckInputs<T extends OfficialDeck>(req: PayloadRequest, shown: T[]) {
@@ -147,7 +149,7 @@ async function withDeckInputs<T extends OfficialDeck>(req: PayloadRequest, shown
 
 /** One lesson's Official presentation, with everything its files are built from. */
 export const readClassroomDecks = async (req: PayloadRequest, units: Unit[], lessonId: string) =>
-  withDeckInputs(req, await officialDecks(req, units, lessonId))
+  withDeckInputs(req, await readOfficialDecks(req, units, lessonId))
 
 export async function classroomDeckArtifacts(
   req: PayloadRequest,
@@ -167,6 +169,40 @@ export async function classroomDeckArtifacts(
   }
 }
 
+/** Every table the list is made from. A version's other nested rows never change under its ID. */
+const LIST_TABLES = [
+  'lesson_plans',
+  'lesson_bundle_versions',
+  'lesson_bundle_versions_lessons',
+  'decks',
+  'deck_versions',
+  'deck_versions_aids',
+  'supporting_files',
+  'subject_grades',
+  'subjects',
+]
+
+/**
+ * A text that differs after any change to what the list is made from: the content, the prepared
+ * files, or how files are made. `xmin` is the transaction that last wrote a row, so a raw SQL write
+ * that leaves `updated_at` alone counts, and so does a commit that ends after a newer one.
+ */
+export async function classroomListMark(req: PayloadRequest): Promise<string> {
+  const tables = LIST_TABLES.map(
+    (table) => sql`(
+      SELECT md5(string_agg(concat_ws('.', id, xmin::text), ',' ORDER BY id))
+      FROM ${sql.identifier(table)}
+    )`,
+  )
+  const [content, files] = await Promise.all([
+    poolDb(req.payload).execute(
+      sql`SELECT jsonb_build_array(${sql.join(tables, sql`, `)}) AS mark`,
+    ),
+    artifactFolderMark(),
+  ])
+  return JSON.stringify([rowsOf(content)[0]!.mark, files, GENERATOR_RENDER_VERSION])
+}
+
 type DeckFiles = { tag: string; pptxKey: string; pdfKey: string }
 type KeptFiles = { inputs: string; files: DeckFiles }
 /**
@@ -178,8 +214,7 @@ const keptFiles = new Map<number, KeptFiles>()
 
 /**
  * What can change under a version ID or a lesson: a version's row and its handouts' rows (an upload
- * can add document IDs to both), and the lesson plan's stored pictures. `xmin` is the transaction
- * that last wrote a row, so raw SQL that leaves `updated_at` alone counts too.
+ * can add document IDs to both), and the lesson plan's stored pictures. `xmin` as above.
  */
 async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds: number[]) {
   const db = poolDb(req.payload)
@@ -211,11 +246,14 @@ async function deckInputMarks(req: PayloadRequest, versionIds: number[], planIds
 }
 
 /**
- * Every Official presentation the caller can read, with its tag and cache keys. Whole presentations
+ * The caller's Official presentations ({@link readOfficialDecks}), with their tags and cache keys. Whole presentations
  * are read only when something they are made from changed, a few at a time (issue 1326).
  */
-export async function readClassroomPresentations(req: PayloadRequest, units: Unit[]) {
-  const shown = await officialDecks(req, units)
+export async function readClassroomPresentations(req: PayloadRequest, shown: OfficialDeck[]) {
+  // A deleted presentation's entry goes too. Every caller sees the same list (contract 5.1); one who
+  // did not would only make the next caller read a presentation again.
+  const listed = new Set(shown.map(({ deck }) => deck.id))
+  for (const id of keptFiles.keys()) if (!listed.has(id)) keptFiles.delete(id)
   if (!shown.length) return []
   // ⚑ Marks first, contents after: a change in between is then kept under the old mark and read again.
   const marks = await deckInputMarks(

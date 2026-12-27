@@ -12,9 +12,17 @@ import { storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import { isolateArtifactCache } from '../helpers/offlineLinkExport'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
-vi.mock('../../src/lib/catalogueDeliverables', () => ({
-  readCatalogueDeliverables: async () => new Map(),
+// Called once for each list worked out, and once for each presentation in it.
+const { listed, preparedDeckChecks } = vi.hoisted(() => ({
+  listed: vi.fn(async () => new Map()),
+  preparedDeckChecks: vi.fn(),
 }))
+vi.mock('../../src/lib/catalogueDeliverables', () => ({ readCatalogueDeliverables: listed }))
+vi.mock('../../src/decks/renderVersion', async (load) => {
+  const real = await load<typeof import('../../src/decks/renderVersion')>()
+  preparedDeckChecks.mockImplementation(real.preparedDeckChecks)
+  return { ...real, preparedDeckChecks }
+})
 isolateArtifactCache()
 
 const LESSONS = 20
@@ -30,11 +38,11 @@ let pictureMark: string
 let pictureId: number
 /** The version IDs of each read of whole presentations. */
 let contentReads: number[][]
-let running: number
-let mostRunning: number
 /** Runs once, in the middle of the next read of whole presentations. */
 let duringRead: (() => void) | undefined
 let failNext: boolean
+/** A person with this ID may read only the first presentation. */
+const LIMITED = 9
 
 beforeEach(() => {
   // Every test has its own presentation IDs: the kept tags outlive a test.
@@ -44,19 +52,27 @@ beforeEach(() => {
   pictureMark = 'a'
   pictureId = 1
   contentReads = []
-  running = mostRunning = 0
   duringRead = undefined
   failNext = false
+  listed.mockClear()
+  preparedDeckChecks.mockClear()
 })
 let base = 0
 
-type Find = { collection: string; where: { and: [{ id: { in: number[] } }] } }
+type Find = {
+  collection: string
+  where: { and: [{ id: { in: number[] } }] }
+  req: { user: { id: number } }
+}
 const payload = {
   logger: { error: vi.fn(), warn: vi.fn() },
   db: {
     drizzle: {
       execute: async (query: SQL) => {
         const { sql, params } = new PgDialect().sqlToQuery(query)
+        if (sql.includes('jsonb_build_array')) {
+          return { rows: [{ mark: [versions, [...official], pictureMark] }] }
+        }
         if (sql.includes('FROM deck_versions v')) {
           return {
             rows: versions.filter(({ id }) => params.includes(id)).map((row) => ({ ...row })),
@@ -68,14 +84,11 @@ const payload = {
       },
     },
   },
-  find: async ({ collection, where }: Find) => {
+  find: async ({ collection, where, req }: Find) => {
     switch (collection) {
       case 'lesson-plans':
-        // The list's first read: a second list must not start before the first has ended.
-        mostRunning = Math.max(mostRunning, ++running)
         if (failNext) {
           failNext = false
-          running--
           throw new Error('The database went away')
         }
         return { docs: [{ id: 1, aresUnitId: 'U1', officialVersion: 2, subjectGrade: 9 }] }
@@ -94,13 +107,15 @@ const payload = {
         }
       case 'decks':
         return {
-          docs: numbers.map((n) => ({
-            id: base + n,
-            lessonPlan: 1,
-            lessonNumber: n,
-            substrandId: '1.2',
-            officialVersion: official.get(n),
-          })),
+          docs: [...official.keys()]
+            .filter((n) => req.user.id !== LIMITED || n === 1)
+            .map((n) => ({
+              id: base + n,
+              lessonPlan: 1,
+              lessonNumber: n,
+              substrandId: '1.2',
+              officialVersion: official.get(n),
+            })),
         }
       case 'deck-versions': {
         const ids = where.and[0].id.in
@@ -115,8 +130,6 @@ const payload = {
       case 'supporting-files':
         return { docs: [{ id: pictureId }] }
       case 'subject-grades':
-        // The list's last read of the database.
-        running--
         return { docs: [{ id: 9, grade: 10, subject: { name: 'Biology' } }] }
       default:
         throw new Error(`Unexpected read: ${collection}`)
@@ -124,8 +137,11 @@ const payload = {
   },
 }
 
-type Lesson = { lessonId: string; presentation: { version: string; tag: string } }
-async function ask(user: object | null = { collection: 'users', id: 1, _verified: true }) {
+type Lesson = {
+  lessonId: string
+  presentation: { version: string; tag: string; ready: boolean; checks: object[] | null }
+}
+async function ask(user: object | null) {
   const { classroomContentEndpoints } = await import('../../src/endpoints/classroomContent')
   const { CLASSROOM_CURRENT_PATH } = await import('../../src/lib/classroomManager')
   const { handler } = classroomContentEndpoints.find(({ path }) => path === CLASSROOM_CURRENT_PATH)!
@@ -136,23 +152,68 @@ async function ask(user: object | null = { collection: 'users', id: 1, _verified
     payload,
   } as unknown as PayloadRequest)
 }
-async function presentations() {
-  const response = await ask()
+const teacher = { collection: 'users', id: 1, _verified: true }
+async function presentations(user: object = teacher) {
+  const response = await ask(user)
   expect(response.status).toBe(200)
   const { units } = (await response.json()) as { units: { lessons: Lesson[] }[] }
   return units[0]!.lessons.map(({ presentation }) => presentation)
 }
 
-it('reads whole presentations a few at a time, once for five callers together', async () => {
-  const answers = await Promise.all(Array.from({ length: 5 }, presentations))
+it('works the list out once for five callers together, reading a few presentations at a time', async () => {
+  const people = [teacher, { ...teacher, id: 2, roles: ['siteAdmin'] }, teacher, teacher, teacher]
+  const answers = await Promise.all(people.map(presentations))
   expect(new Set(answers[0]!.map(({ tag }) => tag)).size).toBe(LESSONS)
   for (const answer of answers) expect(answer).toEqual(answers[0])
   expect(Math.max(...contentReads.map((ids) => ids.length))).toBeLessThanOrEqual(8)
   expect(contentReads.flat().sort()).toEqual(versions.map(({ id }) => id).sort())
-  expect(mostRunning).toBe(1)
-
   expect(await presentations()).toEqual(answers[0])
+
+  // One list, and one look at each presentation's prepared files, for all six calls.
+  expect(listed).toHaveBeenCalledTimes(1)
+  expect(preparedDeckChecks).toHaveBeenCalledTimes(LESSONS)
   expect(contentReads.flat()).toHaveLength(LESSONS)
+})
+
+it('never gives a caller the list of someone who may read more', async () => {
+  const limited = { ...teacher, id: LIMITED }
+  const [all, few] = await Promise.all([presentations(), presentations(limited)])
+  expect(all.filter(Boolean)).toHaveLength(LESSONS)
+  expect(few).toEqual([all[0], ...Array(LESSONS - 1).fill(null)])
+  expect(await presentations()).toEqual(all)
+})
+
+it('follows a file that is prepared or removed', async () => {
+  const { deleteArtifact, putArtifact } = await import('../../src/generator/artifactCache')
+  // Folder times move in steps of a few milliseconds; a real list takes longer than one.
+  const step = () => new Promise((resolve) => setTimeout(resolve, 20))
+  expect((await presentations())[0]).toMatchObject({ ready: false, checks: null })
+  const { pptxKey, pdfKey } = preparedDeckChecks.mock.calls[0]![1]
+  const checks = [{ cfuId: 'C1', slide: 13, pdfPage: 10 }]
+  await step()
+  await putArtifact(pptxKey, Buffer.from('slides'), Buffer.from(JSON.stringify(checks)))
+  await putArtifact(pdfKey, Buffer.from('pages'))
+  expect((await presentations())[0]).toMatchObject({ ready: true, checks })
+  await step()
+  await deleteArtifact(pdfKey)
+  expect((await presentations())[0]).toMatchObject({ ready: false, checks: null })
+  // The contents were read for the first list only.
+  expect(contentReads.flat()).toHaveLength(LESSONS)
+})
+
+it.each([
+  ['one presentation is deleted', [1]],
+  ['every presentation is deleted', numbers],
+])('forgets the kept tags when %s', async (_, gone) => {
+  await presentations()
+  const all = new Map(official)
+  gone.forEach((n) => official.delete(n))
+  expect((await presentations()).filter(Boolean)).toHaveLength(LESSONS - gone.length)
+  contentReads = []
+  // Only a forgotten presentation has to be read again when the same row is back.
+  official = all
+  expect((await presentations()).filter(Boolean)).toHaveLength(LESSONS)
+  expect(contentReads.flat().sort()).toEqual(gone.map((n) => base + n).sort())
 })
 
 it('answers a caller who is not signed in at once, and reads nothing for them', async () => {
@@ -205,7 +266,7 @@ it('leaves out a presentation whose version was replaced, though its tag was kep
 
 it('goes on to the next caller after a list fails', async () => {
   failNext = true
-  const [failed, next] = await Promise.allSettled([ask(), ask()])
+  const [failed, next] = await Promise.allSettled([ask(teacher), ask(teacher)])
   expect(failed.status).toBe('rejected')
   expect(next.status).toBe('fulfilled')
 })

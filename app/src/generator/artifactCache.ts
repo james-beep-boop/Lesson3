@@ -102,6 +102,19 @@ export async function hasArtifact(key: string): Promise<boolean> {
   }
 }
 
+/**
+ * Changes whenever a prepared file is stored or removed, by the app or by hand: every entry is made by
+ * a rename in this folder. Cheap, for a caller that keeps what it read here (issue 1326).
+ */
+export async function artifactFolderMark(): Promise<string> {
+  try {
+    return String((await fs.stat(CACHE_DIR, { bigint: true })).mtimeNs)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 'no folder'
+    throw err
+  }
+}
+
 // Metadata and the file share one atomic cache entry: [length (u32 LE), metadata, file bytes].
 // Only callers that write metadata under their cache key opt into decoding this header.
 const METADATA_LENGTH_BYTES = 4

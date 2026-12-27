@@ -15,12 +15,14 @@ import { latestExportFailureAt } from '../jobs/generateVersionArtifact'
 import { readCatalogueDeliverables } from '../lib/catalogueDeliverables'
 import {
   classroomDeckArtifacts,
+  classroomListMark,
   classroomPlanScopes,
   classroomPlanTag,
   matchingAresReleases,
   readClassroomDecks,
   readClassroomPresentations,
   readClassroomUnits,
+  readOfficialDecks,
 } from '../lib/classroomContent'
 import {
   CLASSROOM_AIDS_PATH,
@@ -90,18 +92,40 @@ async function rateLimit(req: PayloadRequest) {
   return ok ? null : busy(retryAfterSec)
 }
 
-// One list is made at a time (issue 1326). A caller that waited reads for itself what it may see, and
-// takes the kept tags the one before it worked out. Only the REST route loads this module.
-let lastList: Promise<unknown> = Promise.resolve()
+// One list is worked out at a time, and callers who may read the same plans and presentations share
+// it until something it is made from changes (issue 1326). Only the REST route loads this module.
+let lastTurn: Promise<unknown> = Promise.resolve()
+let keptList: { mark: string; units: Awaited<ReturnType<typeof listUnits>> } | undefined
+
 function current(req: PayloadRequest): Promise<Response> {
-  const list = lastList.then(() => makeList(req))
-  lastList = list.catch(() => {})
-  return list
+  const turn = lastTurn.then(async () => {
+    // ⚑ The mark first, the reads after: a change in between is then kept under the old mark, and the
+    // next caller works the list out again.
+    const content = await classroomListMark(req)
+    // The caller's own access-checked reads. Their IDs are part of the mark, so nobody is given a list
+    // of what someone else may read.
+    const units = await readClassroomUnits(req)
+    const shown = await readOfficialDecks(req, units)
+    const mark = JSON.stringify([
+      content,
+      units.map(({ plan, version }) => [plan.id, version.id]),
+      shown.map(({ deck }) => deck.id),
+    ])
+    if (keptList?.mark !== mark) {
+      keptList = { mark, units: await listUnits(req, units, shown) }
+    }
+    return json({ generatedAt: new Date().toISOString(), units: keptList.units }, 200, NO_STORE)
+  })
+  lastTurn = turn.catch(() => {})
+  return turn
 }
 
-async function makeList(req: PayloadRequest) {
-  const units = await readClassroomUnits(req)
-  const decks = await readClassroomPresentations(req, units)
+async function listUnits(
+  req: PayloadRequest,
+  units: Awaited<ReturnType<typeof readClassroomUnits>>,
+  shown: Awaited<ReturnType<typeof readOfficialDecks>>,
+) {
+  const decks = await readClassroomPresentations(req, shown)
   const gradeIds = distinctIds(units.map(({ plan }) => relId(plan.subjectGrade)))
   const [planScopes, documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
     classroomPlanScopes(
@@ -149,43 +173,35 @@ async function makeList(req: PayloadRequest) {
     ] as const
   }
   const presentations = new Map<string, Awaited<ReturnType<typeof presentationEntry>>[1]>()
-  // Bound the file reads when the school has hundreds of presentations. They are never kept: a file
-  // can be prepared or evicted at any time.
+  // Bound the file reads when the school has hundreds of presentations.
   const batchSize = 8
   for (let start = 0; start < decks.length; start += batchSize) {
     const batch = await Promise.all(decks.slice(start, start + batchSize).map(presentationEntry))
     for (const [lessonId, presentation] of batch) presentations.set(lessonId, presentation)
   }
-  return json(
-    {
-      generatedAt: new Date().toISOString(),
-      units: units.map(({ plan, version, unitId, lessons }) => {
-        const grade = gradesById.get(relId(plan.subjectGrade) ?? 0)
-        if (!grade || typeof grade.subject !== 'object') {
-          throw new Error(`Lesson plan ${plan.id} has no subject-grade`)
-        }
-        return {
-          unitId,
-          subject: grade.subject.name,
-          grade: grade.grade,
-          substrand: version.meta?.substrand_id ?? '',
-          title: version.title,
-          lessonPlan: {
-            version: version.semver,
-            tag: classroomPlanTag(planScopes.get(version.id)!),
-            matchesAresRelease: planReleases.has(version.id),
-            documents: documents.get(version.id) ?? [],
-          },
-          lessons: lessons.map((lesson) => ({
-            ...lesson,
-            presentation: presentations.get(lesson.lessonId) ?? null,
-          })),
-        }
-      }),
-    },
-    200,
-    NO_STORE,
-  )
+  return units.map(({ plan, version, unitId, lessons }) => {
+    const grade = gradesById.get(relId(plan.subjectGrade) ?? 0)
+    if (!grade || typeof grade.subject !== 'object') {
+      throw new Error(`Lesson plan ${plan.id} has no subject-grade`)
+    }
+    return {
+      unitId,
+      subject: grade.subject.name,
+      grade: grade.grade,
+      substrand: version.meta?.substrand_id ?? '',
+      title: version.title,
+      lessonPlan: {
+        version: version.semver,
+        tag: classroomPlanTag(planScopes.get(version.id)!),
+        matchesAresRelease: planReleases.has(version.id),
+        documents: documents.get(version.id) ?? [],
+      },
+      lessons: lessons.map((lesson) => ({
+        ...lesson,
+        presentation: presentations.get(lesson.lessonId) ?? null,
+      })),
+    }
+  })
 }
 
 async function stillOfficial(
