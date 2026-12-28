@@ -74,8 +74,7 @@ function saveToAccount(userId: number, remembered: Remembered, seen: ToursSeen) 
  * Which tour this page load shows, if any (issue 634). The teacher tour comes first, once per account;
  * the editing-access tour waits for a later page load, and then names every subject-grade it has not
  * been shown for. A tour counts as seen when the account or this browser remembers it (issue 730).
- * `undefined` on the server, where the browser's storage is unknown: nothing is drawn there, so the
- * administrator's checklist cannot show ahead of a tour that is due.
+ * `undefined` on the server, where the browser's storage is unknown: nothing is drawn there.
  */
 function dueTour(
   userId: number,
@@ -110,9 +109,11 @@ function markSeen(userId: number, due: NonNullable<Due>, remembered: Remembered)
 }
 
 /**
- * The welcome for a signed-in user (issues 634 and 642). Every user gets the teacher tour first, once per
- * account on any device (issue 730). An administrator's checklist (`checklist`, when one is due) follows it:
- * it waits until the tour closes, or shows at once when no tour is due. The two are never shown together.
+ * The welcome for a signed-in user (issues 634 and 642). Every user gets the teacher tour, once per account
+ * on any device (issue 730). An administrator's checklist (`checklist`, when one is due) comes before it
+ * (owner decision 2026-12-28, superseding issue 642's order): it welcomes them, and the tour covered it.
+ * The tour follows when the checklist is put off, or on the page its other button opens. The two are never
+ * shown together, and closing the checklist does not count the tour as seen.
  * The editing-access tour is for Teachers only; the layout never passes it to an administrator.
  *
  * A tour counts as seen once it is finished, skipped, left with Escape, or left by following a link inside
@@ -193,6 +194,9 @@ function Welcome({
     setDue(null)
   }
 
+  if (checklist) {
+    return <AdminWelcomeDialog name={user.name} welcome={checklist} onRemindLater={onRemindLater} />
+  }
   if (due) {
     return due.kind === 'teacher' ? (
       <Tour
@@ -208,7 +212,5 @@ function Welcome({
       <Tour steps={editingSteps(due.grants)} finishLabel={EDITING_FINISH} onClose={close} />
     )
   }
-  return checklist ? (
-    <AdminWelcomeDialog name={user.name} welcome={checklist} onRemindLater={onRemindLater} />
-  ) : null
+  return null
 }

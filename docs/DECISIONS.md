@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-28 (David, with Mark) — A new administrator sees the welcome window first, then the tour
+
+The welcome window ("Welcome to Content Manager, …!") now opens before the introduction tour. This supersedes the
+order in #642 (tour first, checklist once it closes). Mark's v1.28 image test found that the tour covered the window,
+so an administrator had to press **Skip tour** to reach it (coordination #297, F3). After **Remind me next time** the
+tour opens; after **Go to Manage** it opens there. Closing the welcome window never counts the tour as seen.
+
 ## 2026-12-26 (David, with Mark) — The Boresha Learning icon is in every header; the browser tab keeps the plain B (#1305)
 
 Mark chose the icon: a blue B wearing a green graduation cap with a gold tassel
