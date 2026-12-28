@@ -5,6 +5,7 @@ import {
   lessonKeysAt,
   type DocumentSnapshot,
 } from '../../lib/derivedLessonEffects'
+import { artRowMatches, pickNewestArt } from '../../decks/artMatch'
 import { relId } from '../../lib/relId'
 import type { SupportingFile } from '../../payload-types'
 
@@ -13,7 +14,10 @@ export type Pictures = ReadonlyMap<string, string>
 
 const none: Pictures = new Map()
 
-type StoredPicture = Pick<SupportingFile, 'title' | 'filename' | 'lessonNumber' | 'lessonKey'>
+type StoredPicture = Pick<
+  SupportingFile,
+  'id' | 'title' | 'filename' | 'lessonNumber' | 'lessonKey'
+>
 
 const read = async (url: string) => {
   const res = await fetch(url, { credentials: 'same-origin' })
@@ -25,9 +29,9 @@ const read = async (url: string) => {
  * decide who sees one. A picture not in the answer keeps its placeholder: one never uploaded, one
  * drawn by the builder or kept beside its files, or any the reader may not see.
  *
- * A picture is the lesson's as in a download (`findDeckPictures`): by its lesson key in the lesson
- * plan version, or by its lesson number when it has no key. `planVersion` is the one the editor was
- * opened with; without it, the plan's Official version.
+ * A picture is the lesson's, and is chosen as in a download (`findDeckPictures`, through `artRowMatches`
+ * and `pickNewestArt`): the newest matching row of each art id, and only that row's file is looked at.
+ * `planVersion` is the one the editor was opened with; without it, the plan's Official version.
  */
 export function usePictures(deck: unknown, planVersion: number | null): Pictures {
   const deckId = relId(deck)
@@ -66,14 +70,21 @@ export function usePictures(deck: unknown, planVersion: number | null): Pictures
         version,
         version.lessons!.findIndex(({ number }) => number === shown.lessonNumber),
       )
-      // Oldest first, so the newest of two files with one art id wins, as in a download.
+      const lesson = { lessonNumber: shown.lessonNumber, lessonKeys: keys }
+      const matching = files.docs.filter((row) => artRowMatches(row, lesson))
       setPictures(
         new Map(
-          files.docs.flatMap(({ title, filename, lessonNumber, lessonKey }) =>
-            filename && (lessonKey ? keys.includes(lessonKey) : lessonNumber === shown.lessonNumber)
-              ? [[title, `/api/supporting-files/file/${encodeURIComponent(filename)}`] as const]
-              : [],
-          ),
+          [...new Set(matching.map(({ title }) => title))].flatMap((artId) => {
+            const newest = pickNewestArt(matching.filter(({ title }) => title === artId))
+            return newest?.filename
+              ? [
+                  [
+                    artId,
+                    `/api/supporting-files/file/${encodeURIComponent(newest.filename)}`,
+                  ] as const,
+                ]
+              : []
+          }),
         ),
       )
     }

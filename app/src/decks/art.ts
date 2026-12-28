@@ -1,22 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { Payload, PayloadRequest, Where } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
-export const artWhere = ({ lessonPlan, lessonNumber, artId, lessonKeys }: DeckArtKey): Where => ({
-  and: [
-    { lessonPlan: { equals: lessonPlan } },
-    {
-      or: [
-        { and: [{ lessonNumber: { equals: lessonNumber } }, { lessonKey: { exists: false } }] },
-        ...(lessonKeys?.length
-          ? [{ and: [{ lessonKey: { in: lessonKeys } }, { lessonNumber: { exists: true } }] }]
-          : []),
-      ],
-    },
-    { kind: { equals: 'deck-art' } },
-    { title: { equals: artId } },
-  ],
-})
+import { artWhere, type DeckArtKey } from './artMatch'
+
+export { artWhere, type DeckArtKey }
 
 /** Resolve an art id in the supporting-file store for the deck's lesson. */
 export async function findDeckArt(
@@ -87,13 +75,6 @@ export async function removeReplacedDeckArt(
     }
   }
   return failed
-}
-
-export type DeckArtKey = {
-  lessonPlan: number
-  lessonNumber: number
-  artId: string
-  lessonKeys?: string[]
 }
 
 export async function readDeckArt(req: PayloadRequest, filename: string): Promise<Buffer | null> {

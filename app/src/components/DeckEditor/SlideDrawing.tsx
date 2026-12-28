@@ -31,7 +31,8 @@ const colourVars = (hex = PHASES[0]!.hex) => {
 function SlidePicture({ url, alt = '' }: { url?: string; alt?: string }) {
   const box = useRef<HTMLSpanElement>(null)
   const [inView, setInView] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // The address that could not be read. A new address is tried again, so a changed picture shows.
+  const [failedUrl, setFailedUrl] = useState<string>()
   useEffect(() => {
     if (!url || !box.current) return
     const observer = new IntersectionObserver((entries) => {
@@ -42,11 +43,11 @@ function SlidePicture({ url, alt = '' }: { url?: string; alt?: string }) {
     observer.observe(box.current)
     return () => observer.disconnect()
   }, [url])
-  if (url && inView && !failed) {
+  if (url && inView && url !== failedUrl) {
     return (
       // A stored file behind its own access rule, which Next's image service could not read.
       // eslint-disable-next-line @next/next/no-img-element
-      <img className="slide-editor__image" src={url} alt={alt} onError={() => setFailed(true)} />
+      <img className="slide-editor__image" src={url} alt={alt} onError={() => setFailedUrl(url)} />
     )
   }
   return (
