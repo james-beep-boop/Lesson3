@@ -13,6 +13,7 @@ import {
   type EditedView,
 } from './mostEdited'
 import { countedLessonKey } from './planChange'
+import { pushTo } from './pushTo'
 import { nairobiDay } from './termDates'
 import { sqlIdList } from './txDb'
 
@@ -113,13 +114,12 @@ export async function mostEditedCsv(
   const versions = plans.length
     ? await readPlanVersions(payload, sql`p."id" IN (${sqlIdList(plans)})`)
     : []
+  const versionsOf = new Map<number, PlanVersion[]>()
+  for (const version of versions) pushTo(versionsOf, version.plan, version)
   return csvText(
     MOST_EDITED_COLUMNS,
     rows.map((row) => {
-      const lesson = lessonOf(
-        row,
-        versions.filter(({ plan }) => plan === row.plan.id),
-      )
+      const lesson = lessonOf(row, versionsOf.get(row.plan.id) ?? [])
       return [
         school.name,
         school.code,

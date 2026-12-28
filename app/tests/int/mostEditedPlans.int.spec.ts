@@ -11,6 +11,7 @@ import { LessonBundleVersions } from '../../src/collections/LessonBundleVersions
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import type { SearchParams } from '../../src/lib/countedLists'
 import { listDeletedItems } from '../../src/lib/deletedItems'
+import { readEditedVersions } from '../../src/lib/editedVersions'
 import { EDITED_PLAN_PARTS, editedView, readMostEdited } from '../../src/lib/mostEdited'
 import { mostEditedCsv } from '../../src/lib/mostEditedCsv'
 import { relId } from '../../src/lib/relId'
@@ -487,17 +488,15 @@ describe('the counts', () => {
     expect((await first('teacher')).href).toBeNull()
     const { href, item, versions } = await first('editor')
     expect(href).toMatch(/^\/discuss\/most-edited\/versions\?plan=/)
-    // The query of `discuss/most-edited/versions/page.tsx`, which reads as the reader.
-    const { docs } = await payload.find({
-      collection: 'lesson-bundle-versions',
-      where: { id: { in: versions } },
-      select: { semver: true },
-      depth: 0,
-      pagination: false,
-      overrideAccess: false,
-      user: fx.users.editor,
-    })
-    expect(docs.map(({ semver }) => semver).sort()).toEqual(['1.0.1', '1.0.2', '1.0.3'])
+    // The read of `discuss/most-edited/versions/page.tsx`, which is as the reader.
+    const list = await readEditedVersions(
+      payload,
+      fx.users.editor,
+      EDITED_PLAN_PARTS.series,
+      versions,
+      1,
+    )
+    expect(list.versions.map(({ semver }) => semver).sort()).toEqual(['1.0.1', '1.0.2', '1.0.3'])
     // That page finds its row again by the row's own address.
     const again = await readMostEdited(
       payload,

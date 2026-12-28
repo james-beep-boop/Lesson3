@@ -26,6 +26,7 @@ import { DeckVersions } from '../../src/collections/DeckVersions'
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { SearchParams } from '../../src/lib/countedLists'
 import type { PostTag } from '../../src/lib/discussionText'
+import { readEditedVersions } from '../../src/lib/editedVersions'
 import { EDITED_SLIDES, editedView, readMostEdited } from '../../src/lib/mostEdited'
 import { mostEditedCsv } from '../../src/lib/mostEditedCsv'
 import { countQueries } from '../../src/lib/queryCount'
@@ -430,19 +431,15 @@ describe('who can open the versions behind a row', () => {
   const versionsAs = async (role: RoleKey) => {
     const { rows } = await read({}, role)
     const row = rows.find(({ item }) => item.release === firstImport && item.part === 3)!
-    return (
-      await payload.find({
-        collection: 'deck-versions',
-        // The query of `discuss/most-edited/versions/page.tsx`.
-        where: { id: { in: row.versions } },
-        sort: ['-createdAt', '-id'],
-        select: { semver: true },
-        depth: 0,
-        pagination: false,
-        overrideAccess: false,
-        user: fx.users[role],
-      })
-    ).docs.map(({ semver }) => semver)
+    // The read of `discuss/most-edited/versions/page.tsx`.
+    const { versions } = await readEditedVersions(
+      payload,
+      fx.users[role],
+      EDITED_SLIDES.series,
+      row.versions,
+      1,
+    )
+    return versions.map(({ semver }) => semver)
   }
 
   it('only a reader of them gets a link, and finds exactly the versions that changed the slide', async () => {

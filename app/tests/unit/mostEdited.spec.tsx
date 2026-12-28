@@ -13,6 +13,11 @@ vi.mock('next/navigation', () => ({
     throw new Error('not found')
   },
 }))
+// The rule for who may read a version needs the reader and the database, and no translations.
+vi.mock('payload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('payload')>()),
+  createLocalReq: async ({ user }: { user: object }, payload: object) => ({ user, payload }),
+}))
 vi.mock('../../src/lib/session', () => ({
   requireUser: async () => ({ payload: session.payload, user: session.user }),
 }))
@@ -96,8 +101,10 @@ function setup(
   planVersions: object[] = [plan],
 ) {
   const queries: string[] = []
-  const find = vi.fn(async ({ collection }: { collection: string }) => ({
-    docs: collection.endsWith('-versions') ? versions : [],
+  const find = vi.fn(async (_args: { collection: string }) => ({ docs: [] }))
+  /** The database's answer to which versions the reader can open. */
+  const findDistinct = vi.fn(async (_args: object) => ({
+    values: versions.map((version) => ({ id: (version as { id: number }).id })),
   }))
   session.user = user
   session.payload = {
@@ -105,10 +112,12 @@ function setup(
     findGlobal: async () => ({ features: { forumEnabled }, termCorrections: [] }),
     logger: { error: () => {} },
     db: {
+      findDistinct,
       drizzle: {
         execute: async (query: unknown) => {
           const { sql } = new PgDialect().sqlToQuery(query as never)
           queries.push(sql)
+          if (sql.includes('"author_name"')) return { rows: versions }
           // The other query reads the lesson plans' lessons.
           if (!sql.includes('"edits"')) return { rows: planVersions }
           return { rows: sql.includes('lesson_bundle_versions_changed_parts') ? planRows : rows }
@@ -116,7 +125,7 @@ function setup(
       },
     },
   }
-  return { payload: session.payload as never, queries, find }
+  return { payload: session.payload as never, queries, find, findDistinct }
 }
 const LESSONS = [{ lessonId: 'bio-10-1-3', number: 3, title: 'Root hair' }]
 const KEYS = ['ares:bio-10-1-3']
@@ -278,31 +287,77 @@ describe('the versions behind a row', () => {
   const version = {
     id: 41,
     semver: '1.0.3',
-    author: { id: 9, name: 'Wanjiru Otieno' },
-    createdAt: '2026-12-23T22:00:00Z',
-    changeTags: ['mistake', 'unclear'],
-    changeNote: 'The unit was wrong.',
+    author_id: 9,
+    author_name: 'Wanjiru Otieno',
+    saved_ms: String(Date.parse('2026-12-23T22:00:00Z')),
+    tags: ['mistake', 'unclear'],
+    change_note: 'The unit was wrong.',
+    total: '1',
   }
+  /** What the database is asked: which of `ids` this editor can open, by the version read rule. */
+  const readAsEditor = (collection: string, ids: number[]) =>
+    expect.objectContaining({
+      collection,
+      field: 'id',
+      where: {
+        and: [
+          { id: { in: ids } },
+          {
+            and: [
+              { replacedAt: { exists: false } },
+              { or: [{ id: { equals: 0 } }, { subjectGrade: { in: [2] } }] },
+            ],
+          },
+        ],
+      },
+    })
 
   it('lists each version with its reason and note, read as the reader', async () => {
-    const { find } = setup(editor, [row], [version])
+    const { find, findDistinct, queries } = setup(editor, [row], [version])
     const html = await versions(about)
     expect(html).toContain(LABEL)
     expect(html).toContain('<a href="/admin/collections/deck-versions/41">v1.0.3</a>')
-    for (const text of ['Wanjiru Otieno', 'Mistake, Unclear', 'The unit was wrong.'])
+    for (const text of ['Wanjiru Otieno', '24 Dec 2026', 'Mistake, Unclear', 'The unit was wrong.'])
       expect(html).toContain(`<td>${text}</td>`)
-    expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'deck-versions',
-        overrideAccess: false,
-        user: editor,
-        where: { id: { in: [41] } },
-      }),
+    expect(html).toContain('Showing 1 of 1 versions.')
+    expect(html).not.toContain('Versions pages')
+    expect(findDistinct.mock.calls).toEqual([[readAsEditor('deck-versions', [41])]])
+    // Never Payload's own read of a version, which assembles its whole content (issue 1362).
+    expect(find.mock.calls.map(([{ collection }]) => collection)).toEqual(['decks'])
+    expect(queries.at(-1)).not.toMatch(/spec|slides/)
+  })
+
+  it('has pages, whose links keep the row', async () => {
+    setup(editor, [row], [{ ...version, total: '120' }])
+    const html = await versions({ ...about, page: '2' })
+    expect(html).toContain('Showing 1 of 120 versions.')
+    expect(html).toContain('Page 2 of 3')
+    expect(html).toContain(`<a href="${VERSIONS}&amp;page=1">Previous</a>`)
+    expect(html).toContain(`<a href="${VERSIONS}&amp;page=3">Next</a>`)
+  })
+
+  it('names a deleted account, and an account without a name', async () => {
+    setup(
+      editor,
+      [row],
+      [
+        { ...version, author_id: null, author_name: null },
+        { ...version, id: 40, author_name: null },
+      ],
     )
+    const html = await versions(about)
+    expect(html).toContain('<td>Deleted User</td>')
+    expect(html).toContain('<td>User 9</td>')
+  })
+
+  it('lists nothing when the reader can open none of them', async () => {
+    const { queries } = setup(editor, [row], [])
+    expect(await versions(about)).toContain('Showing 0 of 0 versions.')
+    expect(queries.filter((query) => query.includes('"author_name"'))).toEqual([])
   })
 
   it('lists the versions of a lesson plan’s part', async () => {
-    const { find } = setup(editor, [], [version], [planRow])
+    const { findDistinct } = setup(editor, [], [version], [planRow])
     const html = await versions({
       plan: '3',
       release: '12',
@@ -312,14 +367,7 @@ describe('the versions behind a row', () => {
     expect(html).toContain('Versions that changed this part')
     expect(html).toContain('Only people who can edit this lesson plan see this page.')
     expect(html).toContain('<a href="/admin/collections/lesson-bundle-versions/41">v1.0.3</a>')
-    expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'lesson-bundle-versions',
-        overrideAccess: false,
-        user: editor,
-        where: { id: { in: [52, 50] } },
-      }),
-    )
+    expect(findDistinct.mock.calls).toEqual([[readAsEditor('lesson-bundle-versions', [52, 50])]])
   })
 
   it('is not found for a teacher, for no such slide, or without all three parts', async () => {
@@ -330,6 +378,21 @@ describe('the versions behind a row', () => {
     await expect(versions({ presentation: '30', slide: '5' })).rejects.toThrow('not found')
   })
 })
+
+/** What `mostEditedCsv` of v1.28 (175bbd7) gave for the fixture below. */
+const V1_28_CSV = [
+  `school name,ARES school code,level,subject,grade,lesson plan,unit ID,lesson number,lesson title,lesson ID,presentation,release,slide,part,different teachers,edits,mistake,unclear,too long,idea,newest edit`,
+  `Alliance,ARES-S0035,Slide,Biology,10,"CHEMISTRY, ""II""",bio-10-1,3,"Acids, official",b,'=1+1,ares-content-v1:sha256:1,5,,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,Slide,Biology,10,Cell Structure,bio-10-1,3,"Root hair, official",bio-10-1-3,'=1+1,ares-content-v1:sha256:1,5,,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,Slide,Biology,10,Cell Structure,bio-10-1,3,,,'=1+1,ares-content-v1:sha256:1,5,,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,Slide,Biology,10,Cell Structure,bio-10-1,3,"Acids, official",b,'=1+1,ares-content-v1:sha256:1,6,,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,phase,Biology,10,Cell Structure,bio-10-1,3,"'=Root hair, edited",bio-10-1-3,,ares-content-v1:sha256:1,,Explain Phase,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,phase,Biology,10,Cell Structure,bio-10-1,3,"Acids, edited",b,,ares-content-v1:sha256:1,,Explain Phase,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,phase,Biology,10,Cell Structure,bio-10-1,3,,,,ares-content-v1:sha256:1,,Explain Phase,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,plan part,Biology,10,Cell Structure,bio-10-1,3,"'=Root hair, edited",bio-10-1-3,,ares-content-v1:sha256:1,,Specific learning outcomes,2,3,1,2,0,0,2026-12-24`,
+  `Alliance,ARES-S0035,plan part,Biology,10,Cell Structure,bio-10-1,,,,,ares-content-v1:sha256:1,,Final explanation,2,3,1,2,0,0,2026-12-24`,
+  '',
+].join('\r\n')
 
 describe('the CSV file', () => {
   const csv = async (rows: object[], planRows: object[] = [], planVersions?: object[]) => {
@@ -400,6 +463,56 @@ describe('the CSV file', () => {
     )
     // Both are deleted.
     expect(await title(official)).toContain(',bio-10-1,3,Renamed by ARES,bio-10-1-3,')
+  })
+
+  it('is byte for byte the file of v1.28, for rows and versions of several lesson plans', async () => {
+    const at = (plan: number, id: number, lessonId: string | null, title: string, key: string) => ({
+      plan,
+      id,
+      lessons: [{ lessonId, number: 3, title }],
+      lessonKeys: [key],
+      meta,
+    })
+    const slide = (plan: number, more: object = {}) => ({ ...row, plan_id: plan, ...more })
+    const part = (plan: number, key: string, more: object = {}) => ({
+      ...planRow,
+      parent: plan,
+      plan_id: plan,
+      part_lesson_key: key,
+      lesson_key: key,
+      ...more,
+    })
+    const { payload } = setup(
+      siteAdmin,
+      [
+        slide(4, { lesson_key: 'ares:b', title: 'CHEMISTRY, "II"', substrand_name: null }),
+        slide(3),
+        slide(5, { lesson_key: null }),
+        slide(4, { lesson_key: null, part: '6' }),
+      ],
+      [],
+      [
+        part(3, 'ares:bio-10-1-3'),
+        part(4, 'ares:b', { versions: [81, 80] }),
+        part(5, 'local:e'),
+        part(3, 'ares:bio-10-1-3', { part: 'slo' }),
+        { ...planPartRow, parent: 4, plan_id: 4 },
+      ],
+      // The versions of the plans in between each other. Plan 5 has none left.
+      [
+        at(4, 90, 'b', 'Acids, official', 'ares:b'),
+        at(3, 91, 'bio-10-1-3', 'Root hair, official', 'ares:bio-10-1-3'),
+        at(4, 81, 'b', 'Acids, edited', 'ares:b'),
+        at(3, 52, 'bio-10-1-3', '=Root hair, edited', 'ares:bio-10-1-3'),
+        at(4, 80, null, 'Acids, first', 'ares:b'),
+        at(3, 12, 'bio-10-1-3', 'Root hair, first', 'ares:bio-10-1-3'),
+      ],
+    )
+    const text = await mostEditedCsv(payload, siteAdmin, editedView({}), {
+      name: 'Alliance',
+      code: 'ARES-S0035',
+    })
+    expect(text).toBe(V1_28_CSV)
   })
 
   it('finds the lesson of a presentation from before lesson keys by its number', async () => {
