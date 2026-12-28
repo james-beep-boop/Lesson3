@@ -7,7 +7,7 @@ import {
   SetupMaterialsProgress,
 } from '@/components/Manage/SetupMaterialsProgress'
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
-import { teachingMaterialsProgress } from '@/lib/setupProgress'
+import { SETUP_RECHECK_MS, teachingMaterialsProgress } from '@/lib/setupProgress'
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: string }) => (
@@ -108,6 +108,36 @@ it('shows each stage and removes the panel when the files are ready', async () =
   expect(screen.queryByRole('link', { name: 'Open school setup' })).toBeNull()
   await tick()
   expect(fetchStatus).toHaveBeenCalledTimes(2)
+})
+
+it('shows an indeterminate bar while another request checks the prepared items', async () => {
+  const checking = { ...preparing, done: undefined, progress: 'Checking prepared items.' }
+  fetchStatus.mockResolvedValueOnce(Response.json(checking))
+  render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+  await tick()
+  const bar = screen.getByRole('progressbar', { name: stage2 })
+  expect(bar.hasAttribute('value')).toBe(false)
+  expect(bar.getAttribute('aria-valuetext')).toBe(checking.progress)
+})
+
+it('checks a partly-ready warning again and removes it once the files are ready', async () => {
+  const partlyReady = {
+    ...preparing,
+    state: 'partlyReady',
+    notPreparedCount: 5,
+    capacitySkipped: false,
+  } satisfies SetupProgress
+  fetchStatus.mockResolvedValueOnce(Response.json({ ...base, state: 'ready' }))
+  render(<ManageSetupMaterialsProgress initialStatus={partlyReady} />)
+  expect(
+    screen.getByRole('heading', { name: 'Teaching materials ready, except 5 items' }),
+  ).toBeTruthy()
+  await tick(SETUP_RECHECK_MS - 1)
+  expect(fetchStatus).not.toHaveBeenCalled()
+  await tick(1)
+  expect(screen.queryByRole('heading')).toBeNull()
+  await tick(SETUP_RECHECK_MS)
+  expect(fetchStatus).toHaveBeenCalledTimes(1)
 })
 
 it.each([

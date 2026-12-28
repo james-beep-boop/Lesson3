@@ -3,9 +3,12 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 
 import type { SetupProgress, SetupStatus } from '@/ingest/schoolSetup/status'
+import { SETUP_RECHECK_MS } from '@/lib/setupProgress'
 
-function inProgress(status: SetupProgress) {
-  return !status.skipped && (status.state === 'importing' || status.state === 'preparing')
+function pollDelay(status: SetupProgress | undefined) {
+  if (status?.skipped) return
+  if (!status || status.state === 'importing' || status.state === 'preparing') return 3000
+  if (status.state === 'partlyReady' && (status.notPreparedCount ?? 0) > 0) return SETUP_RECHECK_MS
 }
 
 export function useSetupStatusPolling(
@@ -13,12 +16,12 @@ export function useSetupStatusPolling(
   onStatus: (status: SetupStatus) => void,
   refresh = false,
 ) {
-  const polling = !status || inProgress(status)
+  const delay = pollDelay(status)
   const receive = useEffectEvent(onStatus)
   const [unavailable, setUnavailable] = useState(!status)
 
   useEffect(() => {
-    if (!polling && !refresh) return
+    if (delay === undefined && !refresh) return
     const controller = new AbortController()
     let timer: number | undefined
 
@@ -31,21 +34,22 @@ export function useSetupStatusPolling(
         })
         if (response.ok) next = (await response.json()) as SetupStatus
       } catch {
-        // Keep the last known progress and try again if the work was still running.
+        // Keep the last known progress and the same delay after a failed request.
       }
       if (controller.signal.aborted) return
       setUnavailable(!next)
       if (next) receive(next)
-      if (next ? inProgress(next) : polling) timer = window.setTimeout(check, 3000)
+      const nextDelay = next ? pollDelay(next) : delay
+      if (nextDelay !== undefined) timer = window.setTimeout(check, nextDelay)
     }
 
     if (refresh) void check()
-    else timer = window.setTimeout(check, 3000)
+    else timer = window.setTimeout(check, delay)
     return () => {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [polling, refresh])
+  }, [delay, refresh])
 
   return unavailable
 }

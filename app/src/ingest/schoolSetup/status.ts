@@ -1,13 +1,22 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { teachingMaterialsProgress } from '../../lib/setupProgress'
+import { SETUP_RECHECK_MS, teachingMaterialsProgress } from '../../lib/setupProgress'
 import { poolDb, poolTransaction, rowsOf } from '../../lib/txDb'
 import type { SystemSetting } from '../../payload-types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
-import { countNotPreparedItems } from './preparedItems'
+import { checkPreparedItems } from './preparedItems'
 import { hasPreparation, preparationJobs, type SetupPreparation } from './preparation'
+
+function needsCacheCheck({ completion, startupFailed }: SetupPreparation) {
+  return (
+    !completion ||
+    (!startupFailed &&
+      (completion.notPreparedCount ?? 0) > 0 &&
+      Date.now() - Date.parse(completion.at) >= SETUP_RECHECK_MS)
+  )
+}
 
 async function preparationProgress(
   payload: Payload,
@@ -16,26 +25,21 @@ async function preparationProgress(
 ) {
   const plans = [...new Set(prep.plans)]
   const decks = [...new Set(prep.decks)]
-  const total = plans.length + decks.length
+  const targetCount = plans.length + decks.length
   const jobId = settings.setupMaterialsJobId ?? null
   const prepForImport = sql`setup_materials_job_id IS NOT DISTINCT FROM ${jobId}`
   const matches = (value: SetupPreparation) =>
     sql`${prepForImport} AND setup_preparation = ${JSON.stringify(value)}::jsonb`
-  const jobs = prep.completion ? [] : await preparationJobs(payload, prep)
-  const pending = new Set(jobs.filter(({ failed }) => !failed).map(({ item }) => item))
-  const failed = new Set(jobs.filter(({ failed }) => failed).map(({ item }) => item))
-  const failedCount = prep.completion?.failedCount ?? failed.size
-  let completion = prep.completion
-  let capacitySkipped = prep.capacitySkipped === true
-  const queueFailed = prep.queueFailed === true || prep.queueing === true
+  const jobs = prep.completion ? null : await preparationJobs(payload, prep)
+  const pending = new Set(jobs?.filter(({ failed }) => !failed).map(({ item }) => item))
+  const failed = new Set(jobs?.filter(({ failed }) => failed).map(({ item }) => item))
   const common = {
     cleanupWarnings: prep.cleanupWarnings,
-    total,
     preparationId: `${jobId ?? ''}:${prep.startedAt}`,
   }
 
   if (pending.size) {
-    if (!prep.jobIds) {
+    if (!prep.jobIds && jobs) {
       // Older records are bound to the observed jobs on their first read.
       const saved = { ...prep, jobIds: jobs.map(({ id }) => id) }
       await poolDb(payload).execute(sql`
@@ -43,19 +47,20 @@ async function preparationProgress(
         WHERE ${matches(prep)}
       `)
     }
-    const done = total - new Set([...pending, ...failed]).size
+    const done = targetCount - new Set([...pending, ...failed]).size
     return {
       ...common,
       state: 'preparing',
-      progress: teachingMaterialsProgress(done, total),
+      progress: teachingMaterialsProgress(done, targetCount),
+      total: targetCount,
       done,
-      failedCount,
+      failedCount: failed.size,
     } as const
   }
 
-  // Earlier releases saved only job outcomes. The cache today cannot tell us what was there
-  // when that import finished.
-  if (!completion) {
+  let checked = prep
+  // Earlier releases that saved only job outcomes still have no measured count to refresh.
+  if (needsCacheCheck(prep)) {
     // Claim the current import before reading the cache. Concurrent polls can retry instead of
     // waiting on a connection while the winner batches the reads and saves the snapshot.
     const snapshot = await poolTransaction(payload, async (db) => {
@@ -68,35 +73,40 @@ async function preparationProgress(
       )
       const current = row?.setup_preparation
       if (!hasPreparation(current)) return null
-      if (current.completion) return current
-      const missing = await countNotPreparedItems(payload, plans, decks)
+      if (!needsCacheCheck(current)) return current
+      const cache = await checkPreparedItems(payload, plans, decks)
       const completion = {
         at: new Date().toISOString(),
-        failedCount,
-        notPreparedCount: missing,
+        failedCount: current.completion?.failedCount ?? failed.size,
+        ...cache,
       }
-      const saved = { ...current, jobIds: current.jobIds ?? jobs.map(({ id }) => id), completion }
+      const saved = { ...current, jobIds: current.jobIds ?? jobs?.map(({ id }) => id), completion }
       await db.execute(sql`
         UPDATE system_settings SET setup_preparation = ${JSON.stringify(saved)}::jsonb
         WHERE ${matches(current)}
       `)
       return saved
     })
-    if (!snapshot?.completion) {
-      return {
-        ...common,
-        state: 'preparing',
-        progress: 'Checking prepared items.',
-        done: 0,
-        failedCount,
-      } as const
-    }
-    completion = snapshot.completion
-    capacitySkipped = snapshot.capacitySkipped === true
+    if (snapshot) checked = snapshot
+  }
+  const { completion } = checked
+  if (!completion) {
+    return {
+      ...common,
+      state: 'preparing',
+      progress: 'Checking prepared items.',
+      total: targetCount,
+      done: undefined,
+      failedCount: failed.size,
+    } as const
   }
 
+  const total = completion.total ?? targetCount
   const { notPreparedCount } = completion
-  const state = queueFailed
+  // A record left at queueing can already have jobs or files. Only an explicit startup
+  // failure or a legacy failure before target discovery gives a definite startup warning.
+  const startupFailed = checked.startupFailed || (checked.queueFailed && targetCount === 0)
+  const state = startupFailed
     ? 'preparationFailed'
     : notPreparedCount === undefined
       ? completion.failedCount
@@ -110,11 +120,12 @@ async function preparationProgress(
   return {
     ...common,
     state,
+    total,
     progress: state === 'ready' ? teachingMaterialsProgress(total, total) : undefined,
     done: notPreparedCount === undefined ? undefined : total - notPreparedCount,
     notPreparedCount,
     failedCount: completion.failedCount,
-    capacitySkipped,
+    capacitySkipped: checked.capacitySkipped === true,
   } as const
 }
 

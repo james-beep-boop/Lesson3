@@ -82,7 +82,7 @@ export function SetupMaterialsProgress({
         {state === 'importFailed' && (
           <p>The import did not finish. Check the ZIPs and try again.</p>
         )}
-        {status?.state === 'preparing' && status.failedCount > 0 && (
+        {status?.state === 'preparing' && status.done !== undefined && status.failedCount > 0 && (
           <p>Some items could not be prepared. The server is still preparing other items.</p>
         )}
         {warning && (

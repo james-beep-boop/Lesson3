@@ -1,10 +1,11 @@
 import type { Where } from 'payload'
 
 /*
- * Which stored picture goes with a slide. Two places use this one rule:
+ * Which stored picture goes with a slide:
  *
  * - the editor's preview (`usePictures`, in the browser), which filters rows it has already read;
  * - the PowerPoint and PDF download (`findDeckArt`), which asks the database with `artWhere`.
+ * - the school setup cache check, which filters a batch of rows with `artRowMatches`.
  *
  * Keep this file free of `node:` imports, so the browser can load it.
  */

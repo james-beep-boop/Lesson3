@@ -13,9 +13,11 @@ export type SetupPreparation = {
   cleanupWarnings?: CleanupWarning[]
   jobIds?: number[]
   queueing?: true
+  startupFailed?: true
+  /** Older releases also set this when reading the list of jobs after queueing failed. */
   queueFailed?: true
   capacitySkipped?: true
-  completion?: { at: string; failedCount: number; notPreparedCount?: number }
+  completion?: { at: string; failedCount: number; notPreparedCount?: number; total?: number }
 }
 
 /** Keep a capacity skip before Payload removes the successful job row. */
@@ -47,8 +49,10 @@ export function hasPreparation(prep: unknown): prep is SetupPreparation {
 /** Find the work setup can wait for, including prewarms already in flight when setup started. */
 export async function preparationJobs(payload: Payload, prep: SetupPreparation) {
   if (prep.jobIds?.length === 0 || (!prep.plans.length && !prep.decks.length)) return []
-  const rows = rowsOf(
-    await poolDb(payload).execute(sql`
+  let rows
+  try {
+    rows = rowsOf(
+      await poolDb(payload).execute(sql`
       SELECT id, task_slug AS task, input, has_error
       FROM payload_jobs
       WHERE task_slug IN ('generateVersionArtifact', 'prewarmDeckArtifacts')
@@ -59,7 +63,11 @@ export async function preparationJobs(payload: Payload, prep: SetupPreparation) 
             : sql`(has_error IS NOT TRUE OR updated_at >= ${prep.startedAt}::timestamptz)`
         }
     `),
-  )
+    )
+  } catch (err) {
+    payload.logger.error({ err }, 'Could not read preparation jobs after school setup')
+    return null
+  }
   const plans = new Set(prep.plans)
   const decks = new Set(prep.decks)
   return rows.flatMap(({ id, task, input, has_error }) => {
