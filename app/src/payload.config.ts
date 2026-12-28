@@ -49,6 +49,7 @@ import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifacts, prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
 import { recoverInterruptedJobs } from './jobs/interruptedJobs'
+import { jobSlots, runWaitingJobs, stopJobsOnShutdown } from './jobs/runner'
 import { clearArtifactsForNewRender } from './generator/artifactCache'
 import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
 import { DECK_RENDER_VERSION } from './decks/renderVersion'
@@ -325,8 +326,8 @@ export default buildConfig({
   // Jobs Queue (SPEC §9/§11; readiness #1) — heavy export generation runs async + throttled.
   // Defining a task creates the `payload-jobs` collection (a schema migration). The in-process
   // `autoRun` cron picks up enqueued jobs on the long-running app container (NOT for serverless,
-  // per installed-source guidance — fine on the Rock). `limit` is the GLOBAL concurrency cap on
-  // heavy conversions: at most this many run per tick regardless of how many users enqueued.
+  // per installed-source guidance — fine on the Rock). `JOBS_AUTORUN_LIMIT` is the GLOBAL concurrency
+  // cap on heavy conversions: at most this many run at once regardless of how many users enqueued.
   // Payload's `deleteJobOnComplete` defaults to TRUE and is not overridden here, so SUCCEEDED jobs
   // are removed; jobs that exhaust their retries are retained for diagnosis. (Corrected 2026-07-20 —
   // this comment previously claimed completed jobs were kept, which is not what the default does.)
@@ -380,16 +381,14 @@ export default buildConfig({
     }),
     // `-queue` sorts queue names descending, so `interactive` precedes `default`. Keep this order
     // pinned in payloadJobQueuePriority.spec.ts: adding a queue name can change priority silently.
-    // One runner keeps both queues under the same batch limit and lets the current batch finish.
+    // Every slot serves both queues, so a requested download goes to the next free slot.
     processingOrder: ({ allQueues }) => (allQueues ? JOB_QUEUE_PROCESSING_ORDER : 'createdAt'),
-    shouldAutoRun: async (payload) => !(await isCopiedServer(payload)),
-    autoRun: [
-      {
-        cron: process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
-        allQueues: true,
-        limit: positiveIntEnv('JOBS_AUTORUN_LIMIT', 2),
-      },
-    ],
+    // Runs the waiting jobs itself, checking for a copied server before each one (jobs/runner.ts).
+    shouldAutoRun: runWaitingJobs,
+    autoRun: jobSlots(
+      process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
+      positiveIntEnv('JOBS_AUTORUN_LIMIT', 2),
+    ),
   },
   editor: lexicalEditor(),
   // GraphQL is unused — this app's API is REST + custom endpoints. Disable it to shrink the recon
@@ -440,7 +439,10 @@ export default buildConfig({
     // Only in the app's own server: a `payload run` script also comes here, while the app may be
     // running jobs. Next sets NEXT_RUNTIME; scripts do not have it. A failure stops this start, and the
     // next request tries again.
-    if (process.env.NEXT_RUNTIME === 'nodejs') await recoverInterruptedJobs(payload)
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+      await recoverInterruptedJobs(payload)
+      stopJobsOnShutdown(payload)
+    }
     // Every new record is stamped with this installation's id (`fields/identity.ts`). A push-built
     // dev/test database has no settings row until something writes one; production never needs this.
     await ensureInstallationIdForPush(payload)

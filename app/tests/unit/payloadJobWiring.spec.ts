@@ -46,6 +46,16 @@ const FAILURE_MESSAGE =
   'Registered but never scheduled or queued: add a schedule, or queue it from code and list it in QUEUED_FROM_CODE.'
 
 describe('Payload task wiring', () => {
+  // The runner takes the next waiting job at once (jobs/runner.ts), so a retry without a delay would
+  // use up every try within the same short fault.
+  it('waits before every retry', { timeout: 30_000 }, async () => {
+    const config = await (await import('../../src/payload.config')).default
+    for (const { slug, retries } of config.jobs?.tasks ?? []) {
+      if (!retries) continue
+      expect(retries, slug).toMatchObject({ backoff: { delay: expect.any(Number) } })
+    }
+  })
+
   // Importing the full Payload config takes longer than the default unit-test timeout in parallel runs.
   it('covers every registered task', { timeout: 30_000 }, async () => {
     const config = await (await import('../../src/payload.config')).default

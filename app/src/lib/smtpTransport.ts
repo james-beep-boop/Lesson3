@@ -10,7 +10,7 @@ type SmtpTransportOptions = NonNullable<
 
 // Longest wait, in ms, at each stage of one SMTP send. nodemailer's defaults are 2 minutes to connect,
 // 30 seconds for the greeting and 10 minutes of silence, so one send to a dead mail server would hold
-// the shared job runner (which waits for each batch to finish) for minutes, once per retry, and PDF
+// one of the job runner's few slots for minutes, once per retry, and PDF
 // exports queue behind it. connectionTimeout covers the DNS lookup, the connection and the greeting
 // together. socketTimeout is the silence allowed after that. So a server that accepts the connection
 // and then says nothing fails within about 30 seconds in total.

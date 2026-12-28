@@ -51,7 +51,8 @@ function bootPayload(config: SanitizedConfig) {
     findWaiting,
     find: vi.fn().mockResolvedValue({ docs: [{ officialVersion: 41 }, { officialVersion: 42 }] }),
     takeLock,
-    jobs: { queue: vi.fn() },
+    crons: [{}],
+    jobs: { queue: vi.fn(), run: vi.fn().mockResolvedValue({ noJobsRemaining: true }) },
     logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     db: {
       push: false,
@@ -168,10 +169,12 @@ it('holds the warmer and the job runner while a copied school awaits a decision'
   await config.onInit!(instance)
   expect(payload.db.beginTransaction).not.toHaveBeenCalled()
   expect(payload.jobs.queue).not.toHaveBeenCalled()
-  expect(await config.jobs.shouldAutoRun!(instance)).toBe(false)
+  await config.jobs.shouldAutoRun!(instance)
+  expect(payload.jobs.run).not.toHaveBeenCalled()
 
   payload.db.drizzle.execute.mockResolvedValue({ rows: [{ pending: false }] })
-  expect(await config.jobs.shouldAutoRun!(instance)).toBe(true)
+  await config.jobs.shouldAutoRun!(instance)
+  expect(payload.jobs.run).toHaveBeenCalledTimes(1)
 })
 
 it('logs and captures an enqueue failure without rejecting boot', { timeout: 30_000 }, async () => {

@@ -49,8 +49,9 @@ export const passwordResetEmailTask: TaskConfig<{
   slug: PASSWORD_RESET_EMAIL_SLUG,
   // Retries are the point: they are what makes "a reset link is on its way" honest across a
   // transient SMTP blip. (Contrast `emailVersionArtifact`, which is `retries: 0` because a user is
-  // watching that request and can simply click again.)
-  retries: 3,
+  // watching that request and can simply click again.) The delay is the runner's tick: without it a
+  // free runner slot would use up every try within the same blip.
+  retries: { attempts: 3, backoff: { type: 'fixed', delay: 3_000 } },
   inputSchema: [{ name: 'userId', type: 'number', required: true }],
   handler: async ({ input, req }) => {
     const { userId } = input
