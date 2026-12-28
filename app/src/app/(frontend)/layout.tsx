@@ -85,8 +85,8 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       console.error('Could not read administrator welcome state', error)
     }
   }
-  // Every signed-in user gets the teacher tour first (issue 642). The editing-access tour names no
-  // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist after the tour.
+  // Every signed-in user gets the teacher tour (issue 642). The editing-access tour names no
+  // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist before the tour.
   let tour: {
     forumEnabled: boolean
     classroomManager: boolean

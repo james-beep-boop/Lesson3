@@ -712,27 +712,29 @@ describe('editing-access tour', () => {
 })
 
 describe('administrators', () => {
-  it('shows the teacher tour first, then the checklist once the tour closes, in the same visit', () => {
+  it('shows the checklist first, then the tour once it is put off, in the same visit', async () => {
     renderAdmin()
-    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
-    expect(checklistDialog()).toBeNull()
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(checklistDialog()).not.toBeNull()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Go to Manage' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remind me next time' }))
+    await waitFor(() => expect(checklistDialog()).toBeNull())
+    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    // Putting off the checklist does not count the tour as seen.
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBe('1')
   })
 
-  it('walks to the end of the tour before the checklist, which follows Start browsing', () => {
-    renderAdmin()
-    const seen = walk()
-    expect(seen.map(({ heading }) => heading)).toEqual(STEPS.map(([title]) => title))
-    expect(checklistDialog()).toBeNull()
+  it('shows the whole tour once the checklist has been read', () => {
+    renderAdmin(null)
+    expect(walk().map(({ heading }) => heading)).toEqual(STEPS.map(([title]) => title))
     fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
-    expect(checklistDialog()).not.toBeNull()
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shows the checklist straight away once the tour has been seen', () => {

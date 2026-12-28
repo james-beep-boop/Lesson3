@@ -32,9 +32,10 @@ export const LESSONS_SEARCH = {
  * Closes what a new account sees after signing in (issue 964), so a run needs no accounts prepared in
  * the database first. Both dialogs cover the boxes typed into later:
  *
- *   - the welcome tour, closed with "Skip tour", which saves it as seen on the account;
- *   - an administrator's setup checklist, which shows after the tour (or at once when no tour is due),
- *     closed with "Remind me next time", which puts it off for the rest of this sign-in.
+ *   - an administrator's setup checklist, closed with "Remind me next time", which puts it off for the
+ *     rest of this sign-in;
+ *   - the welcome tour, which shows after the checklist (or at once when none is due), closed with
+ *     "Skip tour", which saves it as seen on the account.
  *
  * Call it once after signing in, on the page signing in landed on. It waits up to `timeoutMs` for
  * either to be drawn (that happens as the page hydrates).
@@ -50,16 +51,16 @@ export async function skipWelcome(page, { timeoutMs = 5_000 } = {}) {
   } catch {
     return closed
   }
-  if (await skip.isVisible()) {
-    await skip.click()
-    await skip.waitFor({ state: 'hidden', timeout: 10_000 })
-    closed.tour = true
-  }
-  // The checklist replaces the tour in the same render, so it is already drawn when it is due.
   if (await remind.isVisible()) {
     await remind.click()
     await remind.waitFor({ state: 'hidden', timeout: 10_000 })
     closed.checklist = true
+  }
+  // The tour replaces the checklist in the same render, so it is already drawn when it is due.
+  if (await skip.isVisible()) {
+    await skip.click()
+    await skip.waitFor({ state: 'hidden', timeout: 10_000 })
+    closed.tour = true
   }
   return closed
 }

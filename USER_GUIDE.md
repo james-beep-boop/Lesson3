@@ -773,15 +773,16 @@ a different school, ask the technician to follow the **Start fresh** steps. They
 school code for the school named on the screen. They can find it in the ARES school list or on
 that school’s ARES server.
 
-After you create the account, the short tour of the lesson plan pages opens first. It stays open
-until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
-nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
-on. Then a short welcome lists the steps that get your site ready. Before **Set up this school**
-is finished, it lists all seven setup steps. After setup, it lists three: add a second Site
-administrator, test Word and PDF downloads, and assign subject-grade administrators.
+After you create the account, a short welcome lists the steps that get your site ready. Before
+**Set up this school** is finished, it lists all seven setup steps. After setup, it lists three: add a
+second Site administrator, test Word and PDF downloads, and assign subject-grade administrators.
 Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
 do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
 next time you sign in.
+
+After the welcome, a short tour of the lesson plan pages opens. It stays open until you choose
+**Skip tour** or **Start browsing** (or press Escape), so tapping outside it does nothing. Once you
+finish or skip it, it does not open again on any computer or phone you sign in on.
 
 1. Add a second Site administrator with **Add people**. Let them sign in once. Then, on a
    computer, open their row in **Manage → People**. Tick **Site administrator** and choose **Save access**.

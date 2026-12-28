@@ -29,8 +29,8 @@
  * it has no ×: a reload part-way through brings it back from step 1.
  *
  * The Site administrator welcome is an introduction: seven plain steps and an immediate "Go to Manage".
- * Since issue 642 an administrator meets the teacher tour first, and the checklist appears once it
- * closes (the two are never on screen together). Its Manage checklist keeps finished rows in place, and
+ * An administrator meets the checklist first, and the teacher tour once it closes (owner decision
+ * 2026-12-28, superseding issue 642's order; the two are never on screen together). Its Manage checklist keeps finished rows in place, and
  * stays at 7 of 7 until someone hides it. The 7-of-7 state needs a real backup record on the server,
  * which these browser tests cannot create, so that view is covered by
  * `tests/unit/gettingStartedPanel.spec.tsx` instead.
@@ -730,11 +730,11 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     })
     await page.setViewportSize({ width: 390, height: 740 })
     await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
-    // The teacher tour comes first; the checklist waits until it is closed.
-    await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
-    await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
+    // The checklist comes first; the teacher tour waits until it is closed.
     const dialog = welcome(page)
     const go = dialog.getByRole('button', { name: 'Go to Manage' })
+    await expect(go).toBeVisible()
+    await expect(dialog).not.toHaveAccessibleName(/· Step/)
 
     // A short introduction: the seven labels, no checkboxes and no read count.
     const items = dialog.getByRole('listitem')
@@ -756,6 +756,8 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     await expect.poll(async () => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
 
     await dialog.getByRole('button', { name: 'Remind me next time' }).click()
+    await expect(dialog).toHaveAccessibleName(/· Step 1 of \d+$/)
+    await dialog.getByRole('button', { name: 'Skip tour' }).click()
     await expect(dialog).toHaveCount(0)
     await page.reload()
     await expect(dialog).toHaveCount(0)
@@ -963,10 +965,10 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   await giveGrant()
 })
 
-test('an administrator meets the tour first, then the checklist once it closes', async ({
+test('an administrator meets the checklist first, then the tour on the page it opens', async ({
   page,
 }) => {
-  // A grant made now is unread, so the checklist is due as soon as the tour has closed.
+  // A grant made now is unread, so the checklist is due, and so is the tour.
   const account = fx.users.subjectAdmin
   await fx.payload.update({
     collection: 'users',
@@ -982,14 +984,21 @@ test('an administrator meets the tour first, then the checklist once it closes',
   })
 
   await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
-  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-  const tour = welcome(page)
-  await expect(tour).toHaveAccessibleName(/· Step 1 of \d+$/)
   const checklist = page.getByRole('dialog', {
     name: `You now look after ${fx.subject.name}, Grade 12`,
   })
+  await expect(checklist).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  for (const box of await checklist.getByRole('checkbox').all()) await box.check()
+  await checklist.getByRole('button', { name: 'Go to Roles & Access' }).click()
+  await expect(page).toHaveURL(/\/manage\?/)
+  const tour = welcome(page)
+  await expect(tour).toHaveAccessibleName(/· Step 1 of \d+$/)
   await expect(checklist).toHaveCount(0)
 
+  // Not skipped yet, so it starts again on the next page.
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+  await expect(tour).toHaveAccessibleName(/· Step 1 of \d+$/)
   const next = tour.getByRole('button', { name: 'Next' })
   await next.click()
   await next.click()
@@ -998,7 +1007,5 @@ test('an administrator meets the tour first, then the checklist once it closes',
   await expect(drawnButtons).toHaveText(await liveButtons.allInnerTexts(), { useInnerText: true })
 
   await tour.getByRole('button', { name: 'Skip tour' }).click()
-  await expect(tour).toHaveCount(0)
-  await expect(checklist).toBeVisible()
-  await expect(checklist.getByRole('button', { name: 'Go to Roles & Access' })).toBeDisabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
