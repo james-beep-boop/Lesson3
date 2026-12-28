@@ -287,7 +287,13 @@ export async function readMostEdited(
   const { series, changes, localKeys, parents } = section
   const [period, aliases] = await Promise.all([
     periodRange(payload, view.period, now),
-    localKeys ? lessonAliases(payload, localKeys) : [],
+    localKeys
+      ? lessonAliases(
+          payload,
+          // A lesson plan's row is about that one plan.
+          item ? sql`p."id" = ${item.parent} AND ${localKeys}` : localKeys,
+        )
+      : [],
   ])
   const versions = sql.identifier(series.versionsTable)
   const parentId = sql`v.${sql.identifier(series.parentColumn)}`

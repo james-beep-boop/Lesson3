@@ -174,7 +174,7 @@ describe('the page', () => {
     expect(html).not.toContain(`/deck-versions/${edited}`)
     expect(html).not.toContain(`/lesson-bundle-versions/${editedPlan}`)
     expect(html).not.toContain(NOTE)
-    for (const path of [versionsPath, planVersionsPath])
+    for (const path of [versionsPath, planVersionsPath, `${versionsPath}&page=2`])
       expect((await get(path, 'teacher')).status, path).toBe(404)
   })
 

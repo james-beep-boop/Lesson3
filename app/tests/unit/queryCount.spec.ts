@@ -150,7 +150,8 @@ describe('query count: one run outside a request (integration tests)', () => {
       }),
       countQueries(() => query(4)),
     ])
-    expect(a).toEqual({ result: 'a', queries: 5 })
+    // And the text of each one.
+    expect(a).toEqual({ result: 'a', queries: 5, sql: Array(5).fill('select') })
     expect(b.queries).toBe(4)
     // Outside a run nothing is counted.
     drizzle.logQuery('select', [])
