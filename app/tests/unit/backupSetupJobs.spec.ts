@@ -8,13 +8,18 @@ import {
 } from '../../src/lib/backupJobProtocol'
 import { runHostBackupJob } from '../../src/lib/backupJobs'
 
-const host = vi.hoisted(() => ({ sent: [] as string[], reply: '' }))
+const host = vi.hoisted(() => ({ sent: [] as string[], reply: '', staysOpen: false }))
 vi.mock('node:net', () => ({
   createConnection: () => {
     const socket = new Readable({
       read() {
-        this.push(host.reply)
-        this.push(null)
+        if (!host.staysOpen) {
+          this.push(host.reply)
+          this.push(null)
+        } else if (host.reply) {
+          this.push(host.reply)
+          host.reply = ''
+        }
       },
     }) as Readable & { end: (frame: string) => void }
     socket.end = (frame: string) => void host.sent.push(frame)
@@ -29,6 +34,7 @@ const folder = '/media/school/KINGSTON/lesson3-backups'
 beforeEach(() => {
   host.sent = []
   host.reply = ''
+  host.staysOpen = false
 })
 
 describe('browser backup setup requests', () => {
@@ -99,6 +105,16 @@ describe('browser backup setup requests', () => {
 })
 
 describe('browser backup setup answers', () => {
+  it('has the setup result while systemd still holds the connection open for the app restart', async () => {
+    host.staysOpen = true
+    host.reply = 'progress\tcheck\nresult\tset-up\n'
+    const request = { job: 'setup', drive, password: words, typed: words } as const
+    await expect(runHostBackupJob(request, () => {})).resolves.toEqual({
+      result: 'set-up',
+      backups: [],
+    })
+  })
+
   it('reports only numeric off-site progress and fixed results from the host', async () => {
     const stats = vi.fn()
     const request = { job: 'offsite-enrol', code: 'fixture-' + 'x'.repeat(35) } as const
