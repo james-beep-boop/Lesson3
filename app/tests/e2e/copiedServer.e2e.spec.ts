@@ -65,6 +65,9 @@ for (const width of [360, 1280]) {
       await keep.click()
       await expect(page).toHaveURL(`${E2E_BASE}/`)
       const welcome = page.getByRole('dialog', { name: /^Welcome to Content Manager, / })
+      // The administrator's checklist comes first; the tour follows once it is put off.
+      await welcome.getByRole('button', { name: 'Remind me next time' }).click()
+      await expect(welcome).toHaveAccessibleName(/· Step 1 of \d+$/)
       await expect(welcome).toHaveCSS('max-width', width === 1280 ? '704px' : '480px')
     } finally {
       await copy.restore()
