@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import { open } from 'fs/promises'
 import { join } from 'path'
 
@@ -31,6 +32,15 @@ type StatementState = 'ok' | 'attention' | 'failed' | 'unknown'
  */
 export type Text = (string | { at: string; dayOnly?: boolean })[]
 
+/**
+ * `refusal` stands for the folder and the installation ID that the refusal named. The host makes the same code
+ * from what is there now (`refusal_code` in `backup-db.sh`), so this page can never move another drive's backups.
+ */
+export interface RefusedPlace {
+  place: 'disk' | 'usb'
+  refusal: string
+}
+
 export interface BackupStatement {
   key:
     | 'freshness'
@@ -46,6 +56,8 @@ export interface BackupStatement {
   state: StatementState
   value: Text
   detail?: Text
+  /** The last backup was refused only because this place is marked for another installation (#1384). */
+  moveOld?: RefusedPlace
 }
 
 type BackupDestination = 'disk' | 'usb' | 'remote'
@@ -449,6 +461,24 @@ const STAGE_WORDS: Record<FailureStage, (removable: boolean) => string> = {
     removable ? 'the backup drive is nearly full' : 'the server disk is nearly full',
 }
 
+/**
+ * `check_marker`'s refusal (scripts/lib/backup-destinations.sh), as the record's reason. Only with a readable
+ * ID: a damaged marker may be this installation's own, and `backup-db.sh --move-old` leaves it alone too.
+ */
+const MARKED_FOR_ANOTHER =
+  /^Backup folder (.+) belongs to another installation \(its ID ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}), /i
+
+/** The place a failure's reason refuses for its marker. Never an online place. */
+function refusedPlace(reason: string, settings: BackupSettings): RefusedPlace | undefined {
+  const { destinationKind: place, destination } = settings
+  // Not every USB record: an old one can outlive the setting, which may now name an online place.
+  if (place !== 'disk' && !(place === 'usb' && isRemovableDestination(destination)))
+    return undefined
+  const [, folder, id] = MARKED_FOR_ANOTHER.exec(reason) ?? []
+  if (!folder || !id) return undefined
+  return { place, refusal: createHash('sha256').update(`${folder}\n${id}\n`).digest('hex') }
+}
+
 const DISK_CAVEAT =
   ' This backup is on the server’s own disk. It will not survive disk failure, theft, fire or a reinstall wipe.'
 
@@ -628,6 +658,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       : [],
   )
   const last = events.length ? events.reduce((a, b) => (isLater(b, a) ? b : a)) : null
+  const refused = last?.failure ? refusedPlace(last.failure.reason, settings) : undefined
   if (last?.notConnected) {
     statements.push({
       key: 'lastAttempt',
@@ -635,6 +666,21 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       state: 'unknown',
       value: ['Not connected ', { at: last.at }, kindSuffix(last.stream)],
       detail: ['The USB drive was away from the server. Backup age is shown separately.'],
+    })
+  } else if (last && refused) {
+    statements.push({
+      key: 'lastAttempt',
+      label: 'Last attempt',
+      state: 'failed',
+      value: [
+        'Failed ',
+        { at: last.at },
+        `${kindSuffix(last.stream)}: this place holds backups from another server or an earlier installation`,
+      ],
+      detail: [
+        'Those backups were not changed. New backups can start here after the old ones are moved aside.',
+      ],
+      moveOld: refused,
     })
   } else if (last?.failure) {
     statements.push({

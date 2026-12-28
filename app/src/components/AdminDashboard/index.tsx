@@ -1093,7 +1093,7 @@ export default async function AdminDashboard({
                   .
                 </p>
               )}
-              <BackupStatusPanel status={backupStatus} />
+              <BackupStatusPanel status={backupStatus} canMoveOld={backupBrowserEnabled()} />
             </AccordionPanel>
           )}
 

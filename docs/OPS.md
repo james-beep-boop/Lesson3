@@ -409,7 +409,7 @@ If **Manage → Backups** has no buttons, use the terminal steps below.
 | `backup-db: OK` | Every connected place was backed up. | Nothing. |
 | "USB backup drive is not connected" | The drive is away. The disk copy can still be made. | Nothing now, but bring the drive back before it is overdue (30 days unless your school set another limit). |
 | "backup drive nearly full" or "disk nearly full" | There is not enough free space. The other place may still have been backed up. | Ask ARES at MarkK@AresEducation.org before deleting anything from the drive. |
-| "belongs to another installation" | This drive or folder holds another installation's backups. Nothing was written to it. | Use this school's own drive or a new folder. See [a reused backup folder](#backup-folder-another-installation). **Do not delete the marker file** to make the message go away. |
+| "belongs to another installation" (on **Manage → Backups**: "this place holds backups from another server or an earlier installation") | This drive or folder holds another installation's backups. Nothing was written to it. This also happens after you restore a backup from another server. | On **Manage → Backups**, press **Move old backups aside** beside that line and type your sign-in password. The old backups go into a folder with today's date on the same disk or drive. Nothing is deleted. Then make a new backup. If there is no button, or this is another school's drive, see [a reused backup folder](#backup-folder-another-installation). **Do not delete the marker file** to make the message go away. |
 | Any other error | One place failed, even if the other worked. | Contact ARES at MarkK@AresEducation.org. Send the exact message. Do not change keys or reinstall. |
 
 ### A reused backup folder (after a database wipe or new install)
@@ -419,7 +419,45 @@ The message "Backup folder … belongs to another installation" means that a bac
 backups from a different installation. The usual cause is a database that was wiped, or a server that was
 reinstalled: the database gets a new installation ID, but the old backup folder is still there. Nothing was
 written to or deleted from that folder. The message names the folder, the ID stored in it, this site's ID,
-and the setting to change.
+and the setting to change. It also happens after you restore a backup from another server on a server that
+already had its own backups.
+
+**With the button.** A Site administrator can do this in the browser, for the server disk and the USB drive:
+
+1. Open **Manage → Backups**. Find the line **Disk last attempt** or **USB last attempt** that says the place
+   holds backups from another server or an earlier installation. If it is the USB drive, plug the drive in.
+2. Check that this is this school's own drive. If it is another school's drive, do not press the button. Take
+   the drive out and use your own.
+3. Press **Move old backups aside** and type your sign-in password. When it works, the page says "The old
+   backups were moved aside."
+4. Press **Back up now** (or **Back up to USB**). The new backup marks the place for this server.
+
+The old backups are now in a folder with today's date, beside the backup folder:
+
+- on the USB drive, for example `lesson3-backups-old-2026-12-28`;
+- on the server disk of a school server, for example `/var/lib/lesson3-backups-old/2026-12-28`. The server
+  keeps the folder `/var/lib/lesson3-backups-old` ready for this. It is normal that it is there and empty.
+
+Everything in the old folder is kept, with its `.lesson3-installation` file and its `school-recovery-key.age`.
+To restore one of these backups, use the terminal steps for a backup file and give the path in the old folder.
+It needs the password or the ARES key that was in use when it was made. The old folder still takes up space,
+and nothing removes it.
+
+If the move does not work, no backup is lost. The page says what to do:
+
+| The page says | What to do |
+| --- | --- |
+| "The move stopped before it finished." | Press the button again. It carries on in the same folder. |
+| "The backups there now are not the ones this page is about." | Another drive was plugged in, or the folder changed. Nothing was moved. Plug in the right drive, make a backup, and look at the page again. |
+| "The school's backup key file is missing from the server disk." | Copy this school's own `school-recovery-key.age` back into the disk backup folder from this school's USB drive. Do not use the file from another server. Then press the button again. |
+| "The server cannot move these backups by itself." | The backup folder is not on a disk in this server or a USB drive, or the server may not make a folder beside it. If it is the server disk, run the command below once and press the button again. If that does not help, do it by hand as described below. |
+
+```bash
+sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups-old
+```
+
+There is no button for an online folder, when the marker file is damaged, or when browser backup jobs are not
+switched on. Then do it by hand:
 
 1. Keep the old backups. They are copies of the earlier database, and restoring them needs them. Do not
    delete them.
@@ -2015,7 +2053,9 @@ inside the encrypted archive. Use this version's restore script or a newer one f
 The first run writes `.lesson3-installation` at each destination root using the database's installation
 UUID. Old unmarked backups are adopted. A marker for another installation **refuses writes and
 pruning**. Do not remove or replace a foreign marker to make the check pass: select that school's own
-backup folder. Invalid markers also refuse writes; a failed database identity read permits no copies.
+backup folder, or use **Move old backups aside** on Manage (`move_old` in
+`backup-db.sh`), which moves the marker together with its backups. Invalid markers also refuse writes; a
+failed database identity read permits no copies.
 
 ### Manual setup for existing online installations
 
