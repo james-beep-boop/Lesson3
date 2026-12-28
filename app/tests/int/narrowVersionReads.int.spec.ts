@@ -22,6 +22,7 @@ import {
 import { recoveryEndpoints } from '../../src/endpoints/recovery'
 import { versionDeliverables } from '../../src/generator/adapter'
 import { deleteArtifact, putArtifact } from '../../src/generator/artifactCache'
+import { writeImportAttachment } from '../../src/ingest/importSupportingFiles'
 import { readCatalogueDeliverables } from '../../src/lib/catalogueDeliverables'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
 import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
@@ -516,11 +517,12 @@ it('finds a presentation ZIP under the full renderer key using the real Postgres
   const picture = await readFile(
     new URL('../../src/decks/vendor/data/logos/Seavuria_Logo.png', import.meta.url),
   )
-  await payload.create({
-    collection: 'supporting-files',
-    data: { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 1, title: spec.hero.art_id },
-    file: { name: 'hero.png', mimetype: 'image/png', data: picture, size: picture.length },
-  })
+  await writeImportAttachment(
+    { payload },
+    { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 1, title: spec.hero.art_id },
+    { name: 'hero.png', mimetype: 'image/png', data: picture, size: picture.length },
+    [],
+  )
 
   const req = await createLocalReq(
     { user: user('teacher'), urlSuffix: `/api/lesson-plan-presentations/${planVersion.id}?as=pdf` },
