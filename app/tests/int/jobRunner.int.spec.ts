@@ -28,7 +28,6 @@ it('never gives the same job to two runners', async () => {
   const ran: number[] = []
   // Only this spec's jobs: other specs leave jobs in the same database.
   const runner = Object.assign(Object.create(payload) as Payload, {
-    crons: [{}],
     jobs: {
       run: async (args: Parameters<Payload['jobs']['run']>[0]) => {
         const result = await payload.jobs.run({ ...args, where: { id: { in: ids } } })

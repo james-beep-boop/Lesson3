@@ -49,7 +49,7 @@ import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifacts, prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
 import { recoverInterruptedJobs } from './jobs/interruptedJobs'
-import { jobSlots, runWaitingJobs, stopJobsOnShutdown } from './jobs/runner'
+import { fillJobSlots, stopJobsOnShutdown } from './jobs/runner'
 import { clearArtifactsForNewRender } from './generator/artifactCache'
 import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
 import { DECK_RENDER_VERSION } from './decks/renderVersion'
@@ -143,6 +143,8 @@ const email = process.env.SMTP_HOST
       }),
     )
   : undefined
+
+const jobLimit = positiveIntEnv('JOBS_AUTORUN_LIMIT', 2)
 
 /**
  * Queue the start-up warm scan. After the cache was emptied, a waiting scan would resume after the
@@ -383,12 +385,15 @@ export default buildConfig({
     // pinned in payloadJobQueuePriority.spec.ts: adding a queue name can change priority silently.
     // Every slot serves both queues, so a requested download goes to the next free slot.
     processingOrder: ({ allQueues }) => (allQueues ? JOB_QUEUE_PROCESSING_ORDER : 'createdAt'),
-    // Runs the waiting jobs itself, checking for a copied server before each one (jobs/runner.ts).
-    shouldAutoRun: runWaitingJobs,
-    autoRun: jobSlots(
-      process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
-      positiveIntEnv('JOBS_AUTORUN_LIMIT', 2),
-    ),
+    // Starts the waiting jobs itself, checking for a copied server before each one (jobs/runner.ts).
+    shouldAutoRun: fillJobSlots(jobLimit),
+    autoRun: [
+      {
+        cron: process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
+        allQueues: true,
+        limit: jobLimit,
+      },
+    ],
   },
   editor: lexicalEditor(),
   // GraphQL is unused — this app's API is REST + custom endpoints. Disable it to shrink the recon

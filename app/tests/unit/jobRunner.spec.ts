@@ -9,7 +9,7 @@ const TICK_MS = 3_000
 let payload: Awaited<ReturnType<typeof startRunner>>
 
 /** A queue of `waiting` jobs that each take `jobMs`, behind the crons the real config asks for. */
-async function startRunner(jobMs: number) {
+async function startRunner(jobMs: number, beforeCrons?: (instance: Payload) => void) {
   const queue = { waiting: 0, claims: 0, running: 0, mostAtOnce: 0, finished: 0 }
   const copied = vi.fn().mockReturnValue(false)
   const run = vi.fn(async ({ limit }: { limit: number }) => {
@@ -31,8 +31,9 @@ async function startRunner(jobMs: number) {
     logger: { error: vi.fn() },
     db: { drizzle: { execute: async () => ({ rows: [{ pending: copied() }] }) } },
   }
+  beforeCrons?.(instance as unknown as Payload)
   await BasePayload.prototype._initializeCrons.call(instance as unknown as Payload)
-  return { ...instance, instance: instance as unknown as Payload, queue, copied }
+  return { ...instance, queue, copied }
 }
 
 beforeEach(() => {
@@ -74,14 +75,19 @@ it('gives a free slot the next job while the other slot is still busy', async ()
   expect(payload.queue).toMatchObject({ finished: 5, mostAtOnce: 1 })
 })
 
-it('does not start a second drain when ticks overlap, and queues the schedules once a tick', async () => {
-  payload = await startRunner(4 * TICK_MS)
-  payload.queue.waiting = 20
-  await vi.advanceTimersByTimeAsync(TICK_MS)
-  expect(payload.jobs.handleSchedules).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(10 * TICK_MS)
-  expect(payload.queue.mostAtOnce).toBe(2)
-})
+it.each([
+  { jobs: 'short', jobMs: 100 },
+  { jobs: 'long', jobMs: 4 * TICK_MS },
+])(
+  'with a backlog of $jobs jobs, every tick queues the nightly tasks and none starts a second drain',
+  async ({ jobMs }) => {
+    payload = await startRunner(jobMs)
+    payload.queue.waiting = 10_000
+    await vi.advanceTimersByTimeAsync(10 * TICK_MS)
+    expect(payload.jobs.handleSchedules).toHaveBeenCalledTimes(10)
+    expect(payload.queue).toMatchObject({ mostAtOnce: 2, running: 2 })
+  },
+)
 
 it('waits for the next tick after a runner error', async () => {
   payload = await startRunner(100)
@@ -102,16 +108,34 @@ it('checks for a copied server before every job', async () => {
   expect(payload.queue.waiting).toBe(8)
 })
 
-it('takes no new job once the app is told to stop', async () => {
+const catchSignals = () => {
   const listen = vi.spyOn(process, 'once').mockReturnValue(process)
-  payload = await startRunner(1_000)
-  stopJobsOnShutdown(payload.instance)
+  return (signal: string) =>
+    (listen.mock.calls.find(([name]) => name === signal)![1] as () => void)()
+}
+
+it.each(['SIGTERM', 'SIGINT'])('takes no new job after %s', async (signal) => {
+  const send = catchSignals()
+  payload = await startRunner(1_000, stopJobsOnShutdown)
   payload.queue.waiting = 10
   await vi.advanceTimersByTimeAsync(TICK_MS)
   expect(payload.queue.running).toBe(2)
 
-  const stop = listen.mock.calls.find(([signal]) => signal === 'SIGTERM')![1] as () => void
-  stop()
+  send(signal)
   await vi.advanceTimersByTimeAsync(3 * TICK_MS)
   expect(payload.queue).toMatchObject({ finished: 2, waiting: 8 })
 })
+
+it.each(['SIGTERM', 'SIGINT'])(
+  'takes no job when %s came before Payload started its crons',
+  async (signal) => {
+    const send = catchSignals()
+    payload = await startRunner(100, (instance) => {
+      stopJobsOnShutdown(instance)
+      send(signal)
+    })
+    payload.queue.waiting = 10
+    await vi.advanceTimersByTimeAsync(3 * TICK_MS)
+    expect(payload.jobs.run).not.toHaveBeenCalled()
+  },
+)
