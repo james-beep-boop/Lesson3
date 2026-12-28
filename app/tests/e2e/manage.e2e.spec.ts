@@ -111,7 +111,9 @@ const brokenWordsInPage = (reference: number[] | null) => {
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent ?? ''
-      for (const match of text.matchAll(/\S+/g)) {
+      // Runs of letters and digits only: a browser may break at a hyphen, slash or colon ("internet-facing"
+      // wraps after the hyphen), and that is a normal line break, not a word broken apart.
+      for (const match of text.matchAll(/[\p{L}\p{N}]+/gu)) {
         const start = match.index ?? 0
         const range = document.createRange()
         range.setStart(node, start)
