@@ -106,6 +106,9 @@ features beyond the spec, and do not add a second language on the core path.
 
 ## Practices
 
+- A decision David makes elsewhere (for example in the agentd project) that changes how Lesson3 is
+  built or reviewed goes into `docs/DECISIONS.md`, and into this file if it is a rule, on the day it
+  is made. #1120 stalled because a 2026-12-19 choice was recorded only in the agentd project.
 - Record each change in `docs/changes/<issue>.md`, not in `docs/CHANGELOG.md`. The file holds the one
   bullet the change would have added to the changelog; see `docs/changes/README.md`.
 - **Verify before coding** against Payload, `docx` and Next.js: read installed source or official
