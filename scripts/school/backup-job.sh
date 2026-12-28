@@ -196,8 +196,8 @@ if [[ "$job" == backup-now ]]; then
   exit 0
 fi
 
-# Setup shares the terminal script's code. It answers on fd 3 and holds the only copy of the socket,
-# so the app sees the end of the job when setup sends its result.
+# Setup shares the terminal script's code. It answers on fd 3. systemd keeps its own copy of the socket
+# until this service ends, so the app takes setup's result line as the end of the job.
 setup_script=("$BASH" "$script_dir/setup-school-backups.sh")
 case "$job" in
   setup-start) exec 3>&1 1>&2; exec "${setup_script[@]}" --status ;;

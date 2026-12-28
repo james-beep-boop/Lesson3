@@ -230,6 +230,10 @@ export async function runHostBackupJob(
           throw new Error('Invalid backup job response')
         }
       }
+      // ⚑ SETUP'S RESULT IS ITS END, NOT THE CLOSED SOCKET. After its result, setup restarts this app so
+      // that it reads the new settings. systemd keeps its own copy of the connection until the service
+      // has ended, so the socket closes only after that restart, and the result was never saved.
+      if (request.job === 'setup' && result && !pending) break
     }
     if (pending || !result) throw new Error('Incomplete backup job response')
     if (request.job === 'list') {
