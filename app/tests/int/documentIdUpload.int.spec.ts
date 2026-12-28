@@ -21,7 +21,7 @@ import {
   readCachedVersionSections,
   renderVersionSectionsCached,
 } from '../../src/generator/htmlSectionsCache.js'
-import { ingestItems } from '../../src/ingest/index.js'
+import { checkPlanUpload, ingestItems, writePrepared } from '../../src/ingest/index.js'
 import { rawToBundle } from '../../src/ingest/toBundle.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint.js'
@@ -29,7 +29,13 @@ import { relId } from '../../src/lib/relId.js'
 import { rowsOf } from '../../src/lib/txDb.js'
 import { up as recomputeFingerprints } from '../../src/migrations/20261223_181000_document_id_fingerprints.js'
 import { drizzleOf } from '../helpers/db.js'
-import { enqueuedKindsFor, MARK, MARK_BASE, purgeMarked } from '../helpers/fixtures.js'
+import {
+  createUserVerified,
+  enqueuedKindsFor,
+  MARK,
+  MARK_BASE,
+  purgeMarked,
+} from '../helpers/fixtures.js'
 import { writePlanFixture } from '../helpers/planIngest.js'
 
 const GRADE = 10
@@ -280,6 +286,22 @@ it('adds document IDs with the unit and lesson IDs of a legacy version, and leav
   })
   expect(await oldFiles(versionId)).toEqual([false, false])
   expect((await upload(plan('1.3.0', only))).bundles).toEqual([])
+})
+
+it('does not credit an identifier-only upload for an older Official', async () => {
+  const { planId } = await created(plan('1.1.0'))
+  const uploader = await createUserVerified(payload, {
+    email: `${MARK.toLowerCase()}identifier-uploader@example.com`,
+    name: `${MARK}Identifier uploader`,
+    password: 'test1234',
+    roles: ['siteAdmin'],
+  })
+  const checked = await checkPlanUpload({ payload }, [item(plan('1.3.0'))])
+  expect(checked.prepared).toHaveLength(1)
+  expect(
+    (await writePrepared(payload, checked.prepared, { uploaderId: uploader.id })).bundles,
+  ).toMatchObject([{ id: planId, action: 'identified', official: true }])
+  expect(await row('lesson_plans', planId)).toMatchObject({ official_changed_by_id: null })
 })
 
 it('makes the files again when a legacy version gets only its unit and lesson IDs', async () => {
