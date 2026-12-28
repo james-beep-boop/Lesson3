@@ -1,10 +1,10 @@
 /**
  * scripts/lib/typing.mjs (issue 964): the bench scripts close what a new account sees after signing
- * in — the welcome tour, then an administrator's setup checklist — through each dialog's own button,
+ * in — an administrator's setup checklist, then the welcome tour — through each dialog's own button,
  * and report the pair of versions a Combine review actually compared.
  *
- * The page is a stand-in that behaves like the welcome: the checklist, when due, shows once the tour
- * is closed, or at once when no tour is due.
+ * The page is a stand-in that behaves like the welcome: the tour, when due, shows once the checklist
+ * is closed, or at once when no checklist is due.
  */
 import { expect, it } from 'vitest'
 
@@ -14,7 +14,7 @@ const TOUR = 'Skip tour'
 const CHECKLIST = 'Remind me next time'
 
 function fakeWelcome({ tour, checklist }: { tour: boolean; checklist: boolean }) {
-  const state = { tour, checklist: checklist && !tour, clicked: [] as string[] }
+  const state = { tour: tour && !checklist, checklist, clicked: [] as string[] }
   const visible = (names: string[]) =>
     names.some((name) => (name === TOUR ? state.tour : name === CHECKLIST && state.checklist))
   const locator = (names: string[]) => ({
@@ -27,10 +27,10 @@ function fakeWelcome({ tour, checklist }: { tour: boolean; checklist: boolean })
     },
     click: async () => {
       state.clicked.push(names[0])
-      if (names[0] === TOUR) {
-        state.tour = false
-        state.checklist = checklist
-      } else state.checklist = false
+      if (names[0] === CHECKLIST) {
+        state.checklist = false
+        state.tour = tour
+      } else state.tour = false
     },
   })
   const page = {
@@ -42,11 +42,11 @@ function fakeWelcome({ tour, checklist }: { tour: boolean; checklist: boolean })
   return { page, state }
 }
 
-it('skips the tour, then puts off the checklist it reveals', async () => {
+it('puts off the checklist, then skips the tour it reveals', async () => {
   const { page, state } = fakeWelcome({ tour: true, checklist: true })
   expect(await skipWelcome(page)).toEqual({ tour: true, checklist: true })
-  expect(state.clicked).toEqual([TOUR, CHECKLIST])
-  expect(state.checklist).toBe(false)
+  expect(state.clicked).toEqual([CHECKLIST, TOUR])
+  expect(state.tour).toBe(false)
 })
 
 it('puts off a checklist that shows without a tour', async () => {
