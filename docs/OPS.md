@@ -1366,10 +1366,11 @@ sudo when the disk backup folder already exists.
 **Manage → Upload lesson plans, presentations and documents** takes one ZIP up to 4 GB that expands
 to at most 8 GB. That is enough for a whole grade. The browser sends a ZIP over 64 MB in 8 MB parts.
 An `aresUpload` background job then checks it and imports it one unit at a time. The administrator
-can close the page and come back to the progress or the receipt. One upload job runs at a time, and
-while it runs, the job runner starts no other jobs. Background preparation of the new files starts
-after the import finishes. A restart of the app forgets uploads in progress and their temporary
-copies are swept. Upload the ZIP again after a restart.
+can close the page and come back to the progress or the receipt. One upload job runs at a time. It
+uses one of the job runner's slots (`JOBS_AUTORUN_LIMIT`, 2 by default). The other slot can already
+prepare files, or make a download someone asked for, while the import goes on. A restart of the app
+forgets uploads in progress and their temporary copies are swept. Upload the ZIP again after a
+restart.
 
 Before it accepts a ZIP, the app checks free space inside the app container. The container's
 temporary folder (`/tmp`, on Docker's disk) needs room for the ZIP. The file volume needs room for

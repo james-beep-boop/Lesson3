@@ -66,8 +66,8 @@ export const warmLessonPlansTask: TaskConfig<{ input: WarmLessonPlansInput; outp
         if (outcome === 'cached') cached++
       }
 
-      // Payload waits for the whole claimed batch before its next tick. Give the runner a chance
-      // to claim interactive exports and other waiting jobs between individual page renders.
+      // A runner slot is busy until its job ends. Give it a chance to claim interactive exports and
+      // other waiting jobs between individual page renders.
       if (plan && nextPlan) {
         await payload.jobs.queue({
           task: WARM_LESSON_PLANS_SLUG,

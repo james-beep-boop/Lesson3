@@ -234,7 +234,7 @@ const PROCESS_MODULES = new Set(['process', 'node:process'])
  * pattern, every `process` reference must now be one this checker classified.
  * The deck builder CLI reads argv and exits. Lesson3 uses execPath to run the aids CLI.
  */
-const PROCESS_NON_ENV_MEMBERS = new Set(['pid', 'cwd', 'argv', 'exit', 'execPath'])
+const PROCESS_NON_ENV_MEMBERS = new Set(['pid', 'cwd', 'argv', 'exit', 'execPath', 'once'])
 
 /**
  * `.js` is included deliberately: both vendored ARES renderers use it and read environment

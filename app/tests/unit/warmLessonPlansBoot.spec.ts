@@ -51,7 +51,7 @@ function bootPayload(config: SanitizedConfig) {
     findWaiting,
     find: vi.fn().mockResolvedValue({ docs: [{ officialVersion: 41 }, { officialVersion: 42 }] }),
     takeLock,
-    jobs: { queue: vi.fn() },
+    jobs: { queue: vi.fn(), run: vi.fn().mockResolvedValue({ noJobsRemaining: true }) },
     logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     db: {
       push: false,
@@ -168,10 +168,16 @@ it('holds the warmer and the job runner while a copied school awaits a decision'
   await config.onInit!(instance)
   expect(payload.db.beginTransaction).not.toHaveBeenCalled()
   expect(payload.jobs.queue).not.toHaveBeenCalled()
-  expect(await config.jobs.shouldAutoRun!(instance)).toBe(false)
+  // The hook starts the jobs without waiting for them.
+  const settled = () => new Promise((resolve) => setImmediate(resolve))
+  await config.jobs.shouldAutoRun!(instance)
+  await settled()
+  expect(payload.jobs.run).not.toHaveBeenCalled()
 
   payload.db.drizzle.execute.mockResolvedValue({ rows: [{ pending: false }] })
-  expect(await config.jobs.shouldAutoRun!(instance)).toBe(true)
+  await config.jobs.shouldAutoRun!(instance)
+  await settled()
+  expect(payload.jobs.run).toHaveBeenCalledTimes(2) // once per slot
 })
 
 it('logs and captures an enqueue failure without rejecting boot', { timeout: 30_000 }, async () => {
