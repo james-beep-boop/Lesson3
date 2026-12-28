@@ -92,11 +92,18 @@ function fileForKey(key: string): string {
   return path.join(CACHE_DIR, `${hash}.bin`)
 }
 
-/** Cheap existence check (no read, no mtime touch) — for readiness polling that must not load bytes. */
+/**
+ * Cheap existence check (no read, no mtime touch) — for readiness polling that must not load bytes.
+ *
+ * ⚑ AN EMPTY FILE IS A MISS, here and in every reader below. No entry is ever empty (a document, a
+ * manifest or a JSON cache entry always has bytes), but a power cut soon after a rename can leave the
+ * name with 0 bytes: before `storeAtomically` synced the temp file, ext4 could commit the rename
+ * before the data (Mark's v1.29 power-cut test, coordination #297). Treating it as missing makes the
+ * next request build the file again, and that write replaces it.
+ */
 export async function hasArtifact(key: string): Promise<boolean> {
   try {
-    await fs.access(fileForKey(key))
-    return true
+    return (await fs.stat(fileForKey(key))).size > 0
   } catch {
     return false
   }
@@ -132,6 +139,7 @@ export async function getArtifact(key: string, withMetadata = false): Promise<Bu
   if (staged) return contents(staged)
   try {
     const bytes = await fs.readFile(file)
+    if (!bytes.length) return null // an empty file left by a power cut (see hasArtifact)
     // Touch mtime so frequently-read entries survive eviction (best-effort).
     const now = new Date()
     void fs.utimes(file, now, now).catch(() => {})
@@ -152,6 +160,7 @@ export async function getArtifactMetadata(key: string): Promise<Buffer | null> {
     throw err
   }
   try {
+    if ((await file.stat()).size === 0) return null // see hasArtifact
     const length = Buffer.alloc(METADATA_LENGTH_BYTES)
     const { bytesRead } = await file.read(length)
     if (bytesRead !== length.length) throw new Error('Incomplete artifact metadata header.')
@@ -187,6 +196,10 @@ export async function openArtifact(
   }
   try {
     const { size } = await handle.stat()
+    if (size === 0) {
+      await handle.close()
+      return null // see hasArtifact
+    }
     const now = new Date()
     void fs.utimes(file, now, now).catch(() => {})
     return { stream: handle.createReadStream(), size }
@@ -262,6 +275,10 @@ async function storeAtomically(
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
     await write(tmp)
+    // ⚑ SYNC BEFORE THE RENAME. Without it a power cut can keep the new name and lose the bytes, as
+    // supportingFileStorage.ts already guards against. With it, after a cut the entry is either
+    // complete or not there at all; a lost rename only means the file is made again.
+    await syncFile(tmp)
     const { size } = await fs.stat(tmp)
     if (size > MAX_BYTES) throw new ArtifactTooLargeError(size)
     await publish(tmp)
@@ -269,6 +286,16 @@ async function storeAtomically(
     // rename removes the temp on success; unlink closes interrupted-write leaks on failure.
     // Cleanup is best-effort so an unlink fault cannot mask the original write/rename failure.
     await fs.unlink(tmp).catch(() => {})
+  }
+}
+
+/** fsync a written file. Linux allows it on a read-only handle. */
+async function syncFile(file: string): Promise<void> {
+  const handle = await fs.open(file, 'r')
+  try {
+    await handle.sync()
+  } finally {
+    await handle.close()
   }
 }
 
