@@ -1222,6 +1222,11 @@
 //
 // ⚑ On a phone the header row goes and each item sits over its status. Long values wrap
 // (`overflow-wrap`) rather than widen the page: nothing may scroll sideways at 360px.
+//
+// ⚑ `break-word`, NOT `anywhere`. `anywhere` also lowers each cell's minimum width to one character,
+// so a table in a squeezed context shrank its status column to ~43px and split "Succeeded" and
+// "Classroom" (issue 1381). `break-word` wraps at spaces, and breaks inside a word only when that word
+// cannot fit on a line of its own; the column can never shrink below its longest word.
 .status-table {
   width: 100%;
   border-collapse: collapse;
@@ -1233,7 +1238,7 @@
     border-bottom: 1px solid var(--app-border);
     text-align: start;
     vertical-align: top;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   thead th {
