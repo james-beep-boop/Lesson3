@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseLessonManifest } from '../../src/ingest/lessonManifest'
+import { REPO_ROOT } from '../helpers/repoRoot'
 
 const appDir = join(__dirname, '..', '..')
-const repoDir = process.env.LESSON3_REPO_ROOT ?? join(appDir, '..')
 const dockerfile = readFileSync(join(appDir, 'Dockerfile'), 'utf8')
-const compose = readFileSync(join(repoDir, 'docker-compose.yml'), 'utf8')
+const compose = readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8')
 afterEach(() => vi.unstubAllEnvs())
 
 describe('lesson import program version', () => {

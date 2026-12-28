@@ -3,7 +3,7 @@
  * read is held in memory. Used for ZIPs sent in parts, which can hold a whole grade.
  */
 import { createHash } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
+import { unlink, type FileHandle } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
@@ -124,9 +124,16 @@ async function* compressedBytes(handle: FileHandle, start: number, length: numbe
   }
 }
 
-export async function openZipFile(path: string, limits: ZipFileLimits) {
+export async function openZipFile(
+  path: string,
+  limits: ZipFileLimits,
+  { detachPrivateCopy = false } = {},
+) {
   const handle = await openImportFile(path)
   try {
+    // Setup passes an exclusive private copy. Unlink it before verification and keep only
+    // this read-only handle, so no later write or path replacement can change what we read.
+    if (detachPrivateCopy) await unlink(path)
     const original = await handle.stat()
     const { size } = original
     if (!original.isFile()) throw unreadableZip()
@@ -206,6 +213,7 @@ export async function openZipFile(path: string, limits: ZipFileLimits) {
     }
 
     async function readSaved(entry: ZipFileEntry) {
+      if (detachPrivateCopy) return read(entry, entry.size)
       const sourceHandle = await openImportFile(path)
       try {
         await assertUnchanged(sourceHandle)

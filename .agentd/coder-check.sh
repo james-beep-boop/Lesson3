@@ -93,20 +93,32 @@ step() {
   fi
 }
 
-# ⚑ THE UNIT TESTS SEE ONLY WHAT AGENTD'S CHECK MOUNTS. Run against the whole checkout, a spec that
-# reads a file outside app/ passes here and then fails in agentd's check with ENOENT (issue 1325 did
-# exactly that, and the coder did not know the fix). So the files in DEV_DEPS_RO_FILES, the list that
-# scripts/in-deps.sh mounts, are copied to a temporary folder at the same paths, and LESSON3_REPO_ROOT
-# points there, as /repo does in the container. Sourcing dev-env.sh moves to the repo root, so this
-# runs before the cd into app/.
+# ⚑ THE UNIT TESTS RUN IN agentd's LAYOUT, NOT IN THE CHECKOUT. In the deps container a spec sees /app
+# (app/) beside /repo, which holds only the files in DEV_DEPS_RO_FILES (the list scripts/in-deps.sh
+# mounts). Run against the whole checkout, a spec that reads a repo file through process.cwd() or a path
+# relative to import.meta.url passes here and fails in agentd's check with ENOENT (issue 1325 did
+# exactly that). So this builds the same shape in a temporary folder: $unit_tmp/app holds what git
+# knows about under app/ (tracked, or not ignored) as it is in the working tree, with node_modules
+# linked in, and $unit_tmp/repo holds the mounted files at their paths. A path that climbs out of app/
+# then finds only what the container finds. Sourcing dev-env.sh moves to the repo root, so this runs
+# before the cd into app/.
 # shellcheck source=scripts/lib/dev-env.sh
 . "$root/scripts/lib/dev-env.sh"
-unit_repo=$(mktemp -d "${TMPDIR:-/tmp}/coder-check-repo.XXXXXX")
-unit_log=$(mktemp "${TMPDIR:-/tmp}/coder-check-unit.XXXXXX")
-trap 'rm -rf "$unit_repo" "$unit_log"' EXIT
+tmp_base=${TMPDIR:-/tmp}
+tmp_base=${tmp_base%/}
+unit_tmp=$(mktemp -d "$tmp_base/coder-check-unit.XXXXXX")
+unit_log=$(mktemp "$tmp_base/coder-check-log.XXXXXX")
+trap 'rm -rf "$unit_tmp" "$unit_log"' EXIT
+mkdir -p "$unit_tmp/app" "$unit_tmp/repo"
+git -C "$root" ls-files -z --cached --others --exclude-standard -- app ':!app/node_modules' |
+  while IFS= read -r -d '' f; do
+    if [ -e "$root/$f" ] || [ -L "$root/$f" ]; then printf '%s\0' "$f"; fi
+  done |
+  tar -C "$root" --null -T - -cf - | tar -C "$unit_tmp" -xf -
+ln -s "$app/node_modules" "$unit_tmp/app/node_modules"
 for f in "${DEV_DEPS_RO_FILES[@]}"; do
-  mkdir -p "$unit_repo/$(dirname "$f")"
-  cp "$root/$f" "$unit_repo/$f"
+  mkdir -p "$unit_tmp/repo/$(dirname "$f")"
+  cp "$root/$f" "$unit_tmp/repo/$f"
 done
 
 cd "$app"
@@ -115,13 +127,14 @@ step lint npm run lint
 step typecheck npm run typecheck
 
 echo "coder-check: test:unit"
+cd "$unit_tmp/app"
 rc=0
-LESSON3_REPO_ROOT="$unit_repo" npm run test:unit 2>&1 | tee "$unit_log" || rc=$?
+LESSON3_REPO_ROOT="$unit_tmp/repo" npm run test:unit 2>&1 | tee "$unit_log" || rc=$?
 if [ "$rc" -ne 0 ]; then
   echo "coder-check: FAILED at test:unit (exit $rc)" >&2
-  # ENOENT on a path under the copy means a spec read a repo file that the mount list does not have.
-  if awk -v dir="$unit_repo/" 'index($0, "ENOENT") && index($0, dir) { found = 1 } END { exit !found }' "$unit_log"; then
-    echo "A unit test reads a repo file that agentd's check does not mount: add a \`:ro\` line for it in scripts/in-deps.sh." >&2
+  # ENOENT on a path under the temporary folder means a spec read a repo file that the mount list does not have.
+  if awk -v dir="$unit_tmp/" 'index($0, "ENOENT") && index($0, dir) { found = 1 } END { exit !found }' "$unit_log"; then
+    echo "A unit test reads a repo file that agentd's check does not mount: add the file to DEV_DEPS_RO_FILES in scripts/lib/dev-env.sh (one file, never a folder)." >&2
   fi
   exit "$rc"
 fi

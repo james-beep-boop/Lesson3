@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
-import { appendFile, copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError } from 'payload'
 
 import { MAX_PHONE_UPDATE_BYTES, UPDATE_PHONE_DIR, updatePhoneFile } from '../../lib/updateProtocol'
+import {
+  forgetSetupSnapshot,
+  queueSetupSnapshot,
+  setupZipSnapshot,
+  type SetupZipSnapshot,
+} from '../schoolSetup/zipSnapshot'
 
 import type { BackgroundUpload } from './backgroundJobs'
 import { assertFreeSpace, disks, notEnoughSpace } from './freeSpace'
@@ -42,6 +48,7 @@ export type Upload = {
   background?: BackgroundUpload
   /** Imported. Only the receipt is kept. */
   spent?: true
+  setupSnapshot?: SetupZipSnapshot
 }
 
 // Transfers and checked copies belong to this process. A restart invalidates their IDs. The
@@ -53,6 +60,7 @@ const uploads = (shared[registry] ??= new Map<string, Upload>())
 async function discard(upload: Upload) {
   uploads.delete(upload.id)
   clearTimeout(upload.expiry)
+  await upload.setupSnapshot?.close()
   try {
     await rm(upload.directory, { recursive: true, force: true })
   } catch (error) {
@@ -251,6 +259,13 @@ export async function cancelAresUpload(owner: number, id: unknown) {
   await discard(upload)
 }
 
+export async function discardStagedSetupZip(owner: number) {
+  const upload = [...uploads.values()].find(
+    (upload) => upload.owner === owner && upload.setupSnapshot && !upload.busy,
+  )
+  if (upload) await discard(upload)
+}
+
 export function filePath(upload: Upload, index: number) {
   return join(upload.directory, String(index))
 }
@@ -353,9 +368,8 @@ export async function withCheckedUpload(
 }
 
 export type SetupZipUpload = {
-  name: string
-  path: string
-  copy: (to: string) => Promise<void>
+  source: SetupZipSnapshot['source']
+  queue: (ticket: string) => void
 }
 
 /** Setup can review a checked single upload or a completed transfer owned by this caller. */
@@ -370,13 +384,34 @@ export async function withSetupZip<T>(
   if (!ready || upload.paths || upload.names.length !== 1 || !/\.zip$/i.test(name))
     throw new APIError('Choose one ZIP for school setup.', 400)
   lock(upload)
+  const newSnapshot = () => setupZipSnapshot(id, name, filePath(upload, 0))
+  const snapshot = (upload.setupSnapshot ??= newSnapshot())
+  let ticket: string | undefined
+  let queued = false
   try {
-    return await respond({
-      name,
-      path: filePath(upload, 0),
-      copy: (to) => copyFile(filePath(upload, 0), to),
+    const result = await respond({
+      source: snapshot.source,
+      queue: (jobTicket) => {
+        ticket = jobTicket
+        // Keep the original transfer locked for the job. A failed import can then be
+        // reviewed again from the same upload after the job closes its verified copy.
+        queueSetupSnapshot(ticket, owner, snapshot, async (installed) => {
+          if (installed) {
+            delete upload.setupSnapshot
+            await discard(upload)
+          } else {
+            upload.setupSnapshot = newSnapshot()
+            release(upload)
+          }
+        })
+      },
     })
+    queued = ticket !== undefined
+    return result
   } finally {
-    release(upload)
+    if (!queued) {
+      if (ticket) forgetSetupSnapshot(ticket)
+      release(upload)
+    }
   }
 }

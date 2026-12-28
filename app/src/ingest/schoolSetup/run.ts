@@ -20,7 +20,7 @@ export type SetupImport = {
   selected: string[]
   review: string
   ticket: string
-  phone?: { id: string; label: string }
+  phone?: { id: string; label: string; snapshot?: string }
 }
 
 type SetupPersistence = {
@@ -113,6 +113,7 @@ export async function runSetupImport(
   if (tx) await sendReleaseMessages(req.payload, input.owner, tx.messages)
 }
 
+/** Older queued jobs still read and verify their on-disk ZIP. */
 export function jobPhone(input: SetupImport): SetupSource | undefined {
   const phone = input.phone
   return (

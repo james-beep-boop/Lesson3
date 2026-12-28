@@ -4,8 +4,7 @@ import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 
 import { recoveryCommands, recoveryLink, shellWord } from '../../src/lib/recoverySheet'
-
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(__dirname, '..', '..', '..')
+import { REPO_ROOT } from '../helpers/repoRoot'
 
 /** Reads one shell word the way bash does for the quoting shellWord makes. */
 function unquote(word: string): string {
@@ -20,7 +19,7 @@ function unquote(word: string): string {
 describe('recovery sheet commands', () => {
   // The path rule restore-db.sh applies to a live restore. Read from the script, so a change there
   // shows up here.
-  const script = readFileSync(join(REPO_DIR, 'scripts', 'restore-db.sh'), 'utf8')
+  const script = readFileSync(join(REPO_ROOT, 'scripts', 'restore-db.sh'), 'utf8')
   const rule = script.match(/\[\[ "\$SOURCE_LABEL" =~ (\^\[[^\]]+\]\+\$) \]\]/)?.[1]
 
   it('gives a restore path the live restore accepts', () => {
