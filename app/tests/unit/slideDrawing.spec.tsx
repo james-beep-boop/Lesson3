@@ -217,6 +217,31 @@ describe('each block type', () => {
     expect(within(box).getByText('Picture')).toBeTruthy()
     expect(within(box).getByText('A root hair')).toBeTruthy()
   })
+
+  it('illustration: a changed picture shows after the old one could not be read', () => {
+    const slide = {
+      ...rawL1.slides[1]!,
+      check_for_understanding: false,
+      blocks: [
+        { style: 'normal', type: 'illustration', text: 'A root hair', items: ['root_hair', 'A'] },
+      ],
+    }
+    const drawing = (url: string) => (
+      <SlideDrawing
+        slide={slidePreview(deckFormState(storeDeckSpec({ ...rawL1, slides: [slide] })), 0)}
+        pictures={new Map([['root_hair', url]])}
+      />
+    )
+    const { container, rerender } = render(drawing('/api/supporting-files/file/7.png'))
+    show()
+    fireEvent.error(container.querySelector('img')!)
+    expect(container.querySelector('img')).toBeNull()
+
+    rerender(drawing('/api/supporting-files/file/8.png'))
+    expect(container.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/supporting-files/file/8.png',
+    )
+  })
 })
 
 it('labels a slide with its phase', () => {
@@ -332,12 +357,15 @@ describe('finding the pictures', () => {
     return <p>{JSON.stringify([...usePictures(9, planVersion)])}</p>
   }
   const address = (name: string) => `/api/supporting-files/file/${name}`
+  // Ids rise in the order rows are made, as the database's do: a later row is the newer.
+  let rowIds = 0
   const file = (
     title: string,
     filename: string | null,
-    lessonNumber: number,
+    lessonNumber: number | null,
     lessonKey?: string,
   ) => ({
+    id: ++rowIds,
     title,
     filename,
     lessonNumber,
@@ -423,6 +451,30 @@ describe('finding the pictures', () => {
       ['untracked_2', address('two.png')],
     ])
     expect(fetched.mock.calls.some(([url]) => url.includes('lesson-plans'))).toBe(false)
+  })
+
+  it('leaves out a picture with a key and no number, as a download does', async () => {
+    serve({
+      '/api/supporting-files': {
+        docs: [file('retired', 'retired.png', null, 'ares:osmosis'), file('kept', 'kept.png', 1)],
+      },
+    })
+    render(<Found />)
+    await finds([['kept', address('kept.png')]])
+  })
+
+  it('a newest picture with no file hides the older one, as a download does', async () => {
+    serve({
+      '/api/supporting-files': {
+        docs: [
+          file('root_hair', 'old.png', 1, 'ares:osmosis'),
+          file('root_hair', null, 1, 'ares:osmosis'),
+          file('kept', 'kept.png', 1),
+        ],
+      },
+    })
+    render(<Found />)
+    await finds([['kept', address('kept.png')]])
   })
 
   it('takes an older presentation without a key by its number', async () => {
