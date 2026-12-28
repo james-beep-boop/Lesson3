@@ -1,0 +1,372 @@
+import { mkdtemp, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { en } from '@payloadcms/translations/languages/en'
+import type { PayloadRequest } from 'payload'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { setupStepsEndpoints } from '../../src/endpoints/setupSteps'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import {
+  cancelAresUpload,
+  checkTemporaryUpload,
+  uploadById,
+} from '../../src/ingest/aresUpload/stagedZip'
+import { signSetup } from '../../src/ingest/aresUpload/tokens'
+import type { PlanDestination, UploadContext } from '../../src/ingest/aresUpload/types'
+import * as zipFile from '../../src/ingest/aresUpload/zipFile'
+import { runSetupImport } from '../../src/ingest/schoolSetup/run'
+import { incomingSources } from '../../src/ingest/schoolSetup/sources'
+import { setupZipSnapshot } from '../../src/ingest/schoolSetup/zipSnapshot'
+import { setupTeachingMaterialsTask } from '../../src/jobs/setupTeachingMaterials'
+import type { SystemSetting } from '../../src/payload-types'
+import { aresProperties, pdfDocument } from '../helpers/aresDocument'
+import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
+
+vi.mock('../../src/ingest/aresUpload/check', () => ({ checkAresUpload: vi.fn() }))
+
+const owner = 1
+const user = { collection: 'users', id: owner, roles: ['siteAdmin'], _verified: true }
+const handler = (() => {
+  const { handler } = setupTeachingMaterialsTask
+  if (typeof handler !== 'function') throw new Error('Expected a setup task handler')
+  return handler
+})()
+type JobInput = Parameters<typeof handler>[0]['input']
+
+let directory: string
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'setup-snapshot-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', directory)
+  vi.stubEnv('SCHOOL_INCOMING_DIR', directory)
+})
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  await rm(directory, { recursive: true, force: true })
+})
+
+function setup(changeOnLock = false) {
+  let settings: Partial<SystemSetting> = {}
+  let input: JobInput | undefined
+  const writes = vi.fn()
+  const lockedChecks = vi.fn()
+  const execute = vi.fn(async () => ({ rows: [] }))
+  const tx = vi.fn(async (_query: unknown) => ({ rows: [] }))
+  const payload = {
+    secret: 'setup-snapshot-test',
+    config: { i18n: { fallbackLanguage: 'en', supportedLanguages: { en } } },
+    findByID: async () => user,
+    find: async () => ({ docs: [] }),
+    findGlobal: async () => settings,
+    updateGlobal: async ({ data }: { data: Partial<SystemSetting> }) => {
+      settings = { ...settings, ...data }
+      return settings
+    },
+    count: async () => ({ totalDocs: 0 }),
+    jobs: {
+      queue: vi.fn(async (data: { input: JobInput }) => {
+        input = data.input
+        return { id: 12 }
+      }),
+    },
+    db: {
+      drizzle: { execute },
+      sessions: { setup: { db: { execute: tx } } },
+      beginTransaction: async () => 'setup',
+      commitTransaction: vi.fn(),
+      rollbackTransaction: vi.fn(),
+    },
+    logger: { error: vi.fn() },
+  } as unknown as PayloadRequest['payload']
+
+  const plan: PlanDestination = {
+    id: -1,
+    official: null,
+    subjectGrade: 1,
+    subject: 'Chemistry',
+    grade: 10,
+    title: 'Acids',
+    substrandId: '1.1',
+    prefix: 'Acids',
+    outputDir: 'Chemistry',
+    lessons: [],
+  }
+  vi.mocked(checkAresUpload).mockImplementation(
+    async (req, inputs, digest, _choices, { setup } = {}) => {
+      const rows = inputs
+        .filter(({ declared }) => declared === 'lesson-plan')
+        .map(({ id }) => {
+          setup?.matches(id, { kind: 'plan', plan })
+          return {
+            id,
+            status: 'new' as const,
+            kind: 'lesson-plan',
+            sentence: 'New plan.',
+            file: id,
+          }
+        })
+      if (req.transactionID && rows.length) lockedChecks()
+      const token = changeOnLock && req.transactionID ? `${digest}-conflict` : digest
+      return {
+        report: { rows, plans: [], missing: [], taxonomyDecided: true, checkToken: token },
+        tokenFor: () => token,
+        ctx: {
+          req,
+          plans: [],
+          locks: { grades: [1], plans: [], decks: [] },
+          write: rows.length ? [writes] : [],
+        } as unknown as UploadContext,
+      }
+    },
+  )
+
+  const post = (body: object) =>
+    setupStepsEndpoints[1].handler(
+      Object.assign(
+        new Request('http://localhost/api/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        { payload, user: { ...user } },
+      ) as unknown as PayloadRequest,
+    )
+  return {
+    payload,
+    writes,
+    lockedChecks,
+    tx,
+    post,
+    queued: () => input!,
+    run: (jobInput = input!) =>
+      handler({ input: jobInput, req: { payload }, job: { id: 12 } } as Parameters<
+        typeof handler
+      >[0]),
+  }
+}
+
+async function stage(bytes: Buffer) {
+  return checkTemporaryUpload(
+    owner,
+    { files: [new File([new Uint8Array(bytes)], 'setup.zip')] },
+    async (_zip, id) => id,
+  )
+}
+
+const releaseZip = (plan = setupReleaseFixture().plan) =>
+  setupZipFixture([{ path: 'plan.json', data: plan, kind: 'lesson-plan' }], '2026-11-27')
+
+async function review(post: ReturnType<typeof setup>['post'], phone: string) {
+  const choice = { phone, selected: [phone] }
+  const response = await post({ action: 'preview', ...choice })
+  expect(response.status).toBe(200)
+  const { token } = await response.json()
+  return { action: 'use', ...choice, token }
+}
+
+function observeZips() {
+  const open = zipFile.openZipFile
+  const digest = vi.fn()
+  const close = vi.fn()
+  const read = vi.fn()
+  vi.spyOn(zipFile, 'openZipFile').mockImplementation(async (...args) => {
+    const zip = await open(...args)
+    return {
+      ...zip,
+      digest: () => {
+        digest()
+        return zip.digest()
+      },
+      close: () => {
+        close()
+        return zip.close()
+      },
+      read: (...args) => {
+        read()
+        return zip.read(...args)
+      },
+    }
+  })
+  return { digest, close, read }
+}
+
+it.each(['overwritten in place', 'replaced'])(
+  'refuses a mutable ZIP %s with the same name, length and mtime after review',
+  async (change) => {
+    const { post, payload, writes } = setup()
+    const path = join(directory, 'incoming.zip')
+    // The two ZIPs have the same report. Even a change to a skipped file must change the token.
+    const archive = (value: string) =>
+      setupZipFixture(
+        [{ path: 'plan.buildlog.json', data: Buffer.from(value), kind: 'lesson-plan' }],
+        '2026-11-27',
+      )
+    await writeFile(path, await archive('a'))
+    const timestamp = new Date('2026-11-27T12:00:00Z')
+    await utimes(path, timestamp, timestamp)
+    const original = await stat(path)
+    const sources = (await incomingSources()).map(({ id }) => id)
+    const response = await post({ action: 'preview', selected: sources })
+    const { token } = await response.json()
+    const target = change === 'replaced' ? join(directory, 'replacement') : path
+    await writeFile(target, await archive('b'))
+    await utimes(target, timestamp, timestamp)
+    if (target !== path) await rename(target, path)
+    const changed = await stat(path)
+    expect(changed.size).toBe(original.size)
+    expect(changed.mtimeMs).toBe(original.mtimeMs)
+    expect(changed.ino === original.ino).toBe(change === 'overwritten in place')
+
+    await expect(post({ action: 'use', selected: sources, token })).rejects.toMatchObject({
+      status: 409,
+    })
+    await expect(
+      runSetupImport({ payload } as PayloadRequest, {
+        owner,
+        sources,
+        selected: sources,
+        review: token,
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(payload.jobs.queue).not.toHaveBeenCalled()
+    expect(writes).not.toHaveBeenCalled()
+  },
+)
+
+it('uses one verified index through the endpoint and the locked worker check and closes it', async () => {
+  const { post, payload, queued, run, tx, lockedChecks, writes } = setup()
+  const { digest, close, read } = observeZips()
+  const phone = await stage(await releaseZip())
+  const staged = uploadById(phone)!.directory
+  try {
+    const use = await review(post, phone)
+    const reads = read.mock.calls.length
+    expect(reads).toBeGreaterThan(0)
+    await expect(post({ ...use, token: 'invalid' })).rejects.toMatchObject({ status: 409 })
+    expect((await post(use)).status).toBe(202)
+    const { selection } = queued()
+    for (const wrong of [
+      { ...selection, owner: owner + 1 },
+      { ...selection, ticket: 'other-run' },
+      { ...selection, phone: { ...selection.phone!, snapshot: 'other-snapshot' } },
+    ]) {
+      await expect(
+        run({ selection: wrong, signature: signSetup(payload, wrong) }),
+      ).rejects.toMatchObject({ status: 409 })
+    }
+    await expect(run({ ...queued(), signature: 'invalid' })).rejects.toThrow(
+      'Invalid setup selection',
+    )
+    expect(writes).not.toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
+    tx.mockClear()
+    await run()
+    expect(lockedChecks).toHaveBeenCalledOnce()
+    for (const sql of ['pg_advisory_xact_lock', 'FOR UPDATE']) {
+      const lock = tx.mock.calls.findIndex(([query]) => JSON.stringify(query).includes(sql))
+      expect(lock).toBeGreaterThanOrEqual(0)
+      expect(tx.mock.invocationCallOrder[lock]).toBeLessThan(
+        lockedChecks.mock.invocationCallOrder[0],
+      )
+    }
+    expect(writes).toHaveBeenCalledOnce()
+    expect(digest).toHaveBeenCalledOnce()
+    expect(read).toHaveBeenCalledTimes(reads)
+    expect(close).toHaveBeenCalledOnce()
+    await expect(stat(staged)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(post(use)).rejects.toMatchObject({ status: 409 })
+  } finally {
+    await cancelAresUpload(owner, phone).catch(() => {})
+  }
+})
+
+it('reads a document from the verified copy after the staged file has been replaced', async () => {
+  const path = join(directory, 'phone.zip')
+  const original = await pdfDocument(
+    aresProperties({ documentId: 'ARES-D-HT121511', kind: 'StudentMaterials' }),
+  )
+  await writeFile(
+    path,
+    await setupZipFixture(
+      [{ path: 'StudentMaterials.pdf', data: original, kind: 'supporting-file' }],
+      '2026-11-27',
+    ),
+  )
+  const snapshot = setupZipSnapshot('phone', 'phone.zip', path)
+  try {
+    const { inputs } = await snapshot.source.read()
+    const document = inputs.find(({ document }) => document)?.document
+    expect(document).toBeDefined()
+    expect(await readdir(directory)).toEqual(['phone.zip'])
+    await rm(path)
+    await writeFile(path, 'replacement')
+    expect(await document!.read()).toEqual(original)
+  } finally {
+    await snapshot.close()
+  }
+  await expect(snapshot.source.read()).rejects.toThrow('snapshot is closed')
+})
+
+it('rolls back if a live conflict changes after the worker takes its locks', async () => {
+  const { post, payload, run, lockedChecks, writes } = setup(true)
+  const { digest, close } = observeZips()
+  const phone = await stage(await releaseZip())
+  try {
+    expect((await post(await review(post, phone))).status).toBe(202)
+    await expect(run()).rejects.toThrow('Check the files again')
+    expect(lockedChecks).toHaveBeenCalledOnce()
+    expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
+    expect(writes).not.toHaveBeenCalled()
+    expect(digest).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledOnce()
+  } finally {
+    await cancelAresUpload(owner, phone).catch(() => {})
+  }
+})
+
+it('keeps the reviewed snapshot available to retry if queueing fails', async () => {
+  const { post, payload, run } = setup()
+  const { digest, close } = observeZips()
+  const phone = await stage(await releaseZip())
+  try {
+    const use = await review(post, phone)
+    vi.mocked(payload.jobs.queue).mockRejectedValueOnce(new Error('Could not queue import'))
+    await expect(post(use)).rejects.toThrow('Could not queue import')
+    expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
+    expect(close).not.toHaveBeenCalled()
+    expect((await post(use)).status).toBe(202)
+    await run()
+    expect(digest).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledOnce()
+  } finally {
+    await cancelAresUpload(owner, phone).catch(() => {})
+  }
+})
+
+it('closes a cancelled snapshot and refuses its token for an identical upload in another run', async () => {
+  const { post } = setup()
+  const { close, digest } = observeZips()
+  const bytes = await releaseZip()
+  const phone = await stage(bytes)
+  const staged = uploadById(phone)!.directory
+  try {
+    const use = await review(post, phone)
+    expect((await post({ action: 'skip-materials' })).status).toBe(200)
+    expect(close).toHaveBeenCalledOnce()
+    await expect(stat(staged)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(post(use)).rejects.toMatchObject({ status: 409 })
+    const next = await stage(bytes)
+    try {
+      const checked = await review(post, next)
+      expect(checked.token).not.toBe(use.token)
+      await expect(post({ ...checked, token: use.token })).rejects.toMatchObject({ status: 409 })
+    } finally {
+      await cancelAresUpload(owner, next)
+    }
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(digest).toHaveBeenCalledTimes(2)
+  } finally {
+    await cancelAresUpload(owner, phone).catch(() => {})
+  }
+})

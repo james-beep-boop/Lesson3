@@ -444,7 +444,12 @@ export async function reviewTeachingMaterials(
     missing: checks.flatMap(({ report }) => report.missing),
     taxonomyDecided: true,
     checkToken: sha256(
-      canonicalJson([summary, [...selectedRows], checks.map(({ report }) => report.checkToken)]),
+      canonicalJson([
+        summary,
+        [...selectedRows],
+        checks.map(({ report }) => report.checkToken),
+        batches.map(({ source, upload }) => [source.id, source.snapshot, upload?.digest]),
+      ]),
     ),
   }
   const ctx = {

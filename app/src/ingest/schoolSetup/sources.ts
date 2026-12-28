@@ -15,7 +15,7 @@ import {
 } from '../aresUpload/limits'
 import { recogniseFile } from '../aresUpload/registry'
 import type { UploadInput } from '../aresUpload/types'
-import { openZipFile } from '../aresUpload/zipFile'
+import { openZipFile, type ZipFile } from '../aresUpload/zipFile'
 import { IngestError } from '../errors'
 import { sha256 } from '../lessonManifest'
 import { onlineIncoming, onlineZipName } from './onlineMaterials'
@@ -23,55 +23,62 @@ import { onlineIncoming, onlineZipName } from './onlineMaterials'
 export type SetupSource = {
   id: string
   label: string
+  snapshot?: string
   read: () => Promise<{ inputs: UploadInput[]; digest: string; systemJunkSkipped?: number }>
 }
 
+export const setupZipLimits = {
+  ...aresZipLimits,
+  maxBytes: MAX_ARES_ZIP_BYTES,
+  zipTooLarge: aresZipTooLarge,
+}
+
 export async function readSetupZip(path: string, name: string) {
-  const zip = await openZipFile(path, {
-    ...aresZipLimits,
-    maxBytes: MAX_ARES_ZIP_BYTES,
-    zipTooLarge: aresZipTooLarge,
-  })
+  const zip = await openZipFile(path, setupZipLimits)
   try {
-    const entries = zip.entries
-      .filter((entry) => !isSystemJunkFile(entry.name))
-      .map((entry) => ({
-        path: entry.name,
-        date: entry.date,
-        read: (max: number) => zip.read(entry, max),
-        readSaved: () => zip.readSaved(entry),
-      }))
-    const systemJunkSkipped = zip.entries.length - entries.length
-    if (!entries.length) throw new IngestError('This ZIP contains no files.')
-    const reader = await readAresSet('zip-0', entries, {
-      display: (path) => `${name}/${path}`,
-      countJson: countAresJson(MAX_ARES_JSON_FILES),
-    })
-    const inputs: UploadInput[] = []
-    const empty = Buffer.alloc(0)
-    let jsonBytes = 0
-    for (const entry of entries) {
-      const file = await reader.readFile(entry, String(inputs.length + 1))
-      inputs.push(file)
-      if (file.manifest || file.error) continue
-      const kind = (await recogniseFile(file)).match?.kind
-      retainAresMedia(file, kind, entry.readSaved)
-      // Keep parsed teaching content for the cross-source review. Media bytes stay in the ZIP
-      // and only the winning copies are loaded again when the writers need them.
-      if (file.json) {
-        jsonBytes += file.bytes.length
-        if (jsonBytes > MAX_ARES_MEMORY_EXPANDED_BYTES)
-          throw new IngestError(aresMemoryExpandedTooLarge)
-      }
-      file.bytes = empty
-    }
-    return {
-      inputs,
-      digest: sha256(JSON.stringify([[name], [await zip.digest()]])),
-      systemJunkSkipped,
-    }
+    return await indexSetupZip(zip, name)
   } finally {
     await zip.close()
+  }
+}
+
+export async function indexSetupZip(zip: ZipFile, name: string) {
+  const entries = zip.entries
+    .filter((entry) => !isSystemJunkFile(entry.name))
+    .map((entry) => ({
+      path: entry.name,
+      date: entry.date,
+      read: (max: number) => zip.read(entry, max),
+      readSaved: () => zip.readSaved(entry),
+    }))
+  const systemJunkSkipped = zip.entries.length - entries.length
+  if (!entries.length) throw new IngestError('This ZIP contains no files.')
+  const reader = await readAresSet('zip-0', entries, {
+    display: (path) => `${name}/${path}`,
+    countJson: countAresJson(MAX_ARES_JSON_FILES),
+  })
+  const inputs: UploadInput[] = []
+  const empty = Buffer.alloc(0)
+  let jsonBytes = 0
+  for (const entry of entries) {
+    const file = await reader.readFile(entry, String(inputs.length + 1))
+    inputs.push(file)
+    if (file.manifest || file.error) continue
+    const kind = (await recogniseFile(file)).match?.kind
+    retainAresMedia(file, kind, entry.readSaved)
+    // Keep parsed teaching content for the cross-source review. Media bytes stay in the ZIP
+    // and only the winning copies are loaded again when the writers need them.
+    if (file.json) {
+      jsonBytes += file.bytes.length
+      if (jsonBytes > MAX_ARES_MEMORY_EXPANDED_BYTES)
+        throw new IngestError(aresMemoryExpandedTooLarge)
+    }
+    file.bytes = empty
+  }
+  return {
+    inputs,
+    digest: sha256(JSON.stringify([[name], [await zip.digest()]])),
+    systemJunkSkipped,
   }
 }
 

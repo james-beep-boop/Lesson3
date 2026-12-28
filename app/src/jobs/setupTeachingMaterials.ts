@@ -1,8 +1,9 @@
 import { rm } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
-import { createLocalReq, type TaskConfig } from 'payload'
+import { APIError, createLocalReq, type TaskConfig } from 'payload'
 
 import { reassertSiteAdmin } from '../endpoints/respond'
+import { staleUpload } from '../ingest/aresUpload/commit'
 import { matchesToken, signSetup } from '../ingest/aresUpload/tokens'
 import { isObject } from '../ingest/resourceLinks'
 import { hasPreparation } from '../ingest/schoolSetup/preparation'
@@ -14,6 +15,7 @@ import {
   setupZip,
   type SetupImport,
 } from '../ingest/schoolSetup/run'
+import { takeSetupSnapshot } from '../ingest/schoolSetup/zipSnapshot'
 import { poolDb } from '../lib/txDb'
 
 // The list of older copies to move was in the stopped process's memory. (Older pictures left behind do
@@ -60,9 +62,13 @@ export const setupTeachingMaterialsTask: TaskConfig<{
       })
     }
     const setup = { jobId, save }
-    const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
-    if (settings.setupMaterialsJobId !== jobId) return { output: {} }
+    const { phone, owner, ticket } = selection
+    const snapshot = phone?.snapshot
+      ? takeSetupSnapshot(ticket, owner, phone.id, phone.snapshot)
+      : undefined
     try {
+      const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+      if (settings.setupMaterialsJobId !== jobId) return { output: {} }
       const done = settings.setupPreparation
       if (done) {
         // The server stopped after this job's import was committed (`jobs/interruptedJobs.ts` runs it
@@ -81,9 +87,11 @@ export const setupTeachingMaterialsTask: TaskConfig<{
       const user = await payload.findByID({ collection: 'users', id: selection.owner, depth: 0 })
       const req = await createLocalReq({ user: { ...user, collection: 'users' } }, payload)
       await reassertSiteAdmin(req)
-      await runSetupImport(req, selection, jobPhone(selection), save, jobId)
+      if (phone?.snapshot && !snapshot) throw new APIError(staleUpload, 409)
+      await runSetupImport(req, selection, snapshot?.source ?? jobPhone(selection), save, jobId)
     } finally {
-      if (selection.phone)
+      if (snapshot) await snapshot.close()
+      if (phone && !phone.snapshot)
         await rm(setupZip(selection.ticket), { force: true }).catch((err) => {
           payload.logger.error({ err }, 'Could not remove the temporary school setup ZIP')
         })
