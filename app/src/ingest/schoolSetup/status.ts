@@ -24,8 +24,8 @@ async function preparationProgress(
   const jobs = prep.completion ? [] : await preparationJobs(payload, prep)
   const pending = new Set(jobs.filter(({ failed }) => !failed).map(({ item }) => item))
   const failed = new Set(jobs.filter(({ failed }) => failed).map(({ item }) => item))
-  let failedCount = prep.completion?.failedCount ?? failed.size
-  let notPreparedCount = prep.completion?.notPreparedCount
+  const failedCount = prep.completion?.failedCount ?? failed.size
+  let completion = prep.completion
   let capacitySkipped = prep.capacitySkipped === true
   const queueFailed = prep.queueFailed === true || prep.queueing === true
   const common = {
@@ -53,7 +53,9 @@ async function preparationProgress(
     } as const
   }
 
-  if (notPreparedCount === undefined) {
+  // Earlier releases saved only job outcomes. The cache today cannot tell us what was there
+  // when that import finished.
+  if (!completion) {
     // Claim the current import before reading the cache. Concurrent polls can retry instead of
     // waiting on a connection while the winner batches the reads and saves the snapshot.
     const snapshot = await poolTransaction(payload, async (db) => {
@@ -66,7 +68,7 @@ async function preparationProgress(
       )
       const current = row?.setup_preparation
       if (!hasPreparation(current)) return null
-      if (current.completion?.notPreparedCount !== undefined) return current
+      if (current.completion) return current
       const missing = await countNotPreparedItems(payload, plans, decks)
       const completion = {
         at: new Date().toISOString(),
@@ -80,7 +82,7 @@ async function preparationProgress(
       `)
       return saved
     })
-    if (snapshot?.completion?.notPreparedCount === undefined) {
+    if (!snapshot?.completion) {
       return {
         ...common,
         state: 'preparing',
@@ -89,25 +91,29 @@ async function preparationProgress(
         failedCount,
       } as const
     }
-    notPreparedCount = snapshot.completion.notPreparedCount
-    failedCount = snapshot.completion.failedCount
+    completion = snapshot.completion
     capacitySkipped = snapshot.capacitySkipped === true
   }
 
+  const { notPreparedCount } = completion
   const state = queueFailed
     ? 'preparationFailed'
-    : total === 0
-      ? 'nothingToPrepare'
-      : notPreparedCount
+    : notPreparedCount === undefined
+      ? completion.failedCount
         ? 'partlyReady'
-        : 'ready'
+        : 'completionUnknown'
+      : total === 0
+        ? 'nothingToPrepare'
+        : notPreparedCount
+          ? 'partlyReady'
+          : 'ready'
   return {
     ...common,
     state,
     progress: state === 'ready' ? teachingMaterialsProgress(total, total) : undefined,
-    done: total - notPreparedCount,
+    done: notPreparedCount === undefined ? undefined : total - notPreparedCount,
     notPreparedCount,
-    failedCount,
+    failedCount: completion.failedCount,
     capacitySkipped,
   } as const
 }

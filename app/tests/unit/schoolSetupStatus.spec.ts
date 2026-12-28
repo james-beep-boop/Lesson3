@@ -435,17 +435,26 @@ it.each([false, true])(
   },
 )
 
-it('rechecks a legacy completion once and retains its failed-job count', async () => {
-  const { setPrep, poll } = setupFixture()
-  setPrep({ plans: [], decks: [2, 3], startedAt, completion: { at: startedAt, failedCount: 1 } })
-  expect(await poll()).toMatchObject({
-    state: 'partlyReady',
-    failedCount: 1,
-    notPreparedCount: 2,
-    done: 0,
-    total: 2,
-  })
-})
+it.each([
+  { plans: [51], decks: [], failedCount: 0, state: 'completionUnknown' },
+  { plans: [], decks: [2, 3], failedCount: 1, state: 'partlyReady' },
+  { plans: [], decks: [], failedCount: 0, state: 'completionUnknown' },
+])(
+  'keeps a legacy completion with $failedCount failures and targets $plans / $decks',
+  async ({ plans, decks, failedCount, state }) => {
+    const { setPrep, getPrep, poll, execute, find } = setupFixture()
+    const completion = { at: startedAt, failedCount }
+    setPrep({ plans, decks, startedAt, completion })
+    const disk = vi.spyOn(fs, 'access')
+    for (let pollNumber = 0; pollNumber < 2; pollNumber++) {
+      expect(await poll()).toMatchObject({ state, failedCount, notPreparedCount: undefined })
+    }
+    expect(getPrep().completion).toEqual(completion)
+    expect(execute).not.toHaveBeenCalled()
+    expect(find).not.toHaveBeenCalled()
+    expect(disk).not.toHaveBeenCalled()
+  },
+)
 
 it('keeps the installed date for empty setup, an import failure, and an import that only saved installation', async () => {
   const { findImport, payload, settings, poll } = setupFixture()

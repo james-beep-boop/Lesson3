@@ -2,7 +2,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { ManageSetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
+import {
+  ManageSetupMaterialsProgress,
+  SetupMaterialsProgress,
+} from '@/components/Manage/SetupMaterialsProgress'
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
 import { teachingMaterialsProgress } from '@/lib/setupProgress'
 
@@ -138,14 +141,56 @@ it.each([
   },
 )
 
-it('explains when there were no items to prepare', async () => {
-  fetchStatus.mockResolvedValueOnce(Response.json({ ...base, state: 'nothingToPrepare' }))
-  render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+it('lets Manage dismiss an empty import on this browser even after more materials are added', async () => {
+  const empty = {
+    ...preparing,
+    planCount: 0,
+    progress: undefined,
+    state: 'nothingToPrepare',
+    done: 0,
+    total: 0,
+    notPreparedCount: 0,
+    capacitySkipped: false,
+  } as const
+  fetchStatus.mockResolvedValueOnce(Response.json(empty))
+  const page = render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
   await tick()
-  expect(
-    screen.getByRole('heading', { name: 'There were no lesson plans or presentations to prepare' }),
-  ).toBeTruthy()
+  const heading = 'There were no lesson plans or presentations to prepare'
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
   expect(screen.queryByRole('progressbar')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss on this browser' }))
+  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+  page.unmount()
+
+  const revisited = render(
+    <ManageSetupMaterialsProgress initialStatus={{ ...empty, planCount: 1 }} />,
+  )
+  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+  revisited.unmount()
+  render(
+    <ManageSetupMaterialsProgress
+      initialStatus={{ ...empty, preparationId: '2:2026-12-02T00:00:00Z' }}
+    />,
+  )
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+})
+
+it('shows an unmeasured older result on the setup summary', () => {
+  const status = {
+    ...preparing,
+    state: 'completionUnknown',
+    notPreparedCount: undefined,
+    done: undefined,
+    capacitySkipped: false,
+  } as const
+  const manage = render(<ManageSetupMaterialsProgress initialStatus={status} />)
+  expect(screen.queryByRole('heading')).toBeNull()
+  manage.unmount()
+
+  render(<SetupMaterialsProgress status={status} unavailable={false} showReady />)
+  expect(
+    screen.getByRole('heading', { name: 'Earlier setup did not record which items were prepared' }),
+  ).toBeTruthy()
 })
 
 it('keeps the last known stage after a failed check and aborts an outstanding check on unmount', async () => {

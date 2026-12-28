@@ -15,6 +15,7 @@ const labels = {
   preparationFailed: 'Preparing teaching materials could not start',
   partlyReady: 'Some teaching materials could not be prepared',
   nothingToPrepare: 'There were no lesson plans or presentations to prepare',
+  completionUnknown: 'Earlier setup did not record which items were prepared',
   ready: 'Teaching materials ready',
 }
 
@@ -49,18 +50,25 @@ export function SetupMaterialsProgress({
   const label = useId()
   const [dismissedHere, setDismissedHere] = useState<string>()
   const dismissed = useSyncExternalStore(watchDismissal, savedDismissal, () => null)
+  const state = status?.state
   const warning =
     status?.state === 'partlyReady' || status?.state === 'preparationFailed' ? status : undefined
-  const failedRun = warning?.preparationId
-  if (status?.skipped || status?.state === 'empty' || (status?.state === 'ready' && !showReady))
+  const dismissibleRun =
+    warning?.preparationId ??
+    (manage && status?.state === 'nothingToPrepare' ? status.preparationId : undefined)
+  if (
+    status?.skipped ||
+    state === 'empty' ||
+    ((state === 'ready' || state === 'completionUnknown') && !showReady)
+  )
     return null
-  if (failedRun && (failedRun === dismissed || failedRun === dismissedHere)) return null
+  if (dismissibleRun && (dismissibleRun === dismissed || dismissibleRun === dismissedHere))
+    return null
 
   const Heading = showReady ? 'h3' : 'h2'
-  const state = status?.state
   const missing = warning?.notPreparedCount ?? 0
   const items = `${missing} ${missing === 1 ? 'item' : 'items'}`
-  const someReady = status?.state === 'partlyReady' && status.done > 0
+  const someReady = status?.state === 'partlyReady' && missing > 0 && status.total > missing
   const heading = someReady
     ? `Teaching materials ready, except ${items}`
     : state
@@ -114,20 +122,20 @@ export function SetupMaterialsProgress({
           Open school setup
         </Link>
       )}
-      {failedRun && (
+      {dismissibleRun && (
         <button
           className="btn btn--quiet"
           type="button"
           onClick={() => {
-            setDismissedHere(failedRun)
+            setDismissedHere(dismissibleRun)
             try {
-              window.localStorage.setItem(dismissalKey, failedRun)
+              window.localStorage.setItem(dismissalKey, dismissibleRun)
             } catch {
-              // The warning still closes on this page when browser storage is off.
+              // The panel still closes on this page when browser storage is off.
             }
           }}
         >
-          Dismiss warning on this browser
+          {warning ? 'Dismiss warning on this browser' : 'Dismiss on this browser'}
         </button>
       )}
     </section>
