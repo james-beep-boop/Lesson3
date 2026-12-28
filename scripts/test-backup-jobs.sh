@@ -25,6 +25,13 @@ secret='a school test password'
 cat >"$tmp/scripts/backup-db.sh" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+if [[ "$1" == --move-old ]]; then
+  [[ "$#" == 3 ]]
+  printf '%s|%s|%s\n' "$2" "${BACKUP_DISK_DIR-unset}" "$3" >>"$BACKUP_REPO_DIR/moves"
+  echo 'a message for the journal'
+  if [[ "$BACKUP_DISK_DIR" == */before-setup ]]; then exit "${MOVE_BEFORE_SETUP_EXIT:-0}"; fi
+  exit "${MOVE_EXIT:-0}"
+fi
 [[ "$#" == 1 && "$1" == --browser ]]
 printf 'backup\n' >>"$BACKUP_REPO_DIR/calls"
 printf '%s|%s\n' "${BACKUP_DISK_DIR-unset}" "${BACKUP_RCLONE_REMOTE-unset}" >>"$BACKUP_REPO_DIR/backup-places"
@@ -103,6 +110,42 @@ BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'backup-now\n')
   run busy < <(printf 'list\n')
 ) 9>"$tmp/out/ops/backup/.lock"
 [[ "$(cat "$tmp/calls")" == $'lesson3_restore_check\nlesson3_restore_check' ]]
+# Move old backups aside (#1384): only the server disk or the USB drive, and one answer for each way it can end.
+# test-backup-status.sh checks the move itself with the real backup-db.sh.
+code="$(printf 'a refusal' | sha256sum | cut -d' ' -f1)"
+for frame in "move-old remote $code\n" "move-old offsite $code\n" 'move-old\n' 'move-old disk\n' "move-old /tmp $code\n" \
+  "move-old disk usb $code\n" "move-old disk $code extra\n" "move-old disk $code\nextra\n" "move-old disk $code" \
+  "move-old disk ${code}0\n" "move-old disk ${code%?}\n" "move-old disk ${code%?}/\n"; do
+  run refused < <(printf '%b' "$frame")
+done
+BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'move-old disk %s\n' "$code")
+mkdir -p "$tmp/out/ops"
+(
+  flock -n 9
+  run busy < <(printf 'move-old disk %s\n' "$code")
+) 9>"$tmp/out/ops/.backup-browser.lock"
+[[ ! -e "$tmp/moves" ]]
+export BACKUP_AGE_RECIPIENT_SCHOOL="$school_key"
+run moved < <(printf 'move-old disk %s\n' "$code")
+[[ "$(cat "$tmp/output")" == $'result\tmoved' ]]
+run moved < <(printf 'move-old usb %s\n' "$code")
+for outcome in '10 drive-missing' '14 not-another' '15 key-missing' '16 move-by-hand' '75 busy' '1 move-failed'; do
+  MOVE_EXIT="${outcome% *}" run "${outcome#* }" < <(printf 'move-old disk %s\n' "$code")
+done
+[[ "$(sort "$tmp/moves" | uniq -c | tr -s ' ')" == " 7 disk|$tmp/disk|$code"$'\n'" 1 usb|$tmp/disk|$code" ]]
+# The folder backup-db.sh moves them into when the backup login cannot make one in /var/lib. systemd makes it.
+grep -Fxq 'StateDirectory=lesson3-backups-old' "$(dirname "${BASH_SOURCE[0]}")/../deploy/school/lesson3-backup-jobs@.service"
+# Before setup the refused place can be the folder Back up now uses then. It gets the same code, which names it.
+unset BACKUP_AGE_RECIPIENT_SCHOOL
+rm "$tmp/moves"
+MOVE_EXIT=14 run not-another < <(printf 'move-old disk %s\n' "$code")
+mkdir "$tmp/disk/before-setup"
+MOVE_EXIT=14 run moved < <(printf 'move-old disk %s\n' "$code")
+MOVE_EXIT=14 MOVE_BEFORE_SETUP_EXIT=14 run not-another < <(printf 'move-old disk %s\n' "$code")
+MOVE_EXIT=14 MOVE_BEFORE_SETUP_EXIT=1 run move-failed < <(printf 'move-old disk %s\n' "$code")
+MOVE_EXIT=14 run not-another < <(printf 'move-old usb %s\n' "$code")
+[[ "$(grep -cFx "disk|$tmp/disk/before-setup|$code" "$tmp/moves")" == 3 ]]
+rmdir "$tmp/disk/before-setup"
 # The longest password the app sends (1024 bytes) reaches the restore; one byte more is refused.
 long="$(printf 'p%.0s' {1..1024})"
 run check-failed < <(printf 'check %s\n%s\n' "$id" "$long")

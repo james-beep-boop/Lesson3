@@ -8,6 +8,7 @@ import {
   isRestoreJob,
   parseBackupJob,
   type BackupJobRequest,
+  type MoveOldJobResult,
   type OffsiteJobResult,
   type RestoreJobResult,
   type StandardBackupJobRequest,
@@ -21,11 +22,15 @@ import {
 import { readRestoreControl } from '../lib/restoreControl'
 import { readOffsiteBackupStatus } from '../lib/offsiteBackupStatus'
 import { systemFlagsFor } from '../lib/systemFlags'
+import { reauthenticate } from './reauthenticate'
 import {
   assertSiteAdmin,
   hasJsonContentType,
   isSameOriginRequest,
   json,
+  MAX_CONTROL_BODY_BYTES,
+  readJsonBody,
+  reassertSiteAdmin,
   refreshCaller,
 } from './respond'
 
@@ -45,13 +50,17 @@ function authorize(req: PayloadRequest) {
   assertSiteAdmin(req)
 }
 
-async function readJob(req: PayloadRequest) {
+function assertFromBackupsPage(req: PayloadRequest) {
   if (!isSameOriginRequest(req) || !hasJsonContentType(req.headers) || !req.body) {
     throw new APIError('Open Backups on the school server to run a job.', 400)
   }
+}
+
+async function readJob(req: PayloadRequest) {
+  assertFromBackupsPage(req)
 
   // Bound a chunked request too. Do not hand JSON decoder errors containing body text to Payload.
-  const reader = req.body.getReader()
+  const reader = req.body!.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let raw = ''
   let bytes = 0
@@ -260,6 +269,52 @@ export const backupJobsEndpoints: Endpoint[] = [
       const { logger } = req.payload
       void completion.catch(() => logger.error('Could not record the backup job result.'))
       return json({ id }, 202, noStore)
+    },
+  },
+  {
+    // Its own endpoint because, unlike the jobs above, it asks for the caller's sign-in password. The
+    // host decides whether the place still holds the backups that `refusal` names (`move_old` in
+    // backup-db.sh); this only says who may ask and for which places.
+    path: '/backup-control/move-old',
+    method: 'post',
+    async handler(req) {
+      authorize(req)
+      assertFromBackupsPage(req)
+      const invalid = 'Reload the page, then enter your password.'
+      const body = await readJsonBody<Record<string, unknown>>(
+        req,
+        MAX_CONTROL_BODY_BYTES,
+        invalid,
+        invalid,
+      )
+      const { place, refusal, password } = body ?? {}
+      if (
+        (place !== 'disk' && place !== 'usb') ||
+        typeof refusal !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(refusal) ||
+        typeof password !== 'string' ||
+        !password ||
+        Object.keys(body!).length !== 3
+      ) {
+        throw new APIError(invalid, 400)
+      }
+      await reauthenticate(req, password)
+      const lease = backupJobSlot.acquire()
+      if (!lease) throw new APIError(busy, 409)
+      try {
+        // The password check took time: the account may have lost its access meanwhile.
+        await reassertSiteAdmin(req)
+        const { result } = await runHostBackupJob(
+          { job: 'move-old', place, refusal },
+          () => {},
+        ).catch((): { result: MoveOldJobResult } => ({ result: 'unavailable' }))
+        // Not in backup-jobs: that list's job names are a database enum. The server log keeps who asked.
+        req.payload.logger.info({ actorId: req.user?.id, place, result }, 'Move old backups aside')
+        if (result === 'busy') throw new APIError(busy, 409)
+        return json({ result }, 200, noStore)
+      } finally {
+        lease.release()
+      }
     },
   },
 ]

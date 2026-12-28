@@ -12,6 +12,8 @@ import {
   type BackupJobResult,
   type BackupProgress,
   type HostBackupRequest,
+  type MoveOldJobRequest,
+  type MoveOldJobResult,
   type OffsiteJobRequest,
   type OffsiteJobResult,
   type OffsiteTransfer,
@@ -76,7 +78,7 @@ const restoreOutcomes: RestoreJobResult[] = [
   'restore-finished',
   'restore-failed',
 ]
-type HostResult = BackupJobResult | RestoreJobResult | OffsiteJobResult
+type HostResult = BackupJobResult | RestoreJobResult | OffsiteJobResult | MoveOldJobResult
 const outcomes: Record<JobName, readonly HostResult[]> = {
   'backup-now': [...earlierFailures, 'disk', 'usb'],
   list: [...earlierFailures, 'listed', 'list-partial'],
@@ -102,6 +104,15 @@ const outcomes: Record<JobName, readonly HostResult[]> = {
   'sheet-shown': [...common, 'set-up', 'setup-failed'],
   'offsite-enrol': offsiteJobResults,
   'offsite-copy': offsiteJobResults,
+  'move-old': [
+    ...common,
+    'moved',
+    'not-another',
+    'drive-missing',
+    'key-missing',
+    'move-by-hand',
+    'move-failed',
+  ],
   restore: [...restoreOutcomes, 'key-missing', 'list-failed'],
   status: [...common, 'status-ready', 'restore-failed'],
   undo: restoreOutcomes,
@@ -118,6 +129,7 @@ const progressCodes: Record<JobName, BackupProgress[]> = {
   'sheet-shown': [],
   'offsite-enrol': ['enrol', 'backup'],
   'offsite-copy': ['backup'],
+  'move-old': [],
   restore: [],
   status: [],
   undo: [],
@@ -135,6 +147,7 @@ const dataRows: Record<JobName, string[]> = {
   'sheet-shown': [],
   'offsite-enrol': [],
   'offsite-copy': [],
+  'move-old': [],
   restore: [],
   status: [],
   undo: [],
@@ -168,7 +181,14 @@ export function runHostBackupJob(
   transfer: (stats: OffsiteTransfer) => void,
 ): Promise<HostBackupOutcome<OffsiteJobResult>>
 export function runHostBackupJob(
-  request: Exclude<HostBackupRequest, StandardBackupJobRequest | OffsiteJobRequest>,
+  request: MoveOldJobRequest,
+  progress: (phase: BackupProgress) => void,
+): Promise<HostBackupOutcome<MoveOldJobResult>>
+export function runHostBackupJob(
+  request: Exclude<
+    HostBackupRequest,
+    StandardBackupJobRequest | OffsiteJobRequest | MoveOldJobRequest
+  >,
   progress: (phase: BackupProgress) => void,
 ): Promise<HostBackupOutcome<RestoreJobResult>>
 export async function runHostBackupJob(
