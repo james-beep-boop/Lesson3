@@ -174,6 +174,12 @@ keys as our backups and saves it in a folder named `navigator`, on the server's 
 drive. One USB drive and one backup password then cover both programs. The newest seven copies are kept
 in each place.
 
+Beside each copy is a small file with the same name and `.sha256` at the end. It holds the copy's checksum.
+On every run, Content Manager uses it to check the copy of Classroom Navigator's newest backup. If that
+copy is damaged, or has no `.sha256` file, Content Manager makes it again from Classroom Navigator's file.
+If it cannot, it keeps the old copy and reports the problem. Older copies are not checked again. Copies
+made before this check was added may have no `.sha256` file.
+
 The file holds learners' names and marks. It never goes to an online store.
 
 **Manage → Backups** shows a line for each place, such as "Classroom Navigator: last copy …". There is
@@ -789,8 +795,8 @@ data, first unlock one of its files. Then follow Classroom Navigator's own resto
 
 1. Plug in the backup drive. Sign in on the server as the login that owns the backups.
 2. Open the `navigator` folder on the drive (or in the disk backup folder, normally
-   `/var/lib/lesson3-backups/navigator`). Pick a file. The date and time in its name are in UTC, three
-   hours behind Kenya.
+   `/var/lib/lesson3-backups/navigator`). Pick a file that ends in `.age`. The date and time in its name
+   are in UTC, three hours behind Kenya. You do not need the `.sha256` file beside it to restore.
 3. Unlock the file into your home folder. Change `BACKUPS` and `FILE` to the real backup folder and file
    name:
 
@@ -805,6 +811,17 @@ data, first unlock one of its files. Then follow Classroom Navigator's own resto
    place. If the password is wrong or the copy is damaged, it says so and saves nothing. Then check the
    password, or pick another file. If the power goes off during this step, delete any folder in your
    home folder whose name starts with `navigator-unlock`.
+
+   If you want to check a copy without unlocking it, use the same `BACKUPS` and `FILE`:
+
+   ```bash
+   (cd "$BACKUPS/navigator" && sha256sum -c "$FILE.sha256")
+   ```
+
+   **What you should see:** the file name and `OK`. `FAILED` means the copy is damaged, or the power went
+   off while it was being saved. Try another copy first. If there is no other, try to unlock this one:
+   the unlock step checks the whole file and saves nothing if it is damaged. An older copy may have no
+   `.sha256` file. You can still unlock it.
 4. Follow Classroom Navigator's own restore steps with that `.tar.gz` file.
 5. The unlocked file holds learners' names and marks. Delete it from your home folder when Classroom
    Navigator works again.

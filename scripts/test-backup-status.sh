@@ -119,8 +119,10 @@ while IFS= read -r file; do
   fi
 done < <(find "$SANDBOX/tmp" -type f 2>/dev/null)
 [[ "\${FAIL_AGE:-}" == "1" && "\$1" != -d && " \$* " != *" age1ephemeralstub "* ]] && { cat >/dev/null; exit 4; }
-if [[ "\${FAIL_NAVIGATOR_AGE:-}" == 1 && "\$*" == */navigator/.incoming ]]; then head -c 5 >"\${*: -1}"; exit 4; fi
-if [[ -n "\${SHRINK_NAVIGATOR:-}" && "\$*" == */navigator/.incoming ]]; then
+# Only Classroom Navigator's file is encrypted to stdout.
+navigator=0; [[ " \$* " == *" -d "* || " \$* " == *" -o "* ]] || navigator=1
+if [[ "\${FAIL_NAVIGATOR_AGE:-}" == 1 && "\$navigator" == 1 ]]; then head -c 5; exit 4; fi
+if [[ -n "\${SHRINK_NAVIGATOR:-}" && "\$navigator" == 1 ]]; then
   truncate -s 2M "$SANDBOX/navigator/\$SHRINK_NAVIGATOR"
 fi
 decrypt=0; recipients=0; out=""; input=""
@@ -148,6 +150,9 @@ elif [[ "\$out" == */files/*.age || "\$out" == */pool-size-probe.age ]]; then
   chunks=\$((bytes / 65536))
   if (( bytes == 0 || bytes % 65536 != 0 )); then chunks=\$((chunks + 1)); fi
   head -c "\$((16 * chunks))" /dev/zero >>"\$out"
+elif [[ -z "\$out" ]]; then
+  # Like the real age, never the same bytes twice: a longer tail of empty lines, which base64 -d ignores.
+  base64; head -c "\$(wc -l <"$SANDBOX/calls")" /dev/zero | tr '\\0' '\\n'
 else base64 >"\$out"; fi
 EOF
 
@@ -439,7 +444,18 @@ run_navigator() { # backup-db.sh arguments
   EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output" "$SANDBOX/receipt")"
 }
 nav_record() { jq -er "$2" "$SANDBOX/repo/out/ops/backup/$1/navigator.json" 2>/dev/null; } # destination jq-filter
-nav_names() { find "$1/navigator" -mindepth 1 -printf '%f\n' 2>/dev/null | LC_ALL=C sort | paste -sd' ' -; }
+nav_encryptions() { grep -c '^age -r age1ares -r age1school$' "$SANDBOX/calls"; }
+nav_pair() { # folder copy — the copy is there and the checksum file beside it is right, as a technician checks it
+  (cd "$1/navigator" 2>/dev/null && [[ -f "$2" && "$(wc -l <"$2.sha256")" == 1 ]] && sha256sum --status --strict -c "$2.sha256") 2>/dev/null
+}
+# Everything in navigator/. A copy and its right checksum file show as the copy alone; a checksum file that is
+# wrong, or has no copy, shows by its own name.
+nav_names() {
+  local name
+  find "$1/navigator" -mindepth 1 -printf '%f\n' 2>/dev/null | LC_ALL=C sort | while IFS= read -r name; do
+    [[ "$name" == *.sha256 ]] && nav_pair "$1" "${name%.sha256}" || printf '%s\n' "$name"
+  done | paste -sd' ' -
+}
 own_success() { # destinations — our own daily backup is there and is the last thing its record says
   local kind root
   for kind in "$@"; do
@@ -473,8 +489,8 @@ if [[ "${1:-}" == --navigator-round-trip ]]; then
     with_backup_password age -p -a -o school-recovery-key.age school' _ "$SANDBOX/keys" "$password"
   cat >"$SANDBOX/home/bin/age-real" <<EOF
 #!/usr/bin/env bash
-if [[ "\$*" == */navigator/.incoming ]]; then
-  exec "$real_docker" run --rm -i --network none "$tools" age "\${@:1:\$#-2}" >"\${*: -1}"
+if [[ " \$* " != *" -d "* && " \$* " != *" -o "* ]]; then
+  exec "$real_docker" run --rm -i --network none "$tools" age "\$@"
 fi
 exec "$SANDBOX/home/bin/age-stub" "\$@"
 EOF
@@ -2209,7 +2225,7 @@ for root in "$SANDBOX/disk" "$USB"; do
     "$(ok test "$(stat -c %a "$root/navigator" "$root/navigator/$copy.age" | paste -sd' ' -)" = '700 600')"
 done
 check "Navigator's copy is encrypted to both keys" 'expected both recipients' \
-  "$(ok test "$(grep -c '^age -r age1ares -r age1school -o .*/navigator/.incoming$' "$SANDBOX/calls")" = 2)"
+  "$(ok test "$(grep -c '^age -r age1ares -r age1school$' "$SANDBOX/calls")" = 2)"
 check "Navigator's copy is recorded and readable by the app" 'expected file, time, size and mode 644' \
   "$([[ "$(nav_record usb '"\(.lastSuccess.filename) \(.lastSuccess.createdAt) \(.lastSuccess.sizeBytes) \(.lastAttempt.outcome) \(.lastFailure) \(.newest.lastError)"')" == \
     "$copy.age 2026-12-09T10:00:00Z $(stat -c %s "$SANDBOX/navigator/$copy") success null null" &&
@@ -2220,12 +2236,139 @@ before="$(stat -c '%i %y' "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator/$c
 run_navigator
 check 'the same latest.json copies nothing the second time' 'expected untouched files, success record and no third encryption' \
   "$([[ $EXIT == 0 && "$before" == "$(stat -c '%i %y' "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator/$copy.age") $(nav_record disk .lastSuccess)" &&
-    "$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")" == 2 ]] && echo 0 || echo 1)"
-: >"$USB/navigator/$copy.age"
+    "$(nav_encryptions)" == 2 ]] && echo 0 || echo 1)"
+
+# A copy damaged after it was written, or any file put there with its name (issue 1360).
+nav_good() { nav_pair "$1" "$2.age" && base64 -d "$1/navigator/$2.age" | cmp -s - "$SANDBOX/navigator/$2"; } # folder file
+nav_original() { printf 'learners and marks %s\0\377' "$1"; } # stamp
+flip_byte() { # file — the same size, one byte different
+  local byte; byte="$(dd if="$1" bs=1 skip=9 count=1 status=none)"
+  [[ "$byte" == Z ]] && byte=Y || byte=Z
+  printf '%s' "$byte" | dd of="$1" bs=1 seek=9 conv=notrunc status=none
+}
+for damage in 'one byte' emptied 'another file' 'checksum missing' 'checksum emptied' 'checksum of another copy' 'checksum is a link'; do
+  prepare_navigator; navigator_backup 20261209T100000Z
+  run_navigator
+  path="$USB/navigator/$copy.age"
+  case "$damage" in
+    'one byte') flip_byte "$path" ;;
+    emptied) : >"$path" ;;
+    'another file') head -c 5000 /dev/zero >"$path" ;;
+    'checksum missing') rm "$path.sha256" ;;
+    'checksum emptied') : >"$path.sha256" ;;
+    'checksum of another copy') sed -i 's/^./x/' "$path.sha256" ;;
+    'checksum is a link') mv "$path.sha256" "$SANDBOX/real"; ln -s "$SANDBOX/real" "$path.sha256" ;;
+  esac
+  run_navigator
+  check "a damaged copy ($damage) is replaced by a good one" "record: $(nav_record usb .lastAttempt); found: $(nav_names "$USB")" \
+    "$([[ $EXIT == 0 && "$(nav_record usb .lastAttempt.outcome)" == success && "$(nav_names "$USB")" == "$copy.age" &&
+      ! -L "$path.sha256" && "$(stat -c %a "$path" "$path.sha256" | paste -sd' ' -)" == '600 600' && "$(nav_encryptions)" == 3 ]] &&
+      nav_good "$USB" "$copy" && nav_good "$SANDBOX/disk" "$copy" && own_success disk usb && echo 0 || echo 1)"
+  run_navigator
+  check "a copy made again ($damage) is made only once" 'expected no fourth encryption' "$(ok test "$(nav_encryptions)" = 3)"
+done
+
+# The same, when it cannot be replaced: the old copy stays as it is, gets no checksum of its own, and the record says so.
+for old in damaged 'without a checksum'; do
+  for fault in 'file gone' 'file changed' 'age stops' 'sync fails'; do
+    prepare_navigator; navigator_backup 20261209T100000Z
+    run_navigator
+    for root in "$SANDBOX/disk" "$USB"; do
+      if [[ "$old" == damaged ]]; then flip_byte "$root/navigator/$copy.age"; else rm "$root/navigator/$copy.age.sha256"; fi
+    done
+    cp -a "$USB/navigator" "$SANDBOX/kept"
+    stage=source stop_age=0
+    case "$fault" in
+      'file gone') rm "$SANDBOX/navigator/$copy" ;;
+      'file changed') flip_byte "$SANDBOX/navigator/$copy" ;;
+      'age stops') stage=encrypt stop_age=1 ;;
+      'sync fails')
+        stage=upload
+        printf '#!/usr/bin/env bash\n[[ "$*" != */navigator/.incoming ]] || exit 1\nexec /usr/bin/sync "$@"\n' >"$SANDBOX/home/bin/sync" ;;
+    esac
+    FAIL_NAVIGATOR_AGE="$stop_age" run_navigator
+    check "a copy $old is kept when it cannot be replaced ($fault)" "record: $(nav_record usb .lastAttempt); found: $(nav_names "$USB")" \
+      "$([[ $EXIT == 0 && "$(nav_record usb '"\(.lastAttempt.outcome) \(.lastAttempt.stage)"')" == "failure $stage" &&
+        "$(nav_record disk .lastAttempt.reason)" == *"$copy.age, could not be verified or replaced" ]] &&
+        diff -r "$SANDBOX/kept" "$USB/navigator" && own_success disk usb && echo 0 || echo 1)"
+  done
+done
+# A folder or link with the copy's name is not ours to replace.
+prepare_navigator; navigator_backup 20261209T100000Z
+mkdir -p "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator"; ln -s "$SANDBOX/real" "$USB/navigator/$copy.age"
 run_navigator
-check 'an emptied copy is reported, not counted as a backup' 'expected a USB failure only' \
-  "$([[ $EXIT == 0 && "$(nav_record usb .lastFailure.reason)" == *damaged* && "$(nav_record disk .lastAttempt.outcome)" == success ]] &&
+check "a folder or link with the copy's name is reported and left alone" "record: $(nav_record usb .lastAttempt)" \
+  "$([[ $EXIT == 0 && -d "$SANDBOX/disk/navigator/$copy.age" && -L "$USB/navigator/$copy.age" && ! -e "$SANDBOX/real" &&
+    "$(nav_record disk .lastAttempt.outcome) $(nav_record usb .lastAttempt.outcome)" == 'failure failure' ]] && own_success disk usb && echo 0 || echo 1)"
+
+# The power goes off while a copy and its checksum take their names. Everything of the run stops at once, before the
+# step named here. The good copies that were there must still be there, and the next run puts things right.
+stop_before() { # text in mv's arguments
+  cat >"$SANDBOX/home/bin/mv" <<EOF
+#!/usr/bin/env bash
+if [[ "\$*" == *"$1" ]]; then echo stopped >>"$SANDBOX/stopped"; kill -KILL 0; fi
+exec /usr/bin/mv "\$@"
+EOF
+  chmod +x "$SANDBOX/home/bin/mv"
+}
+for start in 'new file' 'copy without a checksum' 'damaged copy'; do
+  for point in 'staged only' 'checksum published' 'both published'; do
+    prepare_navigator
+    navigator_backup 20261208T100000Z; NAV_REMOTE='' run_navigator
+    navigator_backup 20261209T100000Z
+    [[ "$start" == 'new file' ]] || NAV_REMOTE='' run_navigator
+    path="$SANDBOX/disk/navigator/$copy.age"
+    case "$start" in
+      'copy without a checksum') rm "$path.sha256" ;;
+      'damaged copy') flip_byte "$path" ;;
+    esac
+    [[ "$start" == 'new file' ]] || cp "$path" "$SANDBOX/before"
+    case "$point" in
+      'staged only') stop_before "/navigator/$copy.age.sha256" ;;
+      'checksum published') stop_before "/navigator/$copy.age" ;;
+      'both published') stop_before '/disk/navigator.json' ;;
+    esac
+    NAV_KEEP=1 NAV_REMOTE='' run_navigator 2>/dev/null
+    rm "$SANDBOX/home/bin/mv"
+    case "$point" in
+      'staged only') ok_now="$(ok test -f "$SANDBOX/disk/navigator/.incoming" -a -f "$SANDBOX/disk/navigator/.incoming.sha256")" ;;
+      'checksum published') ok_now="$(ok test -f "$SANDBOX/disk/navigator/.incoming" -a -f "$path.sha256")" ;;
+      'both published') ok_now="$(ok nav_good "$SANDBOX/disk" "$copy")" ;;
+    esac
+    if [[ "$point" != 'both published' ]]; then
+      if [[ "$start" == 'new file' ]]; then [[ ! -e "$path" ]] || ok_now=1; else cmp -s "$path" "$SANDBOX/before" || ok_now=1; fi
+    fi
+    base64 -d "$SANDBOX/disk/navigator/navigator-20261208T100000Z.tar.gz.age" | cmp -s - <(nav_original 20261208T100000Z) || ok_now=1
+    check "stopped with $point ($start): every earlier copy is still there" "exit $EXIT; found: $(nav_names "$SANDBOX/disk")" \
+      "$([[ $EXIT == 137 && -s "$SANDBOX/stopped" && $ok_now == 0 ]] && echo 0 || echo 1)"
+    if [[ "$start:$point" == 'copy without a checksum:checksum published' ]]; then
+      mv "$SANDBOX/navigator/$copy" "$SANDBOX/away"
+      NAV_REMOTE='' run_navigator
+      check "stopped with $point, and Navigator's file is gone: the old copy is kept" "record: $(nav_record disk .lastAttempt)" \
+        "$([[ $EXIT == 0 && "$(nav_record disk .lastAttempt.stage)" == source ]] && cmp -s "$path" "$SANDBOX/before" && own_success disk && echo 0 || echo 1)"
+      mv "$SANDBOX/away" "$SANDBOX/navigator/$copy"
+    fi
+    NAV_REMOTE='' run_navigator
+    check "stopped with $point ($start): the next run ends with good copies only" "found: $(nav_names "$SANDBOX/disk")" \
+      "$([[ $EXIT == 0 && "$(nav_record disk .lastAttempt.outcome)" == success &&
+        "$(nav_names "$SANDBOX/disk")" == "navigator-20261208T100000Z.tar.gz.age $copy.age" ]] &&
+        nav_good "$SANDBOX/disk" "$copy" && own_success disk && echo 0 || echo 1)"
+  done
+done
+
+# A copy that cannot be trusted never pushes out the good one before it, also when only one copy is kept.
+prepare_navigator; navigator_backup 20261208T100000Z; run_navigator
+navigator_backup 20261209T100000Z
+printf 'not a backup, but long enough to look like one: %0100d' 0 | tee "$SANDBOX/disk/navigator/$copy.age" >"$USB/navigator/$copy.age"
+mv "$SANDBOX/navigator/$copy" "$SANDBOX/away"
+NAV_KEEP=1 run_navigator
+check 'a bad newest copy does not push out the good one before it' "found: $(nav_names "$USB")" \
+  "$([[ $EXIT == 0 && "$(nav_record usb .lastAttempt.outcome)" == failure ]] && nav_pair "$USB" navigator-20261208T100000Z.tar.gz.age &&
     own_success disk usb && echo 0 || echo 1)"
+mv "$SANDBOX/away" "$SANDBOX/navigator/$copy"
+NAV_KEEP=1 run_navigator
+check 'once the bad copy is replaced, the older one goes' "found: $(nav_names "$USB")" \
+  "$([[ "$(nav_names "$USB")" == "$copy.age" ]] && nav_good "$USB" "$copy" && echo 0 || echo 1)"
 
 # Eight files over eight runs. Other names in the folder are never touched, also when they look similar.
 prepare_navigator
@@ -2236,20 +2379,23 @@ for day in 01 02 03 04 05 06 07 08; do
 done
 kept="$(printf 'navigator-202612%sT100000Z.tar.gz.age ' 02 03 04 05 06 07 08)"
 check 'eight Navigator files leave the newest seven' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "${kept% }")"
+check 'seven copies keep exactly their seven checksum files' "found: $(ls -A "$USB/navigator")" \
+  "$(for name in $kept; do nav_pair "$USB" "$name" || exit 1; done; ok test "$(find "$USB/navigator" -mindepth 1 | wc -l)" = 14)"
 check 'only names of Navigator copies are deleted' "found: $(nav_names "$SANDBOX/disk")" \
   "$(ok test "$(nav_names "$SANDBOX/disk")" = "navigator-20250101T000000Z.tar.gz.age.bak ${kept}navigator-old.tar.gz.age notes.txt")"
 check "Navigator's cleanup leaves our own copies to our own rules" 'expected one disk and seven USB daily copies' \
   "$(ok test "$(archive_names "$SANDBOX/disk/daily" | wc -l) $(archive_names "$USB/daily" | wc -l)" = '1 7')"
 # Nothing new to copy: a lower number, or a cleanup that was cut short, is still put right.
-before="$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")"
+before="$(nav_encryptions)"
 printf 'left by a cut-short cleanup' >"$USB/navigator/navigator-20261101T100000Z.tar.gz.age"
+printf 'its copy is already gone' >"$USB/navigator/navigator-20261102T100000Z.tar.gz.age.sha256"
 run_navigator
 check 'a cleanup that was cut short is finished with no new file' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "${kept% }")"
 NAV_KEEP=3 run_navigator
 kept="$(printf 'navigator-202612%sT100000Z.tar.gz.age ' 06 07 08)"
 check 'a smaller BACKUP_NAVIGATOR_KEEP works at once, with no new file and no second encryption' "found: $(nav_names "$USB")" \
   "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "${kept% }" && "$(nav_names "$SANDBOX/disk")" == *" ${kept}navigator-old"* &&
-    "$(nav_record usb .lastAttempt.outcome)" == success && "$(grep -c '^age .*/navigator/.incoming$' "$SANDBOX/calls")" == "$before" ]] &&
+    "$(nav_record usb .lastAttempt.outcome)" == success && "$(nav_encryptions)" == "$before" ]] &&
     own_success disk usb && echo 0 || echo 1)"
 navigator_backup 20261209T100000Z
 NAV_KEEP=2 run_navigator
@@ -2457,7 +2603,7 @@ check 'a smaller BACKUP_NAVIGATOR_KEEP frees space on a full disk' "found: $(nav
     "$(nav_names "$SANDBOX/disk")" == 'navigator-20261202T100000Z.tar.gz.age navigator-20261203T100000Z.tar.gz.age' ]] && own_success disk usb && echo 0 || echo 1)"
 prepare_navigator; navigator_backup "$good"
 FAIL_NAVIGATOR_AGE=1 refused_navigator 'age stops part way' encrypt
-printf 'half a copy' >"$SANDBOX/disk/navigator/.incoming"
+printf 'half a copy' | tee "$SANDBOX/disk/navigator/.incoming" >"$SANDBOX/disk/navigator/.incoming.sha256"
 run_navigator
 check 'the next run clears an interrupted copy and carries on' 'expected the copy, a success and the failure kept' \
   "$([[ "$(nav_names "$SANDBOX/disk")" == "navigator-$good.tar.gz.age" &&
@@ -2551,7 +2697,7 @@ for fault in none navigator; do
   printf '#!/usr/bin/env bash\nls "%s/navigator" >>"%s/at-eject" 2>/dev/null || true\n' "$USB" "$SANDBOX" >"$SANDBOX/home/bin/udisksctl"
   chmod +x "$SANDBOX/home/bin/udisksctl"
   run_navigator --browser
-  expected="navigator-$good.tar.gz.age"; [[ "$fault" == none ]] || expected=''
+  expected="navigator-$good.tar.gz.age"$'\n'"navigator-$good.tar.gz.age.sha256"; [[ "$fault" == none ]] || expected=''
   check "Back up to USB (Navigator fault: $fault): the drive has Navigator's copy before it is removed" "at eject: $(cat "$SANDBOX/at-eject")" \
     "$([[ $EXIT == 0 && "$(sort -u "$SANDBOX/at-eject")" == "$expected" ]] && grep -qx $'result\tusb' "$SANDBOX/receipt" && own_success usb && echo 0 || echo 1)"
 done
