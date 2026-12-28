@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { APIError, PayloadRequest } from 'payload'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { backupJobsEndpoints } from '@/endpoints/backupJobs'
+import * as host from '@/lib/backupJobs'
 
 vi.mock('../../src/components/Manage/Accordion', () => ({ usePanelOpen: () => true }))
 vi.mock('next/navigation', () => {
@@ -14,54 +17,104 @@ const { BackupJobsPanel } = await import('@/components/Manage/BackupJobsPanel')
 const words = 'cactus-hazard-tumble-ninth'
 const busyLine = 'A backup job is already running'
 
-// A server like the real one (endpoints/backupJobs.ts and school/backup-job.sh). One job at a time holds
-// it. Every setup job is recorded in Recent backup jobs, also when the answer is "busy"; status is not.
-// After its result, setup keeps holding the server until it has restarted the app.
+// The page talks to the real endpoints. Only the host is faked: one job at a time holds it, and setup
+// keeps holding it after its result, until it has restarted the app.
 let held: boolean
 let finished: boolean
-let jobs: { id: number; job: string; result: string; actor: string; createdAt: string }[]
+let nextId: number
+let jobs: { id: number; job: string; result: string }[]
 
-function run(job: string) {
-  if (job === 'status') return { result: held ? 'busy' : 'status-ready' }
-  let result = held ? 'busy' : 'set-up'
-  if (!held && job === 'setup-start') result = 'setup-ready'
-  if (!held && job === 'usb-list') result = 'usb-listed'
-  if (result === 'set-up' && job === 'setup' && !finished) finished = held = true
-  const id = jobs.length + 1
-  jobs.unshift({ id, job, result, actor: 'Admin', createdAt: '2026-12-28T08:00:00Z' })
-  if (job === 'setup') return { id }
-  return {
-    result,
-    drives: [],
-    setup: { state: 'new', schedule: 'timer', disk: '/var/lib/lesson3-backups', password: words },
+const ran = vi.spyOn(host, 'runHostBackupJob').mockImplementation((async ({
+  job,
+}: {
+  job: string
+}) => {
+  if (held) return { result: 'busy', backups: [] }
+  if (job === 'usb-list') return { result: 'usb-listed', backups: [], drives: [] }
+  if (job === 'setup-start') {
+    const setup = { state: 'new', schedule: 'timer', password: words }
+    return { result: 'setup-ready', backups: [], setup }
+  }
+  if (job === 'setup' && !finished) finished = held = true
+  return { result: 'set-up', backups: [] }
+}) as never)
+
+const payload = {
+  config: {},
+  logger: { error: () => {} },
+  findByID: async () => ({ roles: ['siteAdmin'], _verified: true }),
+  findGlobal: async () => ({ features: {} }),
+  find: async () => ({ docs: [...jobs].reverse() }),
+  create: async ({ data }: { data: { job: string; result: string } }) => {
+    const row = { ...data, createdAt: '2026-12-28T08:00:00Z', id: nextId++ }
+    jobs.push(row)
+    return row
+  },
+  update: async ({ id, data }: { id: number; data: object }) =>
+    Object.assign(
+      jobs.find((row) => row.id === id)!,
+      data,
+    ),
+  delete: async ({ id }: { id: number }) => {
+    jobs = jobs.filter((row) => row.id !== id)
+  },
+}
+
+async function serve(url: string, init?: RequestInit) {
+  const request = new Request(`http://school.test${url}`, {
+    method: init?.method,
+    headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+    body: init?.body,
+  })
+  const { handler } = backupJobsEndpoints.find(({ path }) => url.endsWith(path))!
+  try {
+    return await handler({
+      user: { id: 7, name: 'Admin', collection: 'users', roles: ['siteAdmin'] },
+      context: {},
+      headers: request.headers,
+      body: request.body,
+      payload,
+    } as unknown as PayloadRequest)
+  } catch (error) {
+    return new Response(null, { status: (error as APIError).status })
   }
 }
 
-const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-async function press(name: string) {
-  fireEvent.click(screen.getByRole('button', { name }))
-  await pass(0)
+const pass = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+    // The endpoints read real request streams, which fake timers do not wait for.
+    await new Promise((resolve) => setImmediate(resolve))
+  })
+/** Lets time pass until `look` finds what it wants, for at most 20 seconds of the page's time. */
+async function until<T>(look: () => T): Promise<T> {
+  for (let tries = 0; tries < 400; tries++) {
+    try {
+      return look()
+    } catch {
+      await pass(50)
+    }
+  }
+  return look()
 }
+const press = async (name: string) =>
+  fireEvent.click(await until(() => screen.getByRole('button', { name })))
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   held = finished = false
+  nextId = 1
+  ran.mockClear()
   jobs = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init: RequestInit) => {
-      const body = url.endsWith('/recent')
-        ? { jobs: [...jobs] }
-        : run((JSON.parse(String(init.body)) as { job: string }).job)
-      return { ok: true, status: 200, json: async () => body }
-    }),
-  )
+  vi.stubEnv('BACKUP_BROWSER_CONTROL', '1')
+  vi.stubGlobal('fetch', vi.fn(serve))
 })
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 /** Manage → Backups, with setup's last question answered but not sent. */
@@ -75,30 +128,32 @@ async function openSetup() {
   await press('Set up backups')
   await press('Continue')
   await press('I have written it down')
-  fireEvent.change(screen.getByLabelText('Type the backup password from your paper'), {
-    target: { value: words },
-  })
+  const typed = await until(() => screen.getByLabelText('Type the backup password from your paper'))
+  fireEvent.change(typed, { target: { value: words } })
 }
 
 /** The panel reads Recent backup jobs when it opens, so open it again to see every line. */
 async function recentJobs() {
   cleanup()
   render(<BackupJobsPanel usb={false} />)
-  await pass(0)
-  return screen.getAllByRole('listitem').map((item) => item.textContent)
+  const items = await until(() => screen.getAllByRole('listitem'))
+  return items.map((item) => item.textContent)
 }
 
 it('keeps showing progress while its own setup still holds the server', async () => {
   await openSetup()
   await press('Set up backups')
-  await pass(20_000)
+  await until(() => screen.getByText('Preparing the recovery sheet. Keep this page open…'))
+  const sent = () => ran.mock.calls.map(([{ job }]): string => job)
+  await until(() => expect(sent().filter((job) => job === 'setup').length).toBeGreaterThan(3))
   expect(held).toBe(true)
   expect(screen.getByText('Preparing the recovery sheet. Keep this page open…')).toBeTruthy()
   expect(document.body.textContent).not.toContain(busyLine)
 
   held = false
-  await pass(5000)
-  expect(screen.getByRole('dialog', { name: 'Recovery sheet' })).toBeTruthy()
+  await until(() => screen.getByRole('dialog', { name: 'Recovery sheet' }))
+  // Only real jobs are sent: a status job would hold the server too, and refuse another person's job.
+  expect(sent()).not.toContain('status')
   const lines = await recentJobs()
   expect(lines.join()).not.toContain(busyLine)
   expect(lines.filter((line) => line?.includes('Set up backups'))).toHaveLength(2)
@@ -108,6 +163,7 @@ it('says that a job is already running when another job holds the server', async
   await openSetup()
   held = true
   await press('Set up backups')
-  expect(screen.getByText(busyLine).getAttribute('role')).toBe('status')
+  const line = await until(() => screen.getByText(busyLine))
+  expect(line.getAttribute('role')).toBe('status')
   expect((await recentJobs()).join()).toContain(busyLine)
 })

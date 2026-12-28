@@ -297,6 +297,12 @@ for arg; do
 done
 PATH=/usr/bin:/bin exec ln "$@"
 STUB
+# A lock error that is not another job holding the lock (such as ENOLCK), on the descriptor a test names.
+cat >"$bin/flock" <<'STUB'
+#!/usr/bin/env bash
+if [[ "${*: -1}" == "${TEST_LOCK_FAULT:-}" ]]; then echo 'flock: No locks available' >&2; exit 71; fi
+PATH=/usr/bin:/bin exec flock "$@"
+STUB
 cat >"$bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
 [[ "$*" == 'is-enabled --quiet lesson3-school-backups.timer' && "${TEST_TIMER:-0}" == 1 ]]
@@ -558,6 +564,14 @@ done
   job busy 'setup resume\n%s\n%s\n' "$password" "$password"
   job busy 'sheet-shown\n'
 ) 9>"$state/.lock"
+# A lock that cannot be taken, although no other job holds it, is a real failure: never "busy".
+TEST_LOCK_FAULT=6 job unavailable 'list\n'
+TEST_LOCK_FAULT=7 job setup-failed 'setup resume\n%s\n%s\n' "$password" "$password"
+TEST_LOCK_FAULT=7 job setup-failed 'sheet-shown\n'
+TEST_LOCK_FAULT=7 job setup-failed 'set-time 07:00\n'
+TEST_LOCK_FAULT=8 job list-failed 'list\n'
+TEST_LOCK_FAULT=8 job list-failed 'check %s\n%s\n' "$id" "$password"
+TEST_LOCK_FAULT=8 job list-failed 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$password"
 
 # The USB drive was unplugged before the first backup: the disk copy alone is not "set up".
 TEST_SKIP_USB=1 job backup-failed 'setup resume\n%s\n%s\n' "$password" "$password"

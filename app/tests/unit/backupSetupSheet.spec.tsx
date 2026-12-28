@@ -45,7 +45,6 @@ beforeEach(() => {
       disk: '/var/lib/lesson3-backups',
     },
   }
-  answers.status = { result: 'status-ready' }
   answers.setup = { result: 'set-up' }
   answers['sheet-shown'] = { result: 'set-up' }
   vi.stubGlobal(

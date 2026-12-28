@@ -8,7 +8,6 @@ import type {
   BackupJobResult,
   BackupPlace,
   BackupProgress,
-  RestoreJobResult,
   SetupStatus,
   UsbDrive,
 } from '../../lib/backupJobProtocol'
@@ -78,16 +77,6 @@ async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<
   const reply = await runBackupJob<Outcome>(request, signal)
   if (reply.ok) return reply.body
   return { result: reply.refusal === 'busy' ? 'busy' : 'unavailable' }
-}
-
-/**
- * Whether another job holds the server. Setup itself does for a while after its result: it still has
- * to restart the app. Asking is not a recorded job, so it leaves no "already running" line in Recent
- * backup jobs. Any other answer is no reason to wait: the next job then reports what is wrong.
- */
-async function serverBusy(signal: AbortSignal): Promise<boolean> {
-  const reply = await runBackupJob<{ result: RestoreJobResult }>({ job: 'status' }, signal)
-  return reply.ok ? reply.body.result === 'busy' : reply.refusal === 'busy'
 }
 
 type Phase =
@@ -199,7 +188,7 @@ export function BackupSetup({
   }
 
   /** Follows a job that runs on after its request, until the server has recorded its result. */
-  async function follow(id: number, signal: AbortSignal, steps: boolean): Promise<BackupJobResult> {
+  async function follow(id: number, signal: AbortSignal): Promise<BackupJobResult> {
     for (;;) {
       const reply = await readRecent(signal)
       if (reply.ok) {
@@ -207,10 +196,8 @@ export function BackupSetup({
         if (data.active?.id !== id) {
           return data.jobs.find((entry) => entry.id === id)?.result ?? 'unavailable'
         }
-        if (steps) {
-          const step = data.active.progress && setupSteps[data.active.progress]
-          setProgress(step || 'Setting up backups…')
-        }
+        const step = data.active.progress && setupSteps[data.active.progress]
+        setProgress(step || 'Setting up backups…')
       } else {
         if (signal.aborted) return 'unavailable'
         // The app restarts once at the end of setup, so a failed read is retried.
@@ -224,23 +211,19 @@ export function BackupSetup({
   async function runSetupJob(
     request: BackupJobRequest,
     signal: AbortSignal,
-    steps: boolean,
   ): Promise<BackupJobResult> {
     const outcome = await runJob(request, signal)
-    return outcome.id === undefined ? outcome.result : follow(outcome.id, signal, steps)
+    return outcome.id === undefined ? outcome.result : follow(outcome.id, signal)
   }
 
   /** The server checks the paper password against the saved key and records the sheet as shown. */
   async function sheetStep(secret: string, signal: AbortSignal): Promise<BackupJobResult> {
     const deadline = Date.now() + sheetDeadlineMs
     for (;;) {
-      const result = (await serverBusy(signal))
-        ? 'busy'
-        : await runSetupJob(
-            { job: 'setup', drive: 'resume', password: secret, typed: secret },
-            signal,
-            false,
-          )
+      const { result } = await runJob(
+        { job: 'setup', drive: 'resume', password: secret, typed: secret, sheet: true },
+        signal,
+      )
       if (!sheetRetry.includes(result) || signal.aborted || Date.now() > deadline) return result
       setProgress('Preparing the recovery sheet. Keep this page open…')
       await wait(5000, signal)
@@ -277,7 +260,6 @@ export function BackupSetup({
             typed,
           },
           signal,
-          true,
         )
         if (result === 'set-up') {
           setProgress('Preparing the recovery sheet. Keep this page open…')

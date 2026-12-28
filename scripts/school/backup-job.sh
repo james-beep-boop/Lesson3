@@ -260,7 +260,13 @@ esac
 record_dir="$REPO_DIR/out/ops/backup"
 mkdir -p "$record_dir"
 exec 8>"$record_dir/.lock"
-flock -n 8 || fail busy
+lock_status=0
+flock -n -E 75 8 || lock_status=$?
+case "$lock_status" in
+  0) ;;
+  75) fail busy ;;
+  *) fail list-failed ;;
+esac
 disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
 external="$(destination_setting BACKUP_RCLONE_REMOTE '')"
 declare -A places=()

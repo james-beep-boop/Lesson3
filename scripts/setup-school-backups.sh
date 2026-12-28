@@ -56,11 +56,16 @@ STATE_DIR="$REPO_DIR/out/ops/.school-backup-setup"
 open_state() {
   mkdir -p "$STATE_DIR"; chmod 0755 "$REPO_DIR/out/ops"; chmod 0700 "$STATE_DIR"
   exec 7>"$STATE_DIR/.lock"
-  if ! flock -n 7; then
-    # The page gets its answer, so its request did not fail (as in school/backup-job.sh).
-    if [[ "$MODE" != terminal ]]; then RESULT=busy; exit 0; fi
-    die 'school backup setup is already running'
-  fi
+  local status=0
+  flock -n -E 75 7 || status=$?
+  case "$status" in
+    0) ;;
+    75)
+      # The page gets its answer, so its request did not fail (as in school/backup-job.sh).
+      if [[ "$MODE" != terminal ]]; then RESULT=busy; exit 0; fi
+      die 'school backup setup is already running' ;;
+    *) die 'could not take the setup lock' ;;
+  esac
 }
 
 # Where the backup schedule lives. School images use the timer, which starts once setup has written
