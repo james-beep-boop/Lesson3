@@ -8,6 +8,7 @@ import type {
   BackupJobResult,
   BackupPlace,
   BackupProgress,
+  RestoreJobResult,
   SetupStatus,
   UsbDrive,
 } from '../../lib/backupJobProtocol'
@@ -77,6 +78,16 @@ async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<
   const reply = await runBackupJob<Outcome>(request, signal)
   if (reply.ok) return reply.body
   return { result: reply.refusal === 'busy' ? 'busy' : 'unavailable' }
+}
+
+/**
+ * Whether another job holds the server. Setup itself does for a while after its result: it still has
+ * to restart the app. Asking is not a recorded job, so it leaves no "already running" line in Recent
+ * backup jobs. Any other answer is no reason to wait: the next job then reports what is wrong.
+ */
+async function serverBusy(signal: AbortSignal): Promise<boolean> {
+  const reply = await runBackupJob<{ result: RestoreJobResult }>({ job: 'status' }, signal)
+  return reply.ok ? reply.body.result === 'busy' : reply.refusal === 'busy'
 }
 
 type Phase =
@@ -223,11 +234,13 @@ export function BackupSetup({
   async function sheetStep(secret: string, signal: AbortSignal): Promise<BackupJobResult> {
     const deadline = Date.now() + sheetDeadlineMs
     for (;;) {
-      const result = await runSetupJob(
-        { job: 'setup', drive: 'resume', password: secret, typed: secret },
-        signal,
-        false,
-      )
+      const result = (await serverBusy(signal))
+        ? 'busy'
+        : await runSetupJob(
+            { job: 'setup', drive: 'resume', password: secret, typed: secret },
+            signal,
+            false,
+          )
       if (!sheetRetry.includes(result) || signal.aborted || Date.now() > deadline) return result
       setProgress('Preparing the recovery sheet. Keep this page open…')
       await wait(5000, signal)
