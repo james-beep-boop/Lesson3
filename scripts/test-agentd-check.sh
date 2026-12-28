@@ -119,18 +119,26 @@ cat >"$coder/app/package.json" <<'EOF'
     "format:check": "true",
     "lint": "true",
     "typecheck": "true",
-    "test:unit": "node read-one-file.mjs"
+    "test:unit": "node tests/unit/read-one-file.mjs"
   }
 }
 EOF
-cat >"$coder/app/read-one-file.mjs" <<'EOF'
-// Stands in for a unit spec: reads one repo file, from LESSON3_REPO_ROOT when it is set and from the
-// checkout (the folder above app/) when it is not, as the specs do.
+# Stands in for a unit spec, at app/tests/unit as the specs are. READ_VIA picks how it reaches READS:
+# shared = the resolver the specs use (LESSON3_REPO_ROOT); cwd = process.cwd() then ../; meta = a path
+# relative to import.meta.url, climbing three levels from app/tests/unit to the repo root.
+mkdir -p "$coder/app/tests/unit"
+cat >"$coder/app/tests/unit/read-one-file.mjs" <<'EOF'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 if (process.env.FAIL_ANYWAY) throw new Error('expected 1 to be 2')
-readFileSync(join(process.env.LESSON3_REPO_ROOT ?? join(process.cwd(), '..'), process.env.READS), 'utf8')
+const path = {
+  shared: () => join(process.env.LESSON3_REPO_ROOT, process.env.READS),
+  cwd: () => join(process.cwd(), '..', process.env.READS),
+  meta: () => fileURLToPath(new URL(`../../../${process.env.READS}`, import.meta.url)),
+}[process.env.READ_VIA ?? 'shared']()
+readFileSync(path, 'utf8')
 EOF
 echo '{}' >"$coder/app/package-lock.json"
 # The install stamp coder-check.sh requires: Node, OS and CPU, the install path, and the package files.
@@ -143,13 +151,13 @@ git -C "$coder" -c user.name=test -c user.email=test@example.invalid -c commit.g
 git -C "$coder" update-ref refs/remotes/origin/main HEAD
 
 # coder_check <file the stub spec reads> [anything: make the stub spec fail some other way]
-# Runs the coder's check in the repo above. Sets rc and out.
+# Runs the coder's check in the repo above, with READ_VIA (default shared) as the stub reads it. Sets rc and out.
 coder_check() {
   rc=0
-  out=$(cd "$coder" && PATH="$work/bin:$PATH" READS="$1" FAIL_ANYWAY="${2:-}" \
+  out=$(cd "$coder" && PATH="$work/bin:$PATH" READS="$1" FAIL_ANYWAY="${2:-}" READ_VIA="${READ_VIA:-shared}" \
     npm_config_update_notifier=false bash .agentd/coder-check.sh 2>&1) || rc=$?
 }
-hint="A unit test reads a repo file that agentd's check does not mount: add a \`:ro\` line for it in scripts/in-deps.sh."
+hint="A unit test reads a repo file that agentd's check does not mount: add the file to DEV_DEPS_RO_FILES in scripts/lib/dev-env.sh (one file, never a folder)."
 
 coder_check docker-compose.yml
 if [ "$rc" -eq 0 ] && grep -q "all four passed" <<<"$out"; then
@@ -174,6 +182,29 @@ if [ "$rc" -ne 0 ] && ! grep -qF "does not mount" <<<"$out"; then
   echo "ok: no hint when a unit test fails for some other reason"
 else
   echo "FAIL: no hint when a unit test fails for some other reason (exit $rc)"
+  echo "$out"
+  fail=1
+fi
+
+# A spec that reaches the checkout by process.cwd() or by a path relative to import.meta.url must not
+# find an unmounted file: the unit run has only the mounted files, as agentd's check has.
+for via in cwd meta; do
+  READ_VIA=$via coder_check scripts/bench-rock.sh
+  if [ "$rc" -ne 0 ] && [ "$(grep -cxF "$hint" <<<"$out")" -eq 1 ]; then
+    echo "ok: a spec reading an unmounted file through $via fails the coder's check, with the hint once"
+  else
+    echo "FAIL: a spec reading an unmounted file through $via fails the coder's check, with the hint once (exit $rc)"
+    echo "$out"
+    fail=1
+  fi
+done
+
+# Only the shared resolver reaches /repo: a mounted file by a checkout-relative path is absent too, as in CI.
+READ_VIA=cwd coder_check docker-compose.yml
+if [ "$rc" -ne 0 ] && [ "$(grep -cxF "$hint" <<<"$out")" -eq 1 ]; then
+  echo "ok: a spec reading a mounted file through cwd fails, as it does in CI"
+else
+  echo "FAIL: a spec reading a mounted file through cwd fails, as it does in CI (exit $rc)"
   echo "$out"
   fail=1
 fi

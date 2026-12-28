@@ -22,9 +22,9 @@ import {
 import { deriveBackupStatus } from '@/lib/backupStatus'
 import { headingSlug } from '@/lib/headingSlug'
 
-const APP_DIR = join(__dirname, '..', '..')
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
-const OPS_MD = join(REPO_DIR, 'docs', 'OPS.md')
+import { REPO_ROOT } from '../helpers/repoRoot'
+
+const OPS_MD = join(REPO_ROOT, 'docs', 'OPS.md')
 
 function readOps(): string {
   try {

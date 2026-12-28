@@ -32,8 +32,9 @@ import { dirname, join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
+import { REPO_ROOT } from '../helpers/repoRoot'
+
 const APP_DIR = join(__dirname, '..', '..')
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
 
 /**
  * ⚑ FAIL LOUDLY WHEN A SOURCE IS MISSING, never silently pass. A checker that cannot see its input and
@@ -69,11 +70,11 @@ describe('the backup records: one path, three files, no drift', () => {
     'It is the app-side reader.',
   )
   const scriptSrc = read(
-    join(REPO_DIR, 'scripts', 'backup-db.sh'),
+    join(REPO_ROOT, 'scripts', 'backup-db.sh'),
     'It is the host-side sole writer.',
   )
   const composeSrc = read(
-    join(REPO_DIR, 'docker-compose.yml'),
+    join(REPO_ROOT, 'docker-compose.yml'),
     'It is the only thing joining the writer to the reader.',
   )
 
@@ -138,7 +139,7 @@ describe('the backup records: one path, three files, no drift', () => {
    * a provisional restore from it. Same silent-pass failure if the two drift apart.
    */
   it('reads the restore journal where restore-db.sh writes it', () => {
-    const restoreSrc = read(join(REPO_DIR, 'scripts', 'restore-db.sh'), 'It writes the journal.')
+    const restoreSrc = read(join(REPO_ROOT, 'scripts', 'restore-db.sh'), 'It writes the journal.')
     const scriptOps = extract(
       restoreSrc,
       /^OPS_DIR="\$REPO_DIR\/([^"]+)"/m,

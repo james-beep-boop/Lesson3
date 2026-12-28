@@ -328,9 +328,10 @@ dev_deps_mounts() {
 }
 
 # ⚑ THE ONLY LIST OF FILES A UNIT SPEC MAY READ FROM OUTSIDE `app/`. Each entry is mounted read-only
-# at the same path under `/repo` (`LESSON3_REPO_ROOT`) by `scripts/in-deps.sh`, and copied to a temporary
-# folder at the same paths by `.agentd/coder-check.sh`, so the coder's check sees exactly what agentd's
-# check sees. A spec that reads any other repo file fails in both, with ENOENT.
+# at the same path under `/repo` (`LESSON3_REPO_ROOT`) by `scripts/in-deps.sh`, and copied to the same
+# path under the `repo/` folder that `.agentd/coder-check.sh` gives its unit run, so the coder's check sees
+# what agentd's check sees. A spec reads a repo file through `app/tests/helpers/repoRoot.ts` and nothing
+# else. A spec that reads any other repo file fails in both, with ENOENT.
 #
 # ⚑ ONE FILE PER ENTRY, NEVER A FOLDER. A directory mount would put `.git`, and the GITHUB_TOKEN a
 # checkout persists in it, inside a container running third-party dev dependencies. To read another
