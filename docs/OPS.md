@@ -432,16 +432,29 @@ already had its own backups.
    backups were moved aside."
 4. Press **Back up now** (or **Back up to USB**). The new backup marks the place for this server.
 
-The old backups are now in a folder with today's date:
+The old backups are now in a folder with today's date, beside the backup folder:
 
-- beside the backup folder, for example `lesson3-backups-old-2026-12-28` on the USB drive; or
-- inside the backup folder when the server may not make a folder beside it. This is normal on the server
-  disk of a school server: `/var/lib/lesson3-backups/old-2026-12-28`.
+- on the USB drive, for example `lesson3-backups-old-2026-12-28`;
+- on the server disk of a school server, for example `/var/lib/lesson3-backups-old/2026-12-28`. The server
+  keeps the folder `/var/lib/lesson3-backups-old` ready for this. It is normal that it is there and empty.
 
 Everything in the old folder is kept, with its `.lesson3-installation` file and its `school-recovery-key.age`.
 To restore one of these backups, use the terminal steps for a backup file and give the path in the old folder.
 It needs the password or the ARES key that was in use when it was made. The old folder still takes up space,
-and nothing removes it. If the move stops half way, the button stays. Press it again and it carries on.
+and nothing removes it.
+
+If the move does not work, no backup is lost. The page says what to do:
+
+| The page says | What to do |
+| --- | --- |
+| "The move stopped before it finished." | Press the button again. It carries on in the same folder. |
+| "The backups there now are not the ones this page is about." | Another drive was plugged in, or the folder changed. Nothing was moved. Plug in the right drive, make a backup, and look at the page again. |
+| "The school's backup key file is missing from the server disk." | Copy this school's own `school-recovery-key.age` back into the disk backup folder from this school's USB drive. Do not use the file from another server. Then press the button again. |
+| "The server cannot move these backups by itself." | The backup folder is not on a disk in this server or a USB drive, or the server may not make a folder beside it. If it is the server disk, run the command below once and press the button again. If that does not help, do it by hand as described below. |
+
+```bash
+sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups-old
+```
 
 There is no button for an online folder, when the marker file is damaged, or when browser backup jobs are not
 switched on. Then do it by hand:
@@ -2039,8 +2052,9 @@ inside the encrypted archive. Use this version's restore script or a newer one f
 The first run writes `.lesson3-installation` at each destination root using the database's installation
 UUID. Old unmarked backups are adopted. A marker for another installation **refuses writes and
 pruning**. Do not remove or replace a foreign marker to make the check pass: select that school's own
-backup folder, or use **Move old backups aside** on Manage (`backup-db.sh --move-old disk|usb`), which
-moves the marker together with its backups. Invalid markers also refuse writes; a failed database identity read permits no copies.
+backup folder, or use **Move old backups aside** on Manage (`move_old` in
+`backup-db.sh`), which moves the marker together with its backups. Invalid markers also refuse writes; a
+failed database identity read permits no copies.
 
 ### Manual setup for existing online installations
 

@@ -16,6 +16,8 @@ const reason = (its: string, folder = '/var/lib/lesson3-backups') =>
 const foreign = reason(
   "its ID 22222222-2222-2222-2222-222222222222, this site's 11111111-1111-1111-1111-111111111111",
 )
+// printf '%s\n%s\n' FOLDER ID | sha256sum, as refusal_code in backup-db.sh does.
+const refusal = '7ae4260a192cc60194d68d51787b4eb9a762d04376ef002919cb043ce24f5253'
 const now = new Date('2026-12-28T10:00:00Z')
 const status = (
   why: string,
@@ -50,8 +52,18 @@ const button = () => screen.queryByRole('button', { name: 'Move old backups asid
 
 describe('which refusal gets the button', () => {
   it('is a disk or USB place marked for another installation', () => {
-    expect(place(foreign)).toBe('disk')
-    expect(place(foreign, 'usb', '/media/school/KEY/lesson3-backups')).toBe('usb')
+    expect(place(foreign)).toEqual({ place: 'disk', refusal })
+    // Made from the folder the refusal named, not from the setting, which may have changed since.
+    expect(place(foreign, 'disk', '/srv/other')).toEqual({ place: 'disk', refusal })
+    const usb = '/media/school/KEY/lesson3-backups'
+    expect(place(foreign.replace('/var/lib/lesson3-backups', usb), 'usb', usb)).toEqual({
+      place: 'usb',
+      refusal: '81ec65ca43c0d78f41caa62c709671c2bb7c104dab24c8aef8d4e7f64c073bbe',
+    })
+    // Another server's drive at the same path is another refusal.
+    const other = place(foreign.replaceAll('22222222', '33333333'))
+    expect(other).toMatchObject({ place: 'disk' })
+    expect(other?.refusal).not.toBe(refusal)
   })
 
   it('is never an online place, a damaged marker or another fault', () => {
@@ -96,7 +108,11 @@ describe('pressing the button', () => {
     expect(button()).toBeNull()
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/backup-control/move-old')
-    expect(JSON.parse(init.body as string)).toEqual({ place: 'disk', password: 'typed again' })
+    expect(JSON.parse(init.body as string)).toEqual({
+      place: 'disk',
+      refusal,
+      password: 'typed again',
+    })
   })
 
   it.each([
@@ -104,7 +120,9 @@ describe('pressing the button', () => {
     [409, { errors: [{ message: 'A backup job is already running' }] }, /already running/],
     [200, { result: 'move-failed' }, /No backup was deleted/],
     [200, { result: 'drive-missing' }, /USB drive is not connected/],
-    [200, { result: 'not-another' }, /nothing to move here now/],
+    [200, { result: 'not-another' }, /not the ones this page is about\. Nothing was moved/],
+    [200, { result: 'key-missing' }, /backup key file is missing.*Ask your technician/],
+    [200, { result: 'move-by-hand' }, /cannot move these backups by itself/],
   ])('keeps the prompt open and explains %s %j', async (code, body, text) => {
     await send(answer(code, body))
     expect((await screen.findByRole('alert')).textContent).toMatch(text)

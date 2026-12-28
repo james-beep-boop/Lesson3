@@ -1,4 +1,5 @@
 import type { BackupJob } from '../payload-types'
+import type { RefusedPlace } from './backupStatus'
 import type { OffsiteBackupStatus } from './offsiteBackupStatus'
 import type { RestoreControl } from './restoreControl'
 import { nairobiDay } from './termDates'
@@ -98,9 +99,17 @@ export type BackupRecentResponse = {
 }
 
 /** Moves another installation's backups aside (#1384). Never an online place. Not a recorded job. */
-export type MoveOldJobRequest = { job: 'move-old'; place: 'disk' | 'usb' }
+export type MoveOldJobRequest = { job: 'move-old' } & RefusedPlace
 export type MoveOldJobResult =
-  'moved' | 'not-another' | 'drive-missing' | 'move-failed' | 'refused' | 'busy' | 'unavailable'
+  | 'moved'
+  | 'not-another'
+  | 'drive-missing'
+  | 'key-missing'
+  | 'move-by-hand'
+  | 'move-failed'
+  | 'refused'
+  | 'busy'
+  | 'unavailable'
 
 export type BackupJobRequest =
   StandardBackupJobRequest | RestoreJobRequest | OffsiteJobRequest | { job: 'status' }
@@ -267,7 +276,7 @@ export function backupJobFrame(request: HostBackupRequest): string {
     case 'set-time':
       return `set-time ${request.time}\n`
     case 'move-old':
-      return `move-old ${request.place}\n`
+      return `move-old ${request.place} ${request.refusal}\n`
     default:
       return `${request.job}\n`
   }

@@ -43,7 +43,7 @@ export function BackupStatusPanel({
           tone: TONE[s.state],
           value: s.value,
           detail: s.detail,
-          action: canMoveOld && s.moveOld && <MoveOldBackups place={s.moveOld} />,
+          action: canMoveOld && s.moveOld && <MoveOldBackups {...s.moveOld} />,
         }))}
       />
       <div className="lp-manage__desc lp-manage__restore-note">

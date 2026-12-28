@@ -34,7 +34,12 @@ case "$request" in
   $'list\n') job=list ;;
   $'status\n') job=status ;;
   $'offsite-copy\n') job=offsite-copy ;;
-  $'move-old disk\n'|$'move-old usb\n') job=move-old; place="${request#move-old }"; place="${place%$'\n'}" ;;
+  'move-old '*$'\n')
+    # The place, then the code that says which refusal the page showed (refusal_code in backup-db.sh).
+    job=move-old
+    header="${request%$'\n'}"
+    [[ "$header" =~ ^move-old\ (disk|usb)\ ([0-9a-f]{64})$ ]] || fail refused
+    place="${BASH_REMATCH[1]}"; code="${BASH_REMATCH[2]}" ;;
   $'offsite-enrol\n'*$'\n')
     job=offsite-enrol
     CODE="${request#*$'\n'}"; CODE="${CODE%$'\n'}"
@@ -200,17 +205,20 @@ fi
 if [[ "$job" == move-old ]]; then
   # backup-db.sh checks everything itself, under the backup lock: which place, whose it is, and no backup running.
   status=0
-  "$BASH" "$script_dir/backup-db.sh" --move-old "$place" 1>&2 || status=$?
-  # Back up now keeps its backups in this folder until setup has made a school key (above).
+  "$BASH" "$script_dir/backup-db.sh" --move-old "$place" "$code" 1>&2 || status=$?
+  # Back up now keeps its backups in this folder until setup has made a school key (above). The code names one
+  # folder, so only the refused one of the two can move.
   disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)/before-setup"
   if [[ "$status" == 14 && "$place" == disk && -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" && -d "$disk" ]]; then
     status=0
-    BACKUP_DISK_DIR="$disk" "$BASH" "$script_dir/backup-db.sh" --move-old disk 1>&2 || status=$?
+    BACKUP_DISK_DIR="$disk" "$BASH" "$script_dir/backup-db.sh" --move-old disk "$code" 1>&2 || status=$?
   fi
   case "$status" in
     0) reply result moved; exit 0 ;;
     10) fail drive-missing ;;
     14) fail not-another ;;
+    15) fail key-missing ;;
+    16) fail move-by-hand ;;
     75) fail busy ;;
     *) fail move-failed ;;
   esac

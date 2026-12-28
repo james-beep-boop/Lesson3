@@ -7,7 +7,7 @@
 # Managed Kenya Lessons copies use the same record format under backup/offsite/<installation-id>.
 # Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]; --if-due for the school timer.
 # Classroom Navigator's newest backup goes to <disk|USB>/navigator/ after ours (never to a remote).
-# --move-old disk|usb makes no backup: it moves another installation's backups aside (see move_old).
+# --move-old disk|usb CODE makes no backup: it moves another installation's backups aside (see move_old).
 # The host's copied-school socket uses --copied-school and expects a success receipt on stdout.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -53,7 +53,9 @@ case "${1:-}" in
     REMOTE="$BACKUP_RCLONE_REMOTE"
     if [[ "$1" == --offsite-due ]]; then DUE_CHILD=1; else OFFSITE_REPORT=1; fi
     ;;
-  --move-old) MOVE_OLD="${2:-}"; [[ "$MOVE_OLD" == disk || "$MOVE_OLD" == usb ]] || exit 14 ;;
+  --move-old)
+    MOVE_OLD="${2:-}"; MOVE_CODE="${3:-}"
+    [[ ( "$MOVE_OLD" == disk || "$MOVE_OLD" == usb ) && "$MOVE_CODE" =~ ^[0-9a-f]{64}$ ]] || exit 14 ;;
   --copied-school)
   COPIED_SCHOOL=1
   # Keep ordinary progress and failure logs in the host journal. Only a receipt uses the socket.
@@ -582,11 +584,10 @@ navigator_local_disk() {
 # several), and none may be a loop device: its file can be anywhere.
 # Out of scope (owner, 2026-12-27): Btrfs or ZFS spread over several disks, of which findmnt names only one. Every
 # school server is made from the same single-disk image.
-check_navigator_storage() {
-  local folder="${DEST_ROOT%/}/navigator" device layers='' name type transport disks=0 safe=1
-  local problem="not a disk in this server"
-  [[ "$KIND" != usb ]] || problem="not a USB drive"
-  [[ -d "$folder" ]] || folder="$DEST_ROOT"
+local_storage() { # folder — if false, STORAGE_PROBLEM says why
+  local folder="$1" device layers='' name type transport disks=0 safe=1
+  STORAGE_PROBLEM="not a disk in this server"
+  [[ "$KIND" != usb ]] || STORAGE_PROBLEM="not a USB drive"
   need findmnt; need lsblk
   device="$(findmnt -T "$folder" -rn --nofsroot -o SOURCE)" || device=''
   if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]]; then
@@ -600,8 +601,13 @@ check_navigator_storage() {
       loop) safe=0 ;;
     esac
   done <<<"$layers"
-  (( disks > 0 && safe )) \
-    || die "the backup folder is $problem, so Classroom Navigator's backup was not copied there"
+  (( disks > 0 && safe ))
+}
+check_navigator_storage() {
+  local folder="${DEST_ROOT%/}/navigator"
+  [[ -d "$folder" ]] || folder="$DEST_ROOT"
+  local_storage "$folder" \
+    || die "the backup folder is $STORAGE_PROBLEM, so Classroom Navigator's backup was not copied there"
 }
 
 # The names of our copies in navigator/, oldest first, in NAVIGATOR_COPIES. Other names are never ours.
@@ -881,83 +887,162 @@ if [[ "$NAVIGATOR_DUE" == 1 ]]; then copy_navigator_everywhere; exit 0; fi
 # rename(2) and nothing else. mv would copy and then delete when the two names are on different disks.
 rename_only() { perl -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' "$1" "$2"; }
 
-# Manage's "Move old backups aside" (issue 1384). Moves everything in a place marked for another installation
-# into a dated folder on the same disk, so the next backup can claim the place. Exit 0: moved, 10: the USB drive
-# is not connected, 14: not a place refused for that reason, 75: a backup is running, anything else: stopped.
+# The code Manage sends for a refused place. It stands for the folder and the installation ID the refusal named, so
+# a page about one drive can never move another. app/src/lib/backupStatus.ts makes it from the refusal's text.
+refusal_code() { printf '%s\n%s\n' "$1" "$2" | sha256sum | cut -d' ' -f1; } # folder installation-id
+
+# The installation ID in a marker. Fails for a damaged one, which may be this installation's own.
+marker_id() {
+  local id
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  id="$(head -c 80 -- "$1" | tr -d '\0')"
+  [[ "$id" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]] && printf '%s' "$id"
+}
+
+# Copies one small file under a new random name, checks it, then gives it its real name. mktemp never opens a
+# file or link that is already there, so nothing prepared on a drive can send the copy somewhere else.
+copy_checked() { # from to
+  local temporary
+  temporary="$(mktemp "${2%/*}/.lesson3-copy.XXXXXX")" || return 1
+  if cp -- "$1" "$temporary" && sync -f "$temporary" && cmp -s -- "$1" "$temporary" && rename_only "$temporary" "$2"; then
+    return 0
+  fi
+  rm -f -- "$temporary"
+  return 1
+}
+
+# The same checks backup-job.sh makes before it opens a school key.
+locked_key() {
+  [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" -le 8192 ]] &&
+    head -c 40 -- "$1" | grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED FILE-----)'
+}
+
+# Finds the dated folder in $holder that belongs to this request, by the marker copy named $1 in it:
+# .lesson3-moving while a move is under way, .lesson3-installation once it is complete. Sets $archive.
+find_archive() {
+  local path id
+  for path in "$holder/$prefix"[0-9]*; do
+    [[ "${path#"$holder/$prefix"}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$ && -d "$path" && ! -L "$path" ]] || continue
+    [[ "$1" == .lesson3-installation || ( ! -e "$path/.lesson3-installation" && ! -L "$path/.lesson3-installation" ) ]] || continue
+    id="$(marker_id "$path/$1")" || continue
+    [[ "$(refusal_code "$DEST_ROOT" "$id")" == "$MOVE_CODE" ]] || continue
+    archive="$path"
+    return 0
+  done
+  return 1
+}
+
+same_disk() { [[ "$(stat -Lc %d -- "$1/.")" == "$(stat -Lc %d -- "$WRITE_ROOT/.")" ]]; }
+by_hand() { echo "backup-db: ERROR: $* Nothing was moved; see OPS.md, \"A reused backup folder\"." >&2; exit 16; }
+
+# Manage's "Move old backups aside" (issue 1384). Moves everything in a place marked for another installation into
+# a dated folder beside it on the same disk, so the next backup can claim the place. Exit 0: moved, 10: the USB
+# drive is not connected, 14: not the refused place, 15: the school's locked key is missing, 16: a technician has
+# to do it, 75: a backup is running, anything else: stopped, and the next try carries on.
 # ⚑ NOTHING IS DELETED, AND THE MARKER GOES LAST. While it is there every backup refuses the place, so a move that
 # stopped half way is safe, and the next try carries on in the same folder. Without it a backup would adopt
 # whatever is left as this installation's own, and prune it.
-# ⚑ A FOLDER BESIDE THE PLACE, OR INSIDE IT WHEN THAT CANNOT BE. The backup login cannot write in /var/lib, and
-# the folder above a drive's own mount point is on another disk. Backups never look in the inside folder.
 move_old() {
   select_destination "$1"; STAGE=destination
   need perl; need find
   not_connected() { exit 10; }
   umask 077
+  # open_local would make a missing disk folder.
+  [[ "$KIND" == usb || -d "$DEST_ROOT" ]] || exit 14
   open_local
-  local marker="$WRITE_ROOT/.lesson3-installation" kept=(.lesson3-backup-volume school-recovery-key.age)
-  local stored holder prefix moving name key="$DISK_DIR/school-recovery-key.age"
-  local -a others=(! -name .lesson3-installation) entries=()
-  [[ -f "$marker" && ! -L "$marker" ]] || exit 14
-  stored="$(head -c 80 "$marker")"
-  # A damaged marker may be this installation's own. Leave that to a technician.
-  [[ "$stored" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ && "${stored,,}" != "${INSTALLATION_ID,,}" ]] || exit 14
-
-  holder="$WRITE_ROOT/.."; prefix="$(basename -- "$DEST_ROOT")-old-"
-  if [[ ! -w "$holder" || "$(stat -Lc %d "$holder")" != "$(stat -Lc %d "$WRITE_ROOT/.")" ]]; then
-    holder="$WRITE_ROOT"; prefix=old-
-    others+=(! -name old-moving ! -name 'old-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*')
+  local marker="$WRITE_ROOT/.lesson3-installation" key="$DISK_DIR/school-recovery-key.age"
+  local stored='' holder prefix archive='' dated number=1 name have_key=0
+  local -a kept=() skip=() entries=()
+  if [[ -e "$marker" || -L "$marker" ]]; then
+    stored="$(marker_id "$marker")" || exit 14
+    [[ "${stored,,}" != "${INSTALLATION_ID,,}" && "$(refusal_code "$DEST_ROOT" "$stored")" == "$MOVE_CODE" ]] || exit 14
   fi
-  moving="$holder/${prefix}moving"
-  name_moved() {
-    local dated number=1
-    dated="$prefix$(date +%F)"; name="$dated"
-    while [[ -e "$holder/$name" || -L "$holder/$name" ]]; do number=$((number + 1)); name="$dated-$number"; done
-    rename_only "$moving" "$holder/$name" && sync -f "$holder"
-  }
-  [[ ! -L "$moving" ]] || die 'the folder for the old backups must not be a symlink'
-  # An earlier move that finished, but lost power before its folder got a date, is a set of its own.
-  if [[ -e "$moving/.lesson3-installation" ]]; then name_moved || die 'could not name the folder of an earlier move'; fi
-  [[ -d "$moving" ]] || mkdir -- "$moving" || die 'could not make the folder for the old backups'
+  local_storage "$DEST_ROOT" || by_hand "the backup folder $DEST_ROOT is $STORAGE_PROBLEM."
 
-  # The drive's sentinel and the locked school key are needed in both folders: a drive without the sentinel is
-  # refused, and new backups without the key beside them could not be opened with the school's password.
+  # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there the backup service
+  # keeps /var/lib/lesson3-backups-old for it (StateDirectory in lesson3-backup-jobs@.service).
+  name="$(basename -- "$DEST_ROOT")"
+  holder="$WRITE_ROOT/.."; prefix="$name-old-"
+  if [[ ! -w "$holder" ]] || ! same_disk "$holder"; then
+    holder="$WRITE_ROOT/../$name-old"; prefix=''
+    if [[ ! -d "$holder" || -L "$holder" || ! -w "$holder" ]] || ! same_disk "$holder"; then
+      [[ -n "$stored" ]] || exit 14
+      by_hand "this login needs the folder $DEST_ROOT-old, on the same disk, to move the old backups into."
+    fi
+  fi
+  if [[ -z "$stored" ]]; then
+    # The marker has gone: either there is nothing to move, or an earlier try stopped just after moving it.
+    find_archive .lesson3-installation || exit 14
+    finish_move
+    return
+  fi
+
+  # New backups are made for the school key in the settings. After setup its locked copy must lie beside them, or
+  # the school cannot open them with its password. Check before anything moves.
+  if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
+    if [[ -n "$DISK_DIR" ]] && locked_key "$key"; then have_key=1
+    elif grep -qsF "\"recipient\":\"$BACKUP_AGE_RECIPIENT_SCHOOL\"" "$REPO_DIR/out/ops/backup-setup.json"; then
+      echo "backup-db: ERROR: the school's locked key ($key) is missing or damaged, so nothing was moved" >&2
+      exit 15
+    fi
+  fi
+
+  if ! find_archive .lesson3-moving; then
+    dated="$prefix$(date +%F)"; name="$dated"
+    until mkdir -- "$holder/$name" 2>/dev/null; do
+      [[ -e "$holder/$name" || -L "$holder/$name" ]] || die 'could not make the folder for the old backups'
+      number=$((number + 1)); name="$dated-$number"
+    done
+    archive="$holder/$name"
+    copy_checked "$marker" "$archive/.lesson3-moving" || die 'could not mark the folder for the old backups'
+  fi
+
+  # Two files are needed in both folders: a drive without its sentinel is refused, and on the server's disk the
+  # key is this school's own. The key on a drive is the other server's: it goes with the old backups.
+  if [[ "$KIND" == usb ]]; then kept+=(.lesson3-backup-volume)
+  elif [[ "$have_key" == 1 ]]; then kept+=(school-recovery-key.age); fi
   for name in "${kept[@]}"; do
-    others+=(! -name "$name")
-    [[ -e "$WRITE_ROOT/$name" || -L "$WRITE_ROOT/$name" ]] || continue
-    [[ -f "$WRITE_ROOT/$name" && ! -L "$WRITE_ROOT/$name" ]] || die "$name must be a regular file"
-    [[ ! -e "$moving/$name" ]] || continue
-    { cp -- "$WRITE_ROOT/$name" "$moving/.copy" && sync -f "$moving/.copy" &&
-      cmp -s "$WRITE_ROOT/$name" "$moving/.copy" && rename_only "$moving/.copy" "$moving/$name"; } \
-      || die "could not copy $name to the old backups"
+    if [[ -e "$archive/$name" || -L "$archive/$name" ]]; then
+      if [[ ! -f "$archive/$name" || -L "$archive/$name" ]] || ! cmp -s -- "$WRITE_ROOT/$name" "$archive/$name"; then
+        die "the old backups already hold another $name; nothing was replaced"
+      fi
+    else
+      copy_checked "$WRITE_ROOT/$name" "$archive/$name" || die "could not copy $name to the old backups"
+    fi
   done
+  # An earlier try may have put this school's key on the drive already.
+  if [[ "$KIND" == usb && "$have_key" == 1 && -f "$archive/school-recovery-key.age" ]] &&
+    cmp -s -- "$key" "$WRITE_ROOT/school-recovery-key.age"; then kept+=(school-recovery-key.age); fi
+  for name in .lesson3-installation "${kept[@]}"; do skip+=(! -name "$name"); done
   # find reports a folder it cannot read; a shell pattern would only look empty.
-  old_entries() { find "$WRITE_ROOT/" -mindepth 1 -maxdepth 1 "${others[@]}" -print0 >"$TMP/old-entries"; }
+  old_entries() { find "$WRITE_ROOT/" -mindepth 1 -maxdepth 1 "${skip[@]}" -print0 >"$TMP/old-entries"; }
   old_entries || die 'could not list the old backups'
   mapfile -d '' -t entries <"$TMP/old-entries"
   for name in "${entries[@]}"; do
     name="${name##*/}"
-    [[ ! -e "$moving/$name" && ! -L "$moving/$name" ]] || die "the old backups already hold $name; nothing was replaced"
-    rename_only "$WRITE_ROOT/$name" "$moving/$name" || die "could not move $name"
+    [[ ! -e "$archive/$name" && ! -L "$archive/$name" ]] || die "the old backups already hold $name; nothing was replaced"
+    rename_only "$WRITE_ROOT/$name" "$archive/$name" || die "could not move $name"
   done
-  # The key on a drive from another server is that server's. New backups there use the key on this server's disk.
-  if [[ "$KIND" == usb && -n "$DISK_DIR" && -f "$key" && ! -L "$key" ]] && ! cmp -s "$key" "$WRITE_ROOT/school-recovery-key.age"; then
-    { cp -- "$key" "$WRITE_ROOT/.school-recovery-key.new" && sync -f "$WRITE_ROOT/.school-recovery-key.new" &&
-      cmp -s "$key" "$WRITE_ROOT/.school-recovery-key.new" &&
-      rename_only "$WRITE_ROOT/.school-recovery-key.new" "$WRITE_ROOT/school-recovery-key.age"; } \
-      || die 'could not copy the school key to the USB drive'
+  if ! old_entries || [[ -s "$TMP/old-entries" ]]; then die 'some old backups are still in the backup folder'; fi
+  if [[ "$KIND" == usb && "$have_key" == 1 && ! -e "$WRITE_ROOT/school-recovery-key.age" ]]; then
+    copy_checked "$key" "$WRITE_ROOT/school-recovery-key.age" || die 'could not copy the school key to the USB drive'
   fi
   sync -f "$WRITE_ROOT" || die 'could not sync the old backups'
-  if ! old_entries || [[ -s "$TMP/old-entries" ]]; then die 'some old backups are still in the backup folder'; fi
   verify_mount
   [[ "$DEST_ROOT" -ef "$WRITE_ROOT" ]] || die 'the local backup directory changed during the move'
-  rename_only "$marker" "$moving/.lesson3-installation" || die 'could not move the installation marker'
+  [[ ! -e "$archive/.lesson3-installation" && ! -L "$archive/.lesson3-installation" ]] \
+    || die 'the old backups already hold an installation marker; nothing was replaced'
+  rename_only "$marker" "$archive/.lesson3-installation" || die 'could not move the installation marker'
+  finish_move
+}
+
+# From here the place is free. Safe to repeat: a try that stopped in here is finished by the next one.
+finish_move() {
   sync -f "$WRITE_ROOT" || die 'could not sync the moved installation marker'
-  # From here the place is free. What is left is only names and records, so a problem is a warning.
-  name_moved || { name="${prefix}moving"; echo "backup-db: WARN could not give the old backups' folder its date" >&2; }
-  echo "backup-db: moved the backups of installation $stored from $DEST_ROOT to the folder $name"
+  rm -f -- "$archive/.lesson3-moving" || die 'could not finish the folder of the old backups'
   isolated reset_records
-  if [[ "$RESULT" != 0 ]]; then echo 'backup-db: WARN could not reset the backup records' >&2; fi
+  [[ "$RESULT" == 0 ]] || die 'the old backups were moved, but the backup records could not be reset'
+  echo "backup-db: the old backups from $DEST_ROOT are in the folder $(readlink -f -- "$archive")"
 }
 
 # The records describe backups that are no longer in this place, so Manage must not go on calling it up to date.

@@ -273,26 +273,28 @@ export const backupJobsEndpoints: Endpoint[] = [
   },
   {
     // Its own endpoint because, unlike the jobs above, it asks for the caller's sign-in password. The
-    // host decides whether the place really holds another installation's backups (`move_old` in
+    // host decides whether the place still holds the backups that `refusal` names (`move_old` in
     // backup-db.sh); this only says who may ask and for which places.
     path: '/backup-control/move-old',
     method: 'post',
     async handler(req) {
       authorize(req)
       assertFromBackupsPage(req)
-      const invalid = 'Choose the backup place and enter your password.'
+      const invalid = 'Reload the page, then enter your password.'
       const body = await readJsonBody<Record<string, unknown>>(
         req,
         MAX_CONTROL_BODY_BYTES,
         invalid,
         invalid,
       )
-      const { place, password } = body ?? {}
+      const { place, refusal, password } = body ?? {}
       if (
         (place !== 'disk' && place !== 'usb') ||
+        typeof refusal !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(refusal) ||
         typeof password !== 'string' ||
         !password ||
-        Object.keys(body!).length !== 2
+        Object.keys(body!).length !== 3
       ) {
         throw new APIError(invalid, 400)
       }
@@ -302,9 +304,10 @@ export const backupJobsEndpoints: Endpoint[] = [
       try {
         // The password check took time: the account may have lost its access meanwhile.
         await reassertSiteAdmin(req)
-        const { result } = await runHostBackupJob({ job: 'move-old', place }, () => {}).catch(
-          (): { result: MoveOldJobResult } => ({ result: 'unavailable' }),
-        )
+        const { result } = await runHostBackupJob(
+          { job: 'move-old', place, refusal },
+          () => {},
+        ).catch((): { result: MoveOldJobResult } => ({ result: 'unavailable' }))
         // Not in backup-jobs: that list's job names are a database enum. The server log keeps who asked.
         req.payload.logger.info({ actorId: req.user?.id, place, result }, 'Move old backups aside')
         if (result === 'busy') throw new APIError(busy, 409)

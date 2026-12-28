@@ -4,16 +4,22 @@ import React, { useState } from 'react'
 
 import { API_BASE } from '../../lib/apiBase'
 import type { MoveOldJobResult } from '../../lib/backupJobProtocol'
+import type { RefusedPlace } from '../../lib/backupStatus'
 import { caughtErrorMessage, passwordFailureMessage } from '../../lib/wireError'
 import { PasswordConfirmModal } from './PasswordConfirmModal'
 
 const FAILED = 'The old backups could not be moved. Try again.'
 const messages: Record<MoveOldJobResult, string> = {
   moved: 'The old backups were moved aside. Make a new backup now.',
-  'not-another': 'There is nothing to move here now. Make a backup, then look at this page again.',
+  'not-another':
+    'The backups there now are not the ones this page is about. Nothing was moved. Make a new backup, then look at this page again.',
   'drive-missing': 'The USB drive is not connected. Plug it in and try again.',
   'move-failed':
     'The move stopped before it finished. No backup was deleted. Try again, or ask your technician.',
+  'key-missing':
+    'The school’s backup key file is missing from the server disk. Nothing was moved. Ask your technician.',
+  'move-by-hand':
+    'The server cannot move these backups by itself. Nothing was moved. Ask your technician.',
   refused: 'The server did not accept this. Reload the page and try again.',
   busy: 'A backup job is already running. Wait for it to finish, then try again.',
   unavailable: 'The server could not confirm the result. Reload this page before trying again.',
@@ -23,7 +29,7 @@ const messages: Record<MoveOldJobResult, string> = {
  * Manage → Backups: clears a backup place that is refused because it is marked for another installation
  * (#1384). The old backups go to a dated folder on the same disk or drive; nothing is deleted.
  */
-export function MoveOldBackups({ place }: { place: 'disk' | 'usb' }) {
+export function MoveOldBackups({ place, refusal }: RefusedPlace) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +43,7 @@ export function MoveOldBackups({ place }: { place: 'disk' | 'usb' }) {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ place, password }),
+        body: JSON.stringify({ place, refusal, password }),
         signal: AbortSignal.timeout(90_000),
       })
       const body: unknown = await response.json().catch(() => undefined)

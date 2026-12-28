@@ -5,6 +5,7 @@ const reauthenticate = vi.hoisted(() => vi.fn())
 vi.mock('../../src/endpoints/reauthenticate', () => ({ reauthenticate }))
 
 import { backupJobsEndpoints } from '../../src/endpoints/backupJobs'
+import { backupJobFrame } from '../../src/lib/backupJobProtocol'
 import * as host from '../../src/lib/backupJobs'
 
 const handler = backupJobsEndpoints.find(({ path }) => path.endsWith('/move-old'))!.handler
@@ -29,7 +30,8 @@ const status = (work: Promise<unknown>) =>
     () => 200,
     (error: APIError) => error.status,
   )
-const disk = { place: 'disk', password: 'typed again' }
+const refusal = 'a1'.repeat(32)
+const disk = { place: 'disk', refusal, password: 'typed again' }
 
 beforeEach(() => {
   vi.stubEnv('BACKUP_BROWSER_CONTROL', '1')
@@ -43,7 +45,13 @@ it('asks the host for the chosen place after the password check', async () => {
   const response = await ask(disk)
   expect(await response.json()).toEqual({ result: 'moved' })
   expect(reauthenticate).toHaveBeenCalledWith(expect.anything(), 'typed again')
-  expect(run).toHaveBeenCalledExactlyOnceWith({ job: 'move-old', place: 'disk' }, expect.anything())
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    { job: 'move-old', place: 'disk', refusal },
+    expect.anything(),
+  )
+  expect(backupJobFrame({ job: 'move-old', place: 'disk', refusal })).toBe(
+    `move-old disk ${refusal}\n`,
+  )
   expect(host.backupJobSlot.active).toBeUndefined()
 })
 
@@ -55,6 +63,11 @@ it('never reaches the host for a refused request', async () => {
   for (const body of [
     null,
     { place: 'disk' },
+    { place: 'disk', password: 'typed again' },
+    { ...disk, refusal: 7 },
+    { ...disk, refusal: refusal.slice(1) },
+    { ...disk, refusal: refusal.toUpperCase() },
+    { ...disk, refusal: `${refusal}\n` },
     { ...disk, place: 'remote' },
     { ...disk, extra: 1 },
   ]) {

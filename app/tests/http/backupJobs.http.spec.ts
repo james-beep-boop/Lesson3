@@ -173,7 +173,7 @@ it('refuses mistaken confirmations before reaching the host and records recovery
 }, 30_000)
 
 it('moves old backups aside only for a Site administrator who types their password again', async () => {
-  const disk = { place: 'disk', password: fx.password }
+  const disk = { place: 'disk', refusal: 'a1'.repeat(32), password: fx.password }
   expect((await moveOld(disk)).status).toBe(401)
   for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
     const token = await login(fx.users[role].email, fx.password)
@@ -186,6 +186,9 @@ it('moves old backups aside only for a Site administrator who types their passwo
   expect(await wrong.text()).toContain('That password is not correct.')
   for (const body of [
     { place: 'disk' },
+    { place: 'disk', password: fx.password },
+    { ...disk, refusal: '/var/lib/lesson3-backups' },
+    { ...disk, refusal: `${disk.refusal}\n` },
     { ...disk, password: '' },
     { ...disk, place: 'remote' },
     { ...disk, place: 'offsite' },
@@ -200,7 +203,7 @@ it('moves old backups aside only for a Site administrator who types their passwo
   const moved = await moveOld(disk, admin)
   expect(moved.status).toBe(200)
   expect(await moved.json()).toEqual({ result: 'moved' })
-  // The host refuses a place that is not marked for another installation.
+  // The host refuses a place that no longer holds the backups this page showed.
   const refused = await moveOld({ ...disk, place: 'usb' }, admin)
   expect(refused.status).toBe(200)
   expect(await refused.json()).toEqual({ result: 'not-another' })
