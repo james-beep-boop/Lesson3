@@ -103,7 +103,10 @@ it.each(specs)('draws every slide of %s with all its words', (_name, spec) => {
       slide.cfu?.question,
       ...(slide.cfu?.part === 1 ? slide.cfu.options : []),
       ...slide.blocks.flatMap(({ type, text, items: listed, rows }) => [
-        ...(text ?? '').split('\n').map((line) => line.replace(/^\s*- /, '')),
+        // An illustration's text is its picture's alt text, never printed (issue 1383).
+        ...(type === 'illustration' ? '' : (text ?? ''))
+          .split('\n')
+          .map((line) => line.replace(/^\s*- /, '')),
         // An illustration's items are its art id and prompt, never shown.
         ...(type === 'illustration' ? [] : (listed ?? [])).flatMap((item) => item.split('::')),
         ...(rows ?? []).flat(),
@@ -128,7 +131,9 @@ it.each(blockTypes)('draws the words of a %s block, whichever of its fields hold
     items: ['An item'],
     rows: [['A heading'], ['A cell']],
   }).textContent
-  for (const words of ['Some text', 'A heading', 'A cell']) expect(drawn).toContain(words)
+  for (const words of ['A heading', 'A cell']) expect(drawn).toContain(words)
+  // An illustration's text is its picture's alt text, never printed (issue 1383).
+  expect(drawn!.includes('Some text')).toBe(type !== 'illustration')
   // An illustration's items are its art id and prompt, never shown.
   expect(drawn!.includes('An item')).toBe(type !== 'illustration')
 })
@@ -215,7 +220,18 @@ describe('each block type', () => {
     fireEvent.error(box.querySelector('img')!)
     expect(box.querySelector('img')).toBeNull()
     expect(within(box).getByText('Picture')).toBeTruthy()
-    expect(within(box).getByText('A root hair')).toBeTruthy()
+  })
+
+  it('illustration: its text is the alt text, not printed under the picture (issue 1383)', () => {
+    // Mark's longest one (Physics 4.1 L01, slide 8): printed, it ran off the bottom of the slide.
+    const text =
+      "The Sun, space, the greenhouse gases in the air and Earth's surface. Step 1 goes from the Sun to the surface, step 2 from the surface to the air and step 3 from the air to the surface. Each arrow has a question mark."
+    const pictures = new Map([['physc_energy_trace', '/api/supporting-files/file/8.png']])
+    const box = drawBlock({ type: 'illustration', text, items: ['physc_energy_trace'] }, pictures)
+    expect(box.textContent).not.toContain('Step 1')
+    show()
+    expect(box.querySelector('img')!.getAttribute('alt')).toBe(text)
+    expect(box.textContent).not.toContain('Step 1')
   })
 
   it('illustration: a changed picture shows after the old one could not be read', () => {

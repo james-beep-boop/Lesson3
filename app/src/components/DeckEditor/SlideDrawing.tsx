@@ -1,11 +1,4 @@
-import React, {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from 'react'
+import React, { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import {
   CHECK_COLOUR,
@@ -138,6 +131,10 @@ function Table({ rows: [head, ...rows] }: { rows: string[][] }) {
   )
 }
 
+/** A block's words on one line, for a picture's alt text. */
+const plainText = (parts: ProsePart[]) =>
+  parts.map((part) => (part.list ? part.items.join(' ') : part.text)).join(' ')
+
 const isPicture = ({ type }: Block) => ['illustration', 'diagram', 'figure'].includes(type)
 
 function DrawnBlock({ block, pictures }: { block: Block; pictures: Pictures }) {
@@ -145,12 +142,17 @@ function DrawnBlock({ block, pictures }: { block: Block; pictures: Pictures }) {
   const look = type === 'text' ? style : type
   return (
     <div className={`slide-editor__slide-block slide-editor__slide-block--${look}`}>
-      {type === 'illustration' && <SlidePicture url={artId && pictures.get(artId)} />}
+      {/* ⚑ AN ILLUSTRATION'S TEXT IS ITS ALT TEXT, NOT A CAPTION (issue 1383). The builder only puts it
+          on the picture as alt text (build_deck.js artPanel), so the drawing does not print it either:
+          printed, a long description ran off the bottom of the slide. */}
+      {type === 'illustration' && (
+        <SlidePicture url={artId && pictures.get(artId)} alt={plainText(text)} />
+      )}
       {/* Only the builder can draw these. */}
       {(type === 'diagram' || type === 'figure') && (
         <span className="slide-editor__slide-picture">Diagram</span>
       )}
-      <Prose parts={text} />
+      {type !== 'illustration' && <Prose parts={text} />}
       {items.length > 0 &&
         (['columns', 'tiles', 'cards'].includes(type) ? (
           <Boxes type={type} items={items} />
@@ -209,60 +211,6 @@ function TitleSlide({ slide, pictures }: { slide: SlidePreview; pictures: Pictur
       </div>
     </div>
   )
-}
-
-/**
- * Draws the slide in its box smaller while its caption, the last words of the slide, is cut off below
- * the box, so the caption shows whole. A figure's words are its caption (the builder draws them under
- * the figure), so they count too. The builder keeps a real caption whole by giving its figure less room,
- * and never clips a slide (it reports one that does not fit), so the drawing is the one place it differs:
- * here the whole slide is drawn smaller. Any other slide, and a caption already in view, keeps its
- * size: `--slide-scale` is not set, so it reads as 1. Issue 1383.
- */
-export function useFitSlide(box: RefObject<HTMLElement | null>) {
-  useLayoutEffect(() => {
-    const frame = box.current
-    const drawing = frame?.firstElementChild
-    if (!frame || !(drawing instanceof HTMLElement)) return
-    const captionCut = () => {
-      const captions = frame.querySelectorAll(
-        '.slide-editor__slide-block--caption, .slide-editor__slide-block--figure, .slide-editor__slide-block--diagram',
-      )
-      const last = captions[captions.length - 1]
-      return !!last && last.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom
-    }
-    const fit = () => {
-      // No property at all for a slide that fits, so its markup is exactly as before.
-      drawing.style.removeProperty('--slide-scale')
-      let scale = 1
-      // Words wrap differently at each size, so a few steps settle it. A box with no height (hidden) is left alone.
-      for (
-        let step = 0;
-        step < 4 &&
-        frame.clientHeight > 0 &&
-        frame.scrollHeight > frame.clientHeight &&
-        captionCut();
-        step++
-      ) {
-        scale *= frame.clientHeight / frame.scrollHeight
-        drawing.style.setProperty('--slide-scale', String(scale))
-      }
-    }
-    fit()
-    // A picture that loads, a font that arrives or a window that resizes changes the fit. The fit
-    // itself resizes the drawing, so it waits a frame rather than run inside the observer's callback.
-    let frameId = 0
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frameId)
-      frameId = requestAnimationFrame(fit)
-    })
-    observer.observe(frame)
-    observer.observe(drawing)
-    return () => {
-      cancelAnimationFrame(frameId)
-      observer.disconnect()
-    }
-  })
 }
 
 /**

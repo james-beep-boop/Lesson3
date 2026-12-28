@@ -65,14 +65,6 @@ beforeEach(() => {
   form.user = teacher
   form.disabled = false
   form.data = { spec: { lesson_title_short: 'Form data' } }
-  // jsdom has no layout or ResizeObserver; the quick preview fits its slide to its box (issue 1383).
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  )
 })
 afterEach(() => {
   cleanup()

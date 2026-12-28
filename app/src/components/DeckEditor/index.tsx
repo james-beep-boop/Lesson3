@@ -45,7 +45,7 @@ import {
   type DeckTabSection,
   type SlidePreview,
 } from './model'
-import SlideDrawing, { useFitSlide } from './SlideDrawing'
+import SlideDrawing from './SlideDrawing'
 import { usePictures, type Pictures } from './usePictures'
 
 const PREVIEW_DELAY_MS = 250
@@ -438,8 +438,6 @@ function Preview({
   const { id } = useDocumentInfo()
   const { getData } = useForm()
   const [real, setReal] = useState<RealSlide | null>(null)
-  const quick = useRef<HTMLDivElement>(null)
-  useFitSlide(quick)
   // The editor gives each entry its own Preview (`key`). An answer that arrives after a newer
   // request, an edit or leaving the entry is dropped.
   const request = useRef(0)
@@ -511,7 +509,7 @@ function Preview({
     >
       <div className="slide-editor__canvas">
         {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
-        <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0} ref={quick}>
+        <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
           <SlideDrawing slide={slidePreview(fields, entry, path)} pictures={pictures} />
         </div>
       </div>
