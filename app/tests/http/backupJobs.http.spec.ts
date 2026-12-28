@@ -24,6 +24,12 @@ const run = (body: unknown, token?: string, base?: string, headers?: Record<stri
     headers: { 'Content-Type': 'application/json', ...authorization(token), ...headers },
     body: JSON.stringify(body),
   })
+const moveOld = (body: unknown, token?: string, base?: string, headers?: Record<string, string>) =>
+  fetch(`${base ?? url('')}${backupJobs}/move-old`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authorization(token), ...headers },
+    body: JSON.stringify(body),
+  })
 const recent = (token?: string, base?: string) =>
   fetch(`${base ?? url('')}${backupJobs}/recent`, { headers: authorization(token) })
 
@@ -164,4 +170,40 @@ it('refuses mistaken confirmations before reaching the host and records recovery
     state: 'undone',
     canUndo: false,
   })
+}, 30_000)
+
+it('moves old backups aside only for a Site administrator who types their password again', async () => {
+  const disk = { place: 'disk', password: fx.password }
+  expect((await moveOld(disk)).status).toBe(401)
+  for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
+    const token = await login(fx.users[role].email, fx.password)
+    expect((await moveOld(disk, token)).status).toBe(403)
+  }
+  expect((await moveOld(disk, admin, 'http://pdf-private:3000')).status).toBe(404)
+
+  const wrong = await moveOld({ ...disk, password: 'not this password' }, admin)
+  expect(wrong.status).toBe(401)
+  expect(await wrong.text()).toContain('That password is not correct.')
+  for (const body of [
+    { place: 'disk' },
+    { ...disk, password: '' },
+    { ...disk, place: 'remote' },
+    { ...disk, place: 'offsite' },
+    { ...disk, path: '/tmp' },
+  ]) {
+    expect((await moveOld(body, admin)).status).toBe(400)
+  }
+  expect((await moveOld(disk, admin, undefined, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(
+    400,
+  )
+
+  const moved = await moveOld(disk, admin)
+  expect(moved.status).toBe(200)
+  expect(await moved.json()).toEqual({ result: 'moved' })
+  // The host refuses a place that is not marked for another installation.
+  const refused = await moveOld({ ...disk, place: 'usb' }, admin)
+  expect(refused.status).toBe(200)
+  expect(await refused.json()).toEqual({ result: 'not-another' })
+  // The password check signs nobody out.
+  expect((await recent(admin)).status).toBe(200)
 }, 30_000)

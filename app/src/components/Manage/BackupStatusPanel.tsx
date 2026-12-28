@@ -3,6 +3,7 @@ import React from 'react'
 
 import type { BackupStatement, BackupStatus } from '../../lib/backupStatus'
 import { TechnicianGuideLink } from '../Guide/TechnicianGuideLink'
+import { MoveOldBackups } from './MoveOldBackups'
 import { StatusTable, type StatusTone } from './StatusTable'
 
 /**
@@ -20,11 +21,18 @@ const TONE: Record<BackupStatement['state'], StatusTone> = {
 /**
  * Manage → Backups (design A5). Factual statements, each with its own state, then what a
  * restore means, then the details an operator needs. Server-rendered; the only client code is the
- * local-time formatter.
+ * local-time formatter and Move old backups aside.
  *
- * ⚑ REPORTED, NOT CONTROLLED (DECISIONS 2026-10-04): no button here starts a backup or a restore.
+ * ⚑ REPORTED, NOT CONTROLLED (DECISIONS 2026-10-04): no button here starts a backup or a restore. The one
+ * button, where the server allows browser backup jobs (`canMoveOld`), clears a refused place (#1384).
  */
-export function BackupStatusPanel({ status }: { status: BackupStatus }) {
+export function BackupStatusPanel({
+  status,
+  canMoveOld = false,
+}: {
+  status: BackupStatus
+  canMoveOld?: boolean
+}) {
   return (
     <>
       <StatusTable
@@ -35,6 +43,7 @@ export function BackupStatusPanel({ status }: { status: BackupStatus }) {
           tone: TONE[s.state],
           value: s.value,
           detail: s.detail,
+          action: canMoveOld && s.moveOld && <MoveOldBackups place={s.moveOld} />,
         }))}
       />
       <div className="lp-manage__desc lp-manage__restore-note">

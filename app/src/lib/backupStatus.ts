@@ -46,6 +46,8 @@ export interface BackupStatement {
   state: StatementState
   value: Text
   detail?: Text
+  /** The last backup was refused only because this place is marked for another installation (#1384). */
+  moveOld?: 'disk' | 'usb'
 }
 
 type BackupDestination = 'disk' | 'usb' | 'remote'
@@ -449,6 +451,13 @@ const STAGE_WORDS: Record<FailureStage, (removable: boolean) => string> = {
     removable ? 'the backup drive is nearly full' : 'the server disk is nearly full',
 }
 
+/**
+ * `check_marker`'s refusal (scripts/lib/backup-destinations.sh), as the record's reason. Only with a readable
+ * ID: a damaged marker may be this installation's own, and `backup-db.sh --move-old` leaves it alone too.
+ */
+const MARKED_FOR_ANOTHER =
+  /^Backup folder .+ belongs to another installation \(its ID [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}, /i
+
 const DISK_CAVEAT =
   ' This backup is on the server’s own disk. It will not survive disk failure, theft, fire or a reinstall wipe.'
 
@@ -635,6 +644,27 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       state: 'unknown',
       value: ['Not connected ', { at: last.at }, kindSuffix(last.stream)],
       detail: ['The USB drive was away from the server. Backup age is shown separately.'],
+    })
+  } else if (
+    last?.failure &&
+    (settings.destinationKind === 'disk' ||
+      // Not `removable`: an old USB record can outlive the setting, which may now name an online place.
+      (settings.destinationKind === 'usb' && isRemovableDestination(settings.destination))) &&
+    MARKED_FOR_ANOTHER.test(last.failure.reason)
+  ) {
+    statements.push({
+      key: 'lastAttempt',
+      label: 'Last attempt',
+      state: 'failed',
+      value: [
+        'Failed ',
+        { at: last.at },
+        `${kindSuffix(last.stream)}: this place holds backups from another server or an earlier installation`,
+      ],
+      detail: [
+        'Those backups were not changed. New backups can start here after the old ones are moved aside.',
+      ],
+      moveOld: settings.destinationKind,
     })
   } else if (last?.failure) {
     statements.push({

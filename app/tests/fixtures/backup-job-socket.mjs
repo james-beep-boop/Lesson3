@@ -106,6 +106,10 @@ createServer({ allowHalfOpen: true }, (socket) => {
           ? `state\tsheet\ndisk\t/var/lib/lesson3-backups\nchosen\tusb\t${folder}\nschedule\tcron\nresult\tsetup-ready\n`
           : `state\tnew\ndisk\t/var/lib/lesson3-backups\nschedule\tcron\npassword\t${words}\nresult\tsetup-ready\n`,
       )
+    } else if (frame === 'move-old disk\n') {
+      socket.end('result\tmoved\n')
+    } else if (frame === 'move-old usb\n') {
+      socket.end('result\tnot-another\n')
     } else if (frame === 'usb-list\n') {
       socket.end(`drive\t${drive}\t31500000000\t${folder}\nresult\tusb-listed\n`)
     } else if (frame === `setup ${drive}\n${words}\n${words}\n`) {

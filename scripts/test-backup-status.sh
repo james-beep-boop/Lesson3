@@ -2795,6 +2795,162 @@ check "hourly, with an off-site copy due: Navigator's file reaches the disk and 
     compgen -G "$SANDBOX/cloud/store/daily/*.dump.age" >/dev/null && compgen -G "$SANDBOX/cloud/store/monthly/*.dump.age" >/dev/null &&
     ! grep '^rclone' "$SANDBOX/calls" | grep -qi navigator && echo 0 || echo 1)"
 
+# ── Moving another installation's backups aside (issue 1384) ──────────────────────────────────────
+#
+# Manage's button. Every file must still be there afterwards, the place must be one the next backup can use, and
+# a move that stops half way must leave the place refused. Manage shows the button by the refusal's text (pinned
+# above, matched by MARKED_FOR_ANOTHER in app/src/lib/backupStatus.ts).
+prepare_move() {
+  prepare_case
+  USB="$SANDBOX/usb/lesson3-backups"; DISK="$SANDBOX/disk"; TODAY="$(/usr/bin/date +%F)"
+  mkdir -p "$USB" "$DISK"
+  # FAIL_RENAME stops at the entry with that name; FAIL_FIND makes the folder unreadable.
+  cat >"$SANDBOX/home/bin/perl" <<'EOF'
+#!/usr/bin/env bash
+if [[ -n "${FAIL_RENAME:-}" && "$*" == *"/$FAIL_RENAME" ]]; then echo 'rename: Input/output error' >&2; exit 5; fi
+exec /usr/bin/perl "$@"
+EOF
+  cat >"$SANDBOX/home/bin/find" <<'EOF'
+#!/usr/bin/env bash
+[[ "${FAIL_FIND:-0}" == 0 ]] || exit 1
+exec /usr/bin/find "$@"
+EOF
+  chmod +x "$SANDBOX/home/bin/"{perl,find}
+}
+old_place() { # folder — another installation's backups, with a hidden file and an awkward name
+  mkdir -p "$1"/{daily,weekly,files,navigator}
+  printf '%s\n' "$FOREIGN_ID" >"$1/.lesson3-installation"
+  printf 'old daily' >"$1/daily/lesson3-20200101T000000Z.dump.age"
+  printf 'old weekly' >"$1/weekly/lesson3-20200101T000000Z-weekly.dump.age"
+  printf 'old pool' >"$1/files/$ORPHAN.age"
+  printf 'other keys' >"$1/files/.recipients"
+  printf 'old marks' >"$1/navigator/navigator-20200101T000000Z.tar.gz.age"
+  printf 'old key' >"$1/school-recovery-key.age"
+  printf 'hidden' >"$1/.staged"
+  printf 'kept too' >"$1/a name with "$'\n'"a line break"
+}
+tree() { (cd "$1" && /usr/bin/find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) 2>&1; }
+top() { ls -A "$1" | LC_ALL=C sort | paste -sd' ' -; }
+run_backup_db() { # backup-db.sh arguments
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    BACKUP_DISK_DIR="$DISK" BACKUP_RCLONE_REMOTE="${MOVE_REMOTE-$USB}" BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL=age1school \
+    LOCK_HELD="${LOCK_HELD:-0}" FAIL_RENAME="${FAIL_RENAME:-}" FAIL_FIND="${FAIL_FIND:-0}" \
+    timeout 60 bash "$BACKUP" "$@" >"$SANDBOX/output" 2>&1
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+}
+last_reason() { jq -r '.lastAttempt.reason // "none"' "$SANDBOX/repo/out/ops/backup/$1/daily.json"; }
+
+prepare_move
+old_place "$DISK"; old_place "$USB"; : >"$USB/.lesson3-backup-volume"
+printf 'this school key' >"$DISK/school-recovery-key.age"
+before_disk="$(tree "$DISK")"; before_usb="$(tree "$USB")"
+run_backup_db
+check 'before a move: both places are refused for their marker' 'expected the marker reason on both' \
+  "$([[ $EXIT -ne 0 && "$(last_reason disk)" == *'belongs to another installation (its ID'* && "$(last_reason usb)" == *'belongs to another installation (its ID'* ]] && echo 0 || echo 1)"
+run_backup_db --move-old usb
+check 'move, USB: every file is in the dated folder on the same drive' 'expected exit 0 and the same files' \
+  "$([[ $EXIT == 0 && "$(tree "$USB-old-$TODAY")" == "$before_usb" && "$(top "$SANDBOX/usb")" == "lesson3-backups lesson3-backups-old-$TODAY" ]] && echo 0 || echo 1)"
+check "move, USB: the drive keeps its sentinel and gets this server's locked key" 'expected only those two' \
+  "$([[ "$(top "$USB")" == '.lesson3-backup-volume school-recovery-key.age' && "$(cat "$USB/school-recovery-key.age")" == 'this school key' ]] && echo 0 || echo 1)"
+check 'move, USB: the disk is not touched' 'expected the same disk' "$(ok test "$(tree "$DISK")" = "$before_disk")"
+run_backup_db --move-old disk
+check 'move, disk: every file is in the dated folder beside it' 'expected exit 0 and the same files' \
+  "$([[ $EXIT == 0 && "$(tree "$DISK-old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
+check 'move, disk: the place is empty but for the locked key' 'expected only the key' "$(ok test "$(top "$DISK")" = school-recovery-key.age)"
+check 'move: the records no longer speak of the moved backups or the refusal' 'expected empty records' \
+  "$(jq -es 'length == 2 and all(.version == 2 and .lastSuccess == null and .lastAttempt == null and .history == [])' \
+    "$SANDBOX/repo/out/ops/backup/"{disk,usb}/daily.json >/dev/null && echo 0 || echo 1)"
+check 'move: nothing is dumped, copied or deleted by rclone' 'expected no such call' \
+  "$([[ "$CALLS" != *pg_dump* && "$CALLS" != *'rclone copy'* && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
+run_backup_db
+check 'after a move: the next backup marks both places for this installation' 'expected success and this ID' \
+  "$([[ $EXIT == 0 && "$(cat "$DISK/.lesson3-installation" "$USB/.lesson3-installation")" == "$THIS_ID"$'\n'"$THIS_ID" &&
+    $(archive_names "$DISK/daily" | wc -l) == 1 && $(archive_names "$USB/daily" | wc -l) == 1 ]] && echo 0 || echo 1)"
+check 'after a move: the next backup leaves the old ones alone' 'expected the same files' \
+  "$([[ "$(tree "$DISK-old-$TODAY")" == "$before_disk" && "$(tree "$USB-old-$TODAY")" == "$before_usb" ]] && echo 0 || echo 1)"
+printf '%s\n' "$FOREIGN_ID" >"$DISK/.lesson3-installation"
+run_backup_db --move-old disk
+check 'move: a second one on the same day gets its own folder' 'expected -2, and the first one unchanged' \
+  "$([[ $EXIT == 0 && "$(cat "$DISK-old-$TODAY-2/.lesson3-installation")" == "$FOREIGN_ID" && "$(tree "$DISK-old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
+
+# On a school image the folder above is /var/lib, where the backup login cannot write.
+prepare_move
+DISK="$SANDBOX/lib/lesson3-backups"
+old_place "$DISK"; chmod 0555 "$SANDBOX/lib"; before_disk="$(tree "$DISK")"
+MOVE_REMOTE='' run_backup_db --move-old disk
+check 'move, folder above not writable: every file is in a dated folder inside' 'expected exit 0 and the same files' \
+  "$([[ $EXIT == 0 && "$(tree "$DISK/old-$TODAY")" == "$before_disk" && "$(top "$DISK")" == "old-$TODAY school-recovery-key.age" ]] && echo 0 || echo 1)"
+MOVE_REMOTE='' run_backup_db
+check 'move, folder above not writable: the next backup uses the place and leaves the old ones' 'expected success' \
+  "$([[ $EXIT == 0 && "$(cat "$DISK/.lesson3-installation")" == "$THIS_ID" && "$(tree "$DISK/old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
+printf '%s\n' "$FOREIGN_ID" >"$DISK/.lesson3-installation"
+MOVE_REMOTE='' run_backup_db --move-old disk
+check 'move, folder above not writable: an earlier folder stays where it is' 'expected two folders side by side' \
+  "$([[ $EXIT == 0 && "$(top "$DISK")" == "old-$TODAY old-$TODAY-2 school-recovery-key.age" && "$(tree "$DISK/old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
+chmod 0755 "$SANDBOX/lib"
+
+# Refused places: nothing may change.
+for marker in "$THIS_ID" 'not an installation ID' ''; do
+  prepare_move; old_place "$DISK"
+  if [[ -n "$marker" ]]; then printf '%s\n' "$marker" >"$DISK/.lesson3-installation"; else rm "$DISK/.lesson3-installation"; fi
+  before_disk="$(tree "$DISK")"
+  run_backup_db --move-old disk
+  check "move: refused with the marker '$marker'" 'expected 14, no change and no record' \
+    "$([[ $EXIT == 14 && "$(tree "$DISK")" == "$before_disk" && ! -e "$DISK-old-moving" && ! -e "$SANDBOX/repo/out/ops/backup/disk/daily.json" ]] && echo 0 || echo 1)"
+done
+prepare_move; old_place "$SANDBOX/cloud/backups"; before_cloud="$(tree "$SANDBOX/cloud")"
+for place in remote usb offsite ''; do
+  MOVE_REMOTE=drive:backups run_backup_db --move-old "$place"
+  check "move: an online place is refused (asked as '$place')" 'expected 14 and no rclone call' \
+    "$([[ $EXIT == 14 && "$CALLS" != *rclone* && "$(tree "$SANDBOX/cloud")" == "$before_cloud" ]] && echo 0 || echo 1)"
+done
+prepare_move; old_place "$DISK"; before_disk="$(tree "$DISK")"
+LOCK_HELD=1 run_backup_db --move-old disk
+check 'move: refused while a backup is running' 'expected 75 at once and no change' \
+  "$([[ $EXIT == 75 && "$(tree "$DISK")" == "$before_disk" && "$CALLS" != *'flock -w'* ]] && echo 0 || echo 1)"
+prepare_move; old_place "$USB"; before_usb="$(tree "$USB")"
+run_backup_db --move-old usb
+check 'move, USB: a folder without the drive sentinel is not touched' 'expected a failure and no change' \
+  "$([[ $EXIT == 1 && "$(tree "$USB")" == "$before_usb" ]] && echo 0 || echo 1)"
+: >"$USB/.lesson3-backup-volume"; run_backup_db; reason="$(last_reason usb)"
+mv "$USB" "$SANDBOX/away"
+run_backup_db --move-old usb
+check 'move, USB drive away: said so, and the refusal stays on record' 'expected 10 and the same reason' \
+  "$([[ $EXIT == 10 && "$reason" == *'belongs to another'* && "$(last_reason usb)" == "$reason" ]] && echo 0 || echo 1)"
+
+# Stopped half way: at one entry or another, at the marker, by an unreadable folder, by a name in the way.
+for fault in daily weekly .lesson3-installation find collision; do
+  prepare_move; old_place "$DISK"; before_disk="$(tree "$DISK")"
+  MOVE_REMOTE='' run_backup_db
+  FAIL_RENAME='' FAIL_FIND=0
+  case "$fault" in
+    find) FAIL_FIND=1 ;;
+    collision) mkdir "$DISK-old-moving"; printf 'in the way' >"$DISK-old-moving/.staged" ;;
+    *) FAIL_RENAME="$fault" ;;
+  esac
+  MOVE_REMOTE='' run_backup_db --move-old disk
+  FAIL_RENAME='' FAIL_FIND=0
+  check "move stopped by $fault: the place keeps its marker and its refusal" 'expected a failure and the refusal on record' \
+    "$([[ $EXIT == 1 && "$(cat "$DISK/.lesson3-installation")" == "$FOREIGN_ID" && ! -e "$DISK-old-$TODAY" && "$(last_reason disk)" == *'belongs to another'* ]] && echo 0 || echo 1)"
+  MOVE_REMOTE='' run_backup_db
+  check "move stopped by $fault: a backup still refuses the place" 'expected no new backup there' \
+    "$([[ $EXIT -ne 0 && -z "$(/usr/bin/find "$DISK" "$DISK-old-moving" -name 'lesson3-2026*' 2>/dev/null)" ]] && echo 0 || echo 1)"
+  if [[ "$fault" == collision ]]; then
+    check 'move stopped by collision: the file in the way is not replaced' 'expected both' \
+      "$([[ "$(cat "$DISK-old-moving/.staged")" == 'in the way' && "$(cat "$DISK/.staged")" == hidden ]] && echo 0 || echo 1)"
+    rm "$DISK-old-moving/.staged"
+  fi
+  MOVE_REMOTE='' run_backup_db --move-old disk
+  check "move stopped by $fault: the next try finishes in one folder" 'expected every file together' \
+    "$([[ $EXIT == 0 && "$(tree "$DISK-old-$TODAY")" == "$before_disk" && ! -e "$DISK-old-moving" ]] && echo 0 || echo 1)"
+done
+# Power lost after the marker moved, before the folder got its date: complete, and never mixed with a later set.
+prepare_move; old_place "$DISK-old-moving"; before_disk="$(tree "$DISK-old-moving")"
+old_place "$DISK"; printf 'a later set' >"$DISK/daily/later"; later="$(tree "$DISK")"
+MOVE_REMOTE='' run_backup_db --move-old disk
+check 'move: the folder of an earlier move that only missed its date stays a set of its own' 'expected two sets' \
+  "$([[ $EXIT == 0 && "$(tree "$DISK-old-$TODAY")" == "$before_disk" && "$(tree "$DISK-old-$TODAY-2")" == "$later" ]] && echo 0 || echo 1)"
+
 echo
 printf 'backup status: %d passed, %d failed\n' "$pass" "$fail"
 [[ "$fail" -eq 0 ]]

@@ -31,6 +31,8 @@ export interface StatusRow {
   setting?: string
   /** Under "More", last: the state-specific note. Timestamps show in local time. */
   detail?: string | Text
+  /** A button for this row, under the status text. */
+  action?: React.ReactNode
 }
 
 /** Problems first: danger, then warning. Everything else keeps its order. */
@@ -66,6 +68,7 @@ export function StatusTable({
               <span className="status-table__value" data-status={row.tone}>
                 <TimedText text={row.value} />
               </span>
+              {row.action}
               {(row.description || row.setting || row.detail) && (
                 <details className="status-table__more">
                   <summary>More</summary>

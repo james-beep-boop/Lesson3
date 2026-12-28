@@ -97,6 +97,11 @@ export type BackupRecentResponse = {
   offsiteReply?: { id: string; result: OffsiteJobResult }
 }
 
+/** Moves another installation's backups aside (#1384). Never an online place. Not a recorded job. */
+export type MoveOldJobRequest = { job: 'move-old'; place: 'disk' | 'usb' }
+export type MoveOldJobResult =
+  'moved' | 'not-another' | 'drive-missing' | 'move-failed' | 'refused' | 'busy' | 'unavailable'
+
 export type BackupJobRequest =
   StandardBackupJobRequest | RestoreJobRequest | OffsiteJobRequest | { job: 'status' }
 export type RestoreJobResult =
@@ -125,6 +130,7 @@ export type RestoreActor = { runId: string; actorId: number; actorHex: string }
 export type HostBackupRequest =
   | StandardBackupJobRequest
   | OffsiteJobRequest
+  | MoveOldJobRequest
   | { job: 'status' }
   | (RestoreJobRequest & RestoreActor)
 
@@ -260,6 +266,8 @@ export function backupJobFrame(request: HostBackupRequest): string {
       return `setup ${request.drive}\n${request.password}\n${request.typed}\n`
     case 'set-time':
       return `set-time ${request.time}\n`
+    case 'move-old':
+      return `move-old ${request.place}\n`
     default:
       return `${request.job}\n`
   }
