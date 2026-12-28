@@ -1138,17 +1138,46 @@ describe('ARES releases with locked confirmation', () => {
     setId: 'set',
     release: { id: releaseId, date },
   })
-  const upload = async (files: IngestItem[]) => {
+  const upload = async (files: IngestItem[], uploaderId?: number) => {
     const checked = await checkPlanUpload({ payload }, files)
     const confirmOfficial = confirmationRequired(checked.official)
       ? planCheckToken(checked)
       : undefined
     const written = checked.prepared.length
-      ? await writePrepared(payload, checked.prepared, { confirmOfficial })
+      ? await writePrepared(payload, checked.prepared, { confirmOfficial, uploaderId })
       : { bundles: [], created: [] }
     return { ...checked, ...written }
   }
   const plan = (id: number) => payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
+  it('records the uploader for a new plan', async () => {
+    const uploader = await createUserVerified(payload, {
+      name: `${MARK}Uploader attribution`,
+      email: `${MARK.toLowerCase()}attribution@example.com`,
+      password: 'test1234',
+      roles: ['siteAdmin'],
+    })
+    const created = await upload(
+      [releaseItem('97.upload-attribution', 'A', 'Nov', '2026-11-14')],
+      uploader.id,
+    )
+    expect(created.bundles[0]).toMatchObject({ action: 'created', official: true })
+    expect(relId((await plan(created.bundles[0].id)).officialChangedBy)).toBe(uploader.id)
+  })
+  it('records the uploader when an upload moves the Official', async () => {
+    const first = await upload([releaseItem('97.upload-move', 'A', 'Nov', '2026-11-14')])
+    const uploader = await createUserVerified(payload, {
+      name: `${MARK}Moving uploader`,
+      email: `${MARK.toLowerCase()}moving-uploader@example.com`,
+      password: 'test1234',
+      roles: ['siteAdmin'],
+    })
+    const moved = await upload(
+      [releaseItem('97.upload-move', 'B', 'Dec', '2026-12-02')],
+      uploader.id,
+    )
+    expect(moved.bundles[0]).toMatchObject({ outcome: 'officialMoved', official: true })
+    expect(relId((await plan(first.bundles[0].id)).officialChangedBy)).toBe(uploader.id)
+  })
   it.each(['replace', 'add-version'] as const)(
     'imports a third release with %s while keeping the teacher’s saved version intact',
     async (planUpdate) => {
@@ -1322,9 +1351,21 @@ describe('ARES releases with locked confirmation', () => {
       } as never,
     })
     await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: teacher.id } })
-    const next = await upload([releaseItem('97.405', 'B', 'Dec', '2026-12-02')])
+    // Model an earlier upload whose post-commit uploader write was missed. The next upload adds a
+    // version but keeps the existing Official, so it must not claim authorship of that older move.
+    await drizzleOf(payload).execute(sql`
+      UPDATE lesson_plans SET official_change_source = 'upload', official_changed_by_id = NULL
+      WHERE id = ${id}`)
+    const uploader = await createUserVerified(payload, {
+      name: `${MARK}Second uploader`,
+      email: `${MARK.toLowerCase()}second-uploader@example.com`,
+      password: 'test1234',
+      roles: ['siteAdmin'],
+    })
+    const next = await upload([releaseItem('97.405', 'B', 'Dec', '2026-12-02')], uploader.id)
     expect(next.bundles[0]).toMatchObject({ official: false, outcome: 'officialKept' })
     expect(await officialOf(id)).toBe(teacher.id)
+    expect((await plan(id)).officialChangedBy).toBeNull()
     const newRelease = (
       await payload.find({
         collection: 'lesson-bundle-versions',

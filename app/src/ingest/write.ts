@@ -441,7 +441,9 @@ export async function writePrepared(
     }
     await recordUploaderAfterCommit(
       req,
-      results.map(({ id }) => id),
+      results
+        .filter(({ action, outcome }) => action === 'created' || outcome === 'officialMoved')
+        .map(({ id }) => id),
       upload?.uploaderId,
     )
     if (!transaction) await commitTransaction(req)
