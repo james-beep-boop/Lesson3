@@ -34,6 +34,10 @@ export async function readFeaturesSettings(
         updatedAt: true,
         gettingStarted: true,
         setupFinishedAt: true,
+        setupMaterialsJobId: true,
+        setupMaterialsSkipped: true,
+        setupPreparation: true,
+        setupTeachersAdded: true,
       },
     })
   } catch (err) {

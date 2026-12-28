@@ -1,6 +1,6 @@
 'use client'
 
-import { PRODUCT_NAME } from '@/lib/productName'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import PageHeader from '@/components/PageHeader'
@@ -11,7 +11,9 @@ import { BackupSetup } from '@/components/Manage/BackupSetup'
 import { ImportCleanupWarnings } from '@/components/Manage/ImportCleanupWarnings'
 import { OffsiteBackup } from '@/components/Manage/OffsiteBackup'
 import { PhoneVersionCheck } from '@/components/Manage/PhoneVersionCheck'
+import { SetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
+import { useSetupStatusPolling } from '@/components/Manage/useSetupStatusPolling'
 import PasswordInput from '@/components/PasswordInput'
 import { MAX_ARES_DIRECT_BYTES, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
 import {
@@ -89,6 +91,7 @@ export function SetupSteps({
   /** This server's release version (`1.20`), for an Offline school's phone check (issue 900). */
   appVersion?: string
 }) {
+  const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
   const [step, setStep] = useState(
     initialStatus.finished
@@ -109,6 +112,15 @@ export function SetupSteps({
   const [downloadPercent, setDownloadPercent] = useState<number>()
   const [downloadNote, setDownloadNote] = useState('')
   const [error, setError] = useState('')
+  const [refreshStatus, setRefreshStatus] = useState(false)
+  const statusUnavailable = useSetupStatusPolling(
+    status,
+    (next) => {
+      setStatus(next)
+      setRefreshStatus(false)
+    },
+    refreshStatus,
+  )
 
   useEffect(() => {
     if (step !== 2 || review) return
@@ -126,22 +138,6 @@ export function SetupSteps({
       active = false
     }
   }, [phone, review, step])
-
-  useEffect(() => {
-    if (status.state !== 'importing' && status.state !== 'preparing') return
-    let active = true
-    const timer = window.setInterval(() => {
-      void fetch('/api/setup', { cache: 'no-store' })
-        .then(async (response) => {
-          if (active && response.ok) setStatus((await response.json()) as SetupStatus)
-        })
-        .catch(() => {})
-    }, 3000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [status.state])
 
   async function run(work: () => Promise<void>) {
     setBusy(true)
@@ -284,6 +280,22 @@ export function SetupSteps({
       {error && <p role="alert">{error}</p>}
       <ImportCleanupWarnings
         warnings={'cleanupWarnings' in status ? status.cleanupWarnings : undefined}
+      />
+      {step === 5 && <h2>School setup is done</h2>}
+      <SetupMaterialsProgress
+        status={status}
+        unavailable={statusUnavailable}
+        showReady={step === 5}
+        onRetryImport={
+          step === 2
+            ? undefined
+            : () => {
+                setConfirm(false)
+                setReview(undefined)
+                setPhone(undefined)
+                move(2)
+              }
+        }
       />
       {step === 2 && !confirm && (
         <>
@@ -456,6 +468,7 @@ export function SetupSteps({
                   await post('skip-materials')
                   setStatus({ ...status, skipped: true })
                   move(3)
+                  router.refresh()
                 })
               }
             >
@@ -561,6 +574,8 @@ export function SetupSteps({
                 await post('use', { selected: chosen, phone, token: review.token, password })
                 setStatus({ ...status, state: 'importing', skipped: false })
                 move(3)
+                // Refresh the router cache so Back to Manage sees the job just queued.
+                router.refresh()
               })
             }}
           >
@@ -639,8 +654,7 @@ export function SetupSteps({
               onClick={() =>
                 void run(async () => {
                   await post('finish')
-                  const response = await fetch('/api/setup', { cache: 'no-store' })
-                  if (response.ok) setStatus((await response.json()) as SetupStatus)
+                  setRefreshStatus(true)
                   move(5)
                 })
               }
@@ -655,49 +669,6 @@ export function SetupSteps({
       )}
       {step === 5 && (
         <>
-          <h2>School setup is done</h2>
-          {!status.skipped && (
-            <section className={styles.card} aria-live="polite">
-              <h3>
-                {status.state === 'ready'
-                  ? 'Teaching materials ready'
-                  : 'Preparing teaching materials'}
-              </h3>
-              {status.state === 'importing' && (
-                <p>Importing the chosen files. You can use {PRODUCT_NAME} while this runs.</p>
-              )}
-              {status.state === 'preparing' && (
-                <>
-                  <progress
-                    aria-label="Teaching materials prepared"
-                    value={status.done}
-                    max={status.total}
-                  />
-                  <p>{status.progress}</p>
-                </>
-              )}
-              {status.state === 'importFailed' && (
-                <>
-                  <p>The import did not finish. Check the ZIPs and try again.</p>
-                  <button
-                    className={plain}
-                    type="button"
-                    onClick={() => {
-                      setConfirm(false)
-                      setReview(undefined)
-                      setPhone(undefined)
-                      move(2)
-                    }}
-                  >
-                    Check sources again
-                  </button>
-                </>
-              )}
-              {status.state === 'renderFailed' && (
-                <p>Some files could not be prepared. Try downloading them from Lessons.</p>
-              )}
-            </section>
-          )}
           <dl className={styles.card}>
             <dt>School</dt>
             <dd>{school ?? 'Not recorded'}</dd>

@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { ManageSetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
+import type { SetupProgress } from '@/ingest/schoolSetup/status'
+import { teachingMaterialsProgress } from '@/lib/setupProgress'
+
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: string }) => (
+    <a href={href}>{children}</a>
+  ),
+}))
+
+const base = { finished: true, skipped: false, teachers: 0, planCount: 1, deckCount: 0 }
+const importing = { ...base, state: 'importing' } satisfies SetupProgress
+const preparing = {
+  ...base,
+  state: 'preparing',
+  cleanupWarnings: undefined,
+  done: 13,
+  total: 844,
+  failedCount: 0,
+  preparationId: '1:2026-12-01T00:00:00Z',
+  progress: teachingMaterialsProgress(13, 844),
+} satisfies SetupProgress
+const stage1 = 'Step 1 of 2 — Importing teaching materials'
+const stage2 = 'Step 2 of 2 — Preparing files'
+const tick = (ms = 3000) => act(async () => vi.advanceTimersByTimeAsync(ms))
+
+let fetchStatus: ReturnType<typeof vi.fn<typeof fetch>>
+beforeEach(() => {
+  vi.useFakeTimers()
+  fetchStatus = vi.fn<typeof fetch>()
+  vi.stubGlobal('fetch', fetchStatus)
+})
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+it('shows an early failure alongside progress and polls until the final warning can be dismissed', async () => {
+  const mixed = { ...preparing, failedCount: 1 }
+  const failed = { ...mixed, state: 'renderFailed' } as const
+  fetchStatus
+    .mockResolvedValueOnce(Response.json(mixed))
+    .mockResolvedValueOnce(Response.json(failed))
+  const page = render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+  await tick()
+  expect(screen.getByText(/The server is still preparing other files/)).toBeTruthy()
+  expect(screen.getByRole('progressbar', { name: stage2 }).getAttribute('value')).toBe('13')
+  const dismiss = 'Dismiss warning on this browser'
+  expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
+  await tick()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: dismiss }))
+  expect(screen.queryByRole('heading', { name: 'Some files could not be prepared' })).toBeNull()
+  page.unmount()
+  const remounted = render(<ManageSetupMaterialsProgress initialStatus={failed} />)
+  expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
+  remounted.unmount()
+  render(
+    <ManageSetupMaterialsProgress
+      initialStatus={{ ...failed, preparationId: '2:2026-12-02T00:00:00Z' }}
+    />,
+  )
+  expect(screen.getByRole('button', { name: dismiss })).toBeTruthy()
+  await tick()
+  expect(fetchStatus).toHaveBeenCalledTimes(2)
+})
+
+it('shows each stage and removes the panel when the files are ready', async () => {
+  fetchStatus
+    .mockResolvedValueOnce(Response.json(preparing))
+    .mockResolvedValueOnce(Response.json({ ...base, state: 'ready' }))
+  render(<ManageSetupMaterialsProgress initialStatus={importing} />)
+  expect(screen.getByRole('progressbar', { name: stage1 }).hasAttribute('value')).toBe(false)
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: 'Open school setup' }).getAttribute('href')).toBe(
+    '/setup',
+  )
+  await tick()
+  const progress = screen.getByRole('progressbar', { name: stage2 })
+  expect(progress.getAttribute('value')).toBe('13')
+  expect(progress.getAttribute('max')).toBe('844')
+  expect(progress.getAttribute('aria-valuetext')).toBe(preparing.progress)
+  expect(screen.getByText(preparing.progress)).toBeTruthy()
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  await tick()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open school setup' })).toBeNull()
+  await tick()
+  expect(fetchStatus).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  [importing, 'importFailed', 'The import did not finish. Check the ZIPs and try again.'],
+  [preparing, 'renderFailed', 'Try downloading those files from Lessons.'],
+] as const)(
+  'keeps the %s failure visible and stops checking',
+  async (initialStatus, state, message) => {
+    fetchStatus.mockResolvedValueOnce(Response.json({ ...preparing, state }))
+    render(<ManageSetupMaterialsProgress initialStatus={initialStatus} />)
+    await tick()
+    expect(screen.getByText(message)).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Open school setup' }).getAttribute('href')).toBe(
+      '/setup',
+    )
+    await tick()
+    expect(fetchStatus).toHaveBeenCalledTimes(1)
+  },
+)
+
+it('keeps the last known stage after a failed check and aborts an outstanding check on unmount', async () => {
+  fetchStatus
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockImplementation(() => new Promise(() => {}))
+  const { unmount } = render(<ManageSetupMaterialsProgress initialStatus={importing} />)
+  await tick()
+  expect(screen.getByText('Couldn’t check the latest progress.')).toBeTruthy()
+  expect(screen.getByRole('progressbar', { name: stage1 })).toBeTruthy()
+  await tick()
+  await tick(9000)
+  expect(fetchStatus).toHaveBeenCalledTimes(2)
+  const signal = fetchStatus.mock.calls[1]?.[1]?.signal
+  expect(signal?.aborted).toBe(false)
+  unmount()
+  expect(signal?.aborted).toBe(true)
+  await tick()
+  expect(fetchStatus).toHaveBeenCalledTimes(2)
+})

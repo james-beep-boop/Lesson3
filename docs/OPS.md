@@ -124,8 +124,12 @@ in **Manage → School name and features**. Follow these steps.
    page in Classroom Navigator, and press **Connect to Content Manager**. **Manage → School name and
    features** then shows when the school key was made.
 
-Teaching materials may take one to three hours to prepare. You can use Content Manager while it
-works. The setup screen says **Teaching materials ready** when the preparation is done.
+You can use Content Manager while the server works. As a Site Administrator, look at the top of
+**Manage** to check the import. When the server starts preparing files, the box shows how many
+are done and the percentage. The box goes away when the files are ready. If you see a problem,
+read the message and choose **Open school setup**. If the import failed, check the ZIPs and try
+again. If some files could not be prepared, try downloading those files from **Lessons**.
+When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 To add more later, open **Manage → Upload lesson plans, presentations and documents**. On a phone,
 connect to the school Wi-Fi and choose the ZIP saved on the phone. To load a whole grade, choose

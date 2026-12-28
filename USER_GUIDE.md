@@ -752,15 +752,18 @@ server, the sign-in page shows **Set up this school**.
    To add them later from **Manage → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
    option is available. Choose **Finish setup**.
-6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
-   look for **Teaching materials ready** when they are done.
+6. **Done.** Check the school details and choose **Go to Manage**.
+
+You can use the site while the server works. As a Site Administrator, look at the top of **Manage**
+to see whether teaching materials are being imported or prepared. While files are being prepared,
+you can see how many are done and the percentage. The box goes away when the files are ready.
+If you see a problem, read the message and choose **Open school setup** to check again.
+If some files could not be prepared, try downloading them from **Lessons**.
+When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in
 Classroom Navigator, and choose **Connect to Content Manager**. Classroom Navigator can then show
 Official lessons and the staff list.
-
-Teaching materials may take one to three hours to prepare. You can use the site while the server
-works.
 
 **This server was set up before** means the server has records from a school set up on a different
 machine. For the same school, sign in as its Site administrator and choose **Keep everything**. For

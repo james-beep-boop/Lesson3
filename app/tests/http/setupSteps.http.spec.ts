@@ -87,6 +87,78 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
   ).toBe(409)
 })
 
+it('finishes tracking only the preparation jobs for this setup, including a failed file', async () => {
+  const { payload } = fx
+  const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+  const startedAt = new Date().toISOString()
+  const waitUntil = new Date(Date.now() + 60 * 60_000).toISOString()
+  const versionId = 2_000_000_001
+  const deckVersionId = 2_000_000_002
+  const jobs: number[] = []
+  try {
+    const failed = await payload.create({
+      collection: 'payload-jobs',
+      data: {
+        taskSlug: 'generateVersionArtifact',
+        input: { versionId, kind: 'pdf' },
+        waitUntil,
+        hasError: true,
+      },
+    })
+    jobs.push(failed.id)
+    const pending = await payload.create({
+      collection: 'payload-jobs',
+      data: { taskSlug: 'prewarmDeckArtifacts', input: { deckVersionId }, waitUntil },
+    })
+    jobs.push(pending.id)
+    await payload.updateGlobal({
+      slug: 'system-settings',
+      data: {
+        setupMaterialsSkipped: false,
+        setupPreparation: {
+          startedAt,
+          plans: [versionId],
+          decks: [deckVersionId],
+          jobIds: [failed.id, pending.id],
+        },
+      },
+    })
+    const status = async () => {
+      const response = await request('siteAdmin')
+      expect(response.status).toBe(200)
+      return response.json()
+    }
+    expect(await status()).toMatchObject({ state: 'preparing', done: 0, total: 2, failedCount: 1 })
+    const laterExport = await payload.create({
+      collection: 'payload-jobs',
+      data: { taskSlug: 'generateVersionArtifact', input: { versionId, kind: 'pdf' }, waitUntil },
+    })
+    jobs.push(laterExport.id)
+    await payload.update({
+      collection: 'payload-jobs',
+      id: pending.id,
+      data: { completedAt: new Date().toISOString() },
+    })
+    const final = { state: 'renderFailed', done: 1, total: 2, failedCount: 1 }
+    expect(await status()).toMatchObject(final)
+    expect(await payload.findGlobal({ slug: 'system-settings', depth: 0 })).toMatchObject({
+      setupPreparation: { completion: { at: expect.any(String), failedCount: 1 } },
+    })
+    await payload.delete({ collection: 'payload-jobs', id: failed.id })
+    jobs.shift()
+    expect(await status()).toMatchObject(final)
+  } finally {
+    await payload.updateGlobal({
+      slug: 'system-settings',
+      data: {
+        setupPreparation: original.setupPreparation ?? null,
+        setupMaterialsSkipped: original.setupMaterialsSkipped ?? false,
+      },
+    })
+    for (const id of jobs) await payload.delete({ collection: 'payload-jobs', id })
+  }
+})
+
 it('replaces stored materials by their document ID when a Site administrator uses a ZIP', async () => {
   const seed = setupReleaseFixture()
   const lessonPlan = {

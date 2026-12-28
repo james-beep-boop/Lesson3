@@ -137,7 +137,7 @@ it.each(['empty', 'importFailed', 'renderFailed'] as const)(
 )
 
 it('compares with the materials just imported on the setup page, not the date it opened with', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {
     const outside = stubFetch()
     const fetchMock = vi.mocked(fetch)
@@ -149,9 +149,8 @@ it('compares with the materials just imported on the setup page, not the date it
         : pageFetch(url, init),
     )
     renderSetup(false, { state: 'importing' } as SetupStatus, '1.21')
-    await act(async () => {
-      vi.advanceTimersByTime(3000)
-    })
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    vi.useRealTimers()
     fireEvent.click(screen.getByRole('button', { name: BUTTON }))
     expect(await screen.findByText('This server is up to date.')).toBeTruthy()
     expect(outside).toHaveBeenCalledTimes(1)

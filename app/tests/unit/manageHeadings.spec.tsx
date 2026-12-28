@@ -11,6 +11,13 @@ const waiting = vi.hoisted(() => ({
   accounts: [] as unknown[],
   teachers: [] as unknown[],
 }))
+const setup = vi.hoisted(() => ({
+  settings: null as { setupMaterialsJobId?: number; setupMaterialsSkipped?: boolean } | null,
+  readProgress: vi.fn(async () => ({
+    state: 'importing',
+    skipped: false,
+  })),
+}))
 const empty = vi.hoisted(() => (name: string) => ({ [name]: () => null }))
 
 vi.mock('@/lib/cleanupCandidates', () => ({
@@ -57,9 +64,10 @@ vi.mock('@/lib/emailOutcome', () => ({ readEmailOutcome: async () => null }))
 vi.mock('@/lib/backupStatus', () => ({ collectBackupStatus: async () => ({}) }))
 vi.mock('@/lib/updateJobs', () => ({ updateBrowserEnabled: () => true }))
 vi.mock('@/ingest/schoolSetup/installed', () => ({ newestMaterialsDate: async () => null }))
+vi.mock('@/ingest/schoolSetup/status', () => ({ readSetupProgress: setup.readProgress }))
 vi.mock('@/lib/identity/installationId', () => ({ readInstallationId: async () => null }))
 vi.mock('@/components/Manage/readFeaturesSettings', () => ({
-  readFeaturesSettings: async () => null,
+  readFeaturesSettings: async () => setup.settings,
 }))
 vi.mock('@/components/Manage/readClassroomKey', () => ({ readClassroomKey: async () => null }))
 // What is inside each box is tested with that box.
@@ -96,8 +104,7 @@ const siteAdmin = person(['siteAdmin'])
 const subjectAdmin = person([], [{ subjectGrade: 10, role: 'subjectAdmin' }])
 const teacherWithEditing = person([], [{ subjectGrade: 10, role: 'editor' }])
 
-/** Every heading, then the titles of the boxes directly under it. */
-async function layout(user: ReturnType<typeof person>) {
+async function renderManage(user: ReturnType<typeof person>) {
   render(
     await AdminDashboard({
       req: {
@@ -111,6 +118,11 @@ async function layout(user: ReturnType<typeof person>) {
       searchParams: {},
     }),
   )
+}
+
+/** Every heading, then the titles of the boxes directly under it. */
+async function layout(user: ReturnType<typeof person>) {
+  await renderManage(user)
   return screen
     .getAllByRole('heading', { level: 2 })
     .map((heading) => [
@@ -124,10 +136,39 @@ async function layout(user: ReturnType<typeof person>) {
 beforeEach(() => {
   waiting.accounts = []
   waiting.teachers = []
+  setup.settings = null
+  setup.readProgress.mockClear()
 })
 afterEach(cleanup)
 
 const documents = ['Lesson plans', 'Presentations']
+
+it.each([
+  ['Site Administrator', siteAdmin, true],
+  ['Subject Administrator', subjectAdmin, false],
+  ['Teacher with editing access', teacherWithEditing, false],
+] as const)(
+  'shows school import progress for a %s only with site access',
+  async (_, user, visible) => {
+    setup.settings = { setupMaterialsJobId: 17 }
+    await renderManage(user)
+    const progress = screen.queryByRole('progressbar', {
+      name: 'Step 1 of 2 — Importing teaching materials',
+    })
+    expect(Boolean(progress)).toBe(visible)
+    expect(setup.readProgress).toHaveBeenCalledTimes(visible ? 1 : 0)
+  },
+)
+
+it.each([{ setupMaterialsJobId: 17, setupMaterialsSkipped: true }, {}])(
+  'does not read progress for skipped or empty setup',
+  async (settings) => {
+    setup.settings = settings
+    await renderManage(siteAdmin)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(setup.readProgress).not.toHaveBeenCalled()
+  },
+)
 
 it('a Site administrator has all five headings', async () => {
   waiting.accounts = [{ id: 5 }]

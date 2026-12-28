@@ -10,6 +10,7 @@ import type { CleanupWarning } from '../aresUpload/types'
 import { sendReleaseMessages } from '../releaseMessages'
 import { reviewTeachingMaterials } from './review'
 import { chooseSources, incomingSources, readSetupZip, type SetupSource } from './sources'
+import { preparationJobs, type SetupPreparation } from './preparation'
 
 export const SETUP_MATERIALS_TASK = 'setupTeachingMaterials' as const
 
@@ -20,13 +21,6 @@ export type SetupImport = {
   review: string
   ticket: string
   phone?: { id: string; label: string }
-}
-
-type SetupPreparation = {
-  startedAt: string
-  plans: number[]
-  decks: number[]
-  cleanupWarnings?: CleanupWarning[]
 }
 
 export function setupZip(ticket: string) {
@@ -60,6 +54,7 @@ export async function prepareSetupFiles(
     await prewarmDeckArtifacts(req.payload, { versions: deckIds })
     preparation.plans = planIds
     preparation.decks = deckIds
+    preparation.jobIds = (await preparationJobs(req.payload, preparation)).map(({ id }) => id)
   } catch (err) {
     req.payload.logger.error({ err }, 'Could not prepare files after school setup')
   }

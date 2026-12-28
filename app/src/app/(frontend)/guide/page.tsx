@@ -1832,20 +1832,25 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <strong>Done.</strong> Check the school details and choose{' '}
-                      <strong>Go to Manage</strong>. If the server is preparing files, look for{' '}
-                      <strong>Teaching materials ready</strong> when they are done.
+                      <strong>Go to Manage</strong>.
                     </li>
                   </ol>
+                  <p>
+                    You can use the site while the server works. As a Site Administrator, look at
+                    the top of <strong>Manage</strong> to see whether teaching materials are being
+                    imported or prepared. While files are being prepared, you can see how many are
+                    done and the percentage. The box goes away when the files are ready. If you see
+                    a problem, read the message and choose <strong>Open school setup</strong> to
+                    check again. If some files could not be prepared, try downloading them from{' '}
+                    <strong>Lessons</strong>. When preparation has ended, choose{' '}
+                    <strong>Dismiss warning on this browser</strong> to close the warning.
+                  </p>
                   <p>
                     If the school uses {CLASSROOM_APP_NAME}, connect it next. Stay signed in, open
                     the admin page in {CLASSROOM_APP_NAME}, and choose{' '}
                     <em>Connect to {PRODUCT_NAME}</em>. This gives {CLASSROOM_APP_NAME} access to
                     the school’s staff list and Official versions. It uses the ARES lessons it
                     already has until it gets the update described under Make Official.
-                  </p>
-                  <p>
-                    Teaching materials may take one to three hours to prepare. You can use the site
-                    while the server works.
                   </p>
                   <p>
                     <strong>This server was set up before</strong> means the server has records from

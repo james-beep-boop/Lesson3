@@ -484,8 +484,11 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'teachers can use the site before files are ready',
-    claim:
-      'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',
+    claim: 'You can use the site while the server works.',
+  },
+  {
+    what: 'Manage shows the file count and percentage during preparation',
+    claim: 'While files are being prepared, you can see how many are done and the percentage.',
   },
   { what: 'the update has its own box', claim: 'Manage → Update Content Manager' },
   {
