@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import * as fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { en } from '@payloadcms/translations/languages/en'
@@ -7,9 +8,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { setupStepsEndpoints } from '../../src/endpoints/setupSteps'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { disks } from '../../src/ingest/aresUpload/freeSpace'
 import {
+  appendStagedPart,
   cancelAresUpload,
   checkTemporaryUpload,
+  stagedZipStatus,
+  startStagedZip,
   uploadById,
 } from '../../src/ingest/aresUpload/stagedZip'
 import { signSetup } from '../../src/ingest/aresUpload/tokens'
@@ -24,6 +29,10 @@ import { aresProperties, pdfDocument } from '../helpers/aresDocument'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 vi.mock('../../src/ingest/aresUpload/check', () => ({ checkAresUpload: vi.fn() }))
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>()
+  return { ...actual, copyFile: vi.fn(actual.copyFile) }
+})
 
 const owner = 1
 const user = { collection: 'users', id: owner, roles: ['siteAdmin'], _verified: true }
@@ -49,6 +58,7 @@ afterEach(async () => {
 function setup(changeOnLock = false) {
   let settings: Partial<SystemSetting> = {}
   let input: JobInput | undefined
+  let failed = false
   const writes = vi.fn()
   const lockedChecks = vi.fn()
   const execute = vi.fn(async () => ({ rows: [] }))
@@ -56,7 +66,8 @@ function setup(changeOnLock = false) {
   const payload = {
     secret: 'setup-snapshot-test',
     config: { i18n: { fallbackLanguage: 'en', supportedLanguages: { en } } },
-    findByID: async () => user,
+    findByID: async ({ collection }: { collection: string }) =>
+      collection === 'payload-jobs' ? { hasError: failed } : user,
     find: async () => ({ docs: [] }),
     findGlobal: async () => settings,
     updateGlobal: async ({ data }: { data: Partial<SystemSetting> }) => {
@@ -139,10 +150,19 @@ function setup(changeOnLock = false) {
     tx,
     post,
     queued: () => input!,
-    run: (jobInput = input!) =>
-      handler({ input: jobInput, req: { payload }, job: { id: 12 } } as Parameters<
-        typeof handler
-      >[0]),
+    clearConflict: () => {
+      changeOnLock = false
+    },
+    run: async (jobInput = input!) => {
+      try {
+        return await handler({ input: jobInput, req: { payload }, job: { id: 12 } } as Parameters<
+          typeof handler
+        >[0])
+      } catch (error) {
+        failed = true
+        throw error
+      }
+    },
   }
 }
 
@@ -152,6 +172,14 @@ async function stage(bytes: Buffer) {
     { files: [new File([new Uint8Array(bytes)], 'setup.zip')] },
     async (_zip, id) => id,
   )
+}
+
+async function stageInParts(bytes: Buffer) {
+  const file = new File([new Uint8Array(bytes)], 'setup.zip', { lastModified: 1000 })
+  vi.spyOn(disks, 'free').mockResolvedValue(Number.MAX_SAFE_INTEGER)
+  const id = await startStagedZip(owner, file.name, file.size, file.lastModified)
+  await appendStagedPart(owner, id, 0, file)
+  return { file, id }
 }
 
 const releaseZip = (plan = setupReleaseFixture().plan) =>
@@ -308,22 +336,78 @@ it('reads a document from the verified copy after the staged file has been repla
   await expect(snapshot.source.read()).rejects.toThrow('snapshot is closed')
 })
 
-it('rolls back if a live conflict changes after the worker takes its locks', async () => {
-  const { post, payload, run, lockedChecks, writes } = setup(true)
-  const { digest, close } = observeZips()
-  const phone = await stage(await releaseZip())
-  try {
-    expect((await post(await review(post, phone))).status).toBe(202)
-    await expect(run()).rejects.toThrow('Check the files again')
-    expect(lockedChecks).toHaveBeenCalledOnce()
-    expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
-    expect(writes).not.toHaveBeenCalled()
-    expect(digest).toHaveBeenCalledOnce()
-    expect(close).toHaveBeenCalledOnce()
-  } finally {
-    await cancelAresUpload(owner, phone).catch(() => {})
-  }
-})
+it.each(['ENOSPC', 'EMFILE', 'EIO'])(
+  'retries a preview after a temporary %s error',
+  async (code) => {
+    const { post } = setup()
+    const { id: phone, file } = await stageInParts(await releaseZip())
+    const error = Object.assign(new Error('Temporary ZIP read failure'), { code })
+    if (code === 'ENOSPC') vi.mocked(fs.copyFile).mockRejectedValueOnce(error)
+    else if (code === 'EMFILE') vi.spyOn(zipFile, 'openZipFile').mockRejectedValueOnce(error)
+    else {
+      const open = zipFile.openZipFile
+      vi.spyOn(zipFile, 'openZipFile').mockImplementationOnce(async (...args) => {
+        const zip = await open(...args)
+        return {
+          ...zip,
+          read: async (entry, limit) => {
+            if (entry.name === 'plan.json') throw Object.assign(error, { syscall: 'read' })
+            return zip.read(entry, limit)
+          },
+        }
+      })
+    }
+    try {
+      const request = { action: 'preview', phone, selected: [phone] }
+      const first = await post(request)
+      expect(await first.json()).toMatchObject({
+        sources: expect.arrayContaining([
+          expect.objectContaining({ id: phone, error: "This ZIP couldn't be read." }),
+        ]),
+      })
+      expect(stagedZipStatus(owner, null, file)).toMatchObject({ id: phone, received: file.size })
+      const second = await post(request)
+      const source = (await second.json()).sources.find(({ id }: { id: string }) => id === phone)
+      expect(source).toMatchObject({ counts: { plan: 1 } })
+      expect(source.error).toBeUndefined()
+    } finally {
+      await cancelAresUpload(owner, phone)
+    }
+  },
+)
+
+it.each(['a live conflict', 'a write error'])(
+  'keeps the upload available after %s rolls back the import',
+  async (failure) => {
+    const conflict = failure === 'a live conflict'
+    const { post, payload, run, lockedChecks, writes, clearConflict } = setup(conflict)
+    const { digest, close } = observeZips()
+    const { id: phone, file } = await stageInParts(await releaseZip())
+    try {
+      const previous = await review(post, phone)
+      expect((await post(previous)).status).toBe(202)
+      if (!conflict) writes.mockRejectedValueOnce(new Error('Write failed'))
+      await expect(run()).rejects.toThrow(conflict ? 'Check the files again' : 'Write failed')
+      expect(lockedChecks).toHaveBeenCalledOnce()
+      expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
+      expect(writes).toHaveBeenCalledTimes(conflict ? 0 : 1)
+      expect(digest).toHaveBeenCalledOnce()
+      expect(close).toHaveBeenCalledOnce()
+      expect(stagedZipStatus(owner, null, file)).toMatchObject({ id: phone, received: file.size })
+      clearConflict()
+      const next = await review(post, phone)
+      expect(next.token).not.toBe(previous.token)
+      await expect(post(previous)).rejects.toMatchObject({ status: 409 })
+      expect((await post(next)).status).toBe(202)
+      await run()
+      expect(digest).toHaveBeenCalledTimes(2)
+      expect(close).toHaveBeenCalledTimes(2)
+      expect(stagedZipStatus(owner, null, file)).toBeUndefined()
+    } finally {
+      await cancelAresUpload(owner, phone).catch(() => {})
+    }
+  },
+)
 
 it('keeps the reviewed snapshot available to retry if queueing fails', async () => {
   const { post, payload, run } = setup()

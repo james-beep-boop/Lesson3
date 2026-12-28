@@ -42,13 +42,21 @@ export async function readSetupZip(path: string, name: string) {
   }
 }
 
-export async function indexSetupZip(zip: ZipFile, name: string) {
+export async function indexSetupZip(zip: ZipFile, name: string, { failOnIoError = false } = {}) {
+  let ioError: Error | undefined
   const entries = zip.entries
     .filter((entry) => !isSystemJunkFile(entry.name))
     .map((entry) => ({
       path: entry.name,
       date: entry.date,
-      read: (max: number) => zip.read(entry, max),
+      read: async (max: number) => {
+        try {
+          return await zip.read(entry, max)
+        } catch (error) {
+          if (failOnIoError && error instanceof Error && 'syscall' in error) ioError = error
+          throw error
+        }
+      },
       readSaved: () => zip.readSaved(entry),
     }))
   const systemJunkSkipped = zip.entries.length - entries.length
@@ -62,6 +70,9 @@ export async function indexSetupZip(zip: ZipFile, name: string) {
   let jsonBytes = 0
   for (const entry of entries) {
     const file = await reader.readFile(entry, String(inputs.length + 1))
+    // The set reader reports entry errors as refusals. A filesystem failure must leave
+    // the private index retryable, even if other entries in the same ZIP can be read.
+    if (ioError) throw ioError
     inputs.push(file)
     if (file.manifest || file.error) continue
     const kind = (await recogniseFile(file)).match?.kind

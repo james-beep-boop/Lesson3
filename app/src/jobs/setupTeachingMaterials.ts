@@ -66,6 +66,7 @@ export const setupTeachingMaterialsTask: TaskConfig<{
     const snapshot = phone?.snapshot
       ? takeSetupSnapshot(ticket, owner, phone.id, phone.snapshot)
       : undefined
+    let installed = false
     try {
       const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
       if (settings.setupMaterialsJobId !== jobId) return { output: {} }
@@ -89,8 +90,9 @@ export const setupTeachingMaterialsTask: TaskConfig<{
       await reassertSiteAdmin(req)
       if (phone?.snapshot && !snapshot) throw new APIError(staleUpload, 409)
       await runSetupImport(req, selection, snapshot?.source ?? jobPhone(selection), save, jobId)
+      installed = true
     } finally {
-      if (snapshot) await snapshot.close()
+      if (snapshot) await snapshot.finish(installed)
       if (phone && !phone.snapshot)
         await rm(setupZip(selection.ticket), { force: true }).catch((err) => {
           payload.logger.error({ err }, 'Could not remove the temporary school setup ZIP')

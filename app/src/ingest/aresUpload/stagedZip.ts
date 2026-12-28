@@ -384,7 +384,8 @@ export async function withSetupZip<T>(
   if (!ready || upload.paths || upload.names.length !== 1 || !/\.zip$/i.test(name))
     throw new APIError('Choose one ZIP for school setup.', 400)
   lock(upload)
-  const snapshot = (upload.setupSnapshot ??= setupZipSnapshot(id, name, filePath(upload, 0)))
+  const newSnapshot = () => setupZipSnapshot(id, name, filePath(upload, 0))
+  const snapshot = (upload.setupSnapshot ??= newSnapshot())
   let ticket: string | undefined
   let queued = false
   try {
@@ -392,17 +393,23 @@ export async function withSetupZip<T>(
       source: snapshot.source,
       queue: (jobTicket) => {
         ticket = jobTicket
-        queueSetupSnapshot(ticket, owner, snapshot)
+        // Keep the original transfer locked for the job. A failed import can then be
+        // reviewed again from the same upload after the job closes its verified copy.
+        queueSetupSnapshot(ticket, owner, snapshot, async (installed) => {
+          if (installed) {
+            delete upload.setupSnapshot
+            await discard(upload)
+          } else {
+            upload.setupSnapshot = newSnapshot()
+            release(upload)
+          }
+        })
       },
     })
     queued = ticket !== undefined
     return result
   } finally {
-    if (queued) {
-      // The worker owns the detached copy. The staged transfer can go now.
-      delete upload.setupSnapshot
-      await discard(upload)
-    } else {
+    if (!queued) {
       if (ticket) forgetSetupSnapshot(ticket)
       release(upload)
     }
