@@ -1102,6 +1102,7 @@ function navigatorFailureWords(stage: NavigatorFailure['stage'], kind: BackupDes
  */
 function navigatorEvidence(
   destinations: DestinationEvidence[],
+  usbMaxAge: string | undefined,
   now: Date,
 ): {
   statements: BackupStatement[]
@@ -1119,18 +1120,21 @@ function navigatorEvidence(
   if (look.outcome === 'notInstalled') return { statements, technical }
 
   const warnings: { state: StatementState; text: Text }[] = []
+  const usbLimit = parseAgreement(usbMaxAge || '30d')
   const lastError = newest?.lastError?.replace(/\s+/g, ' ').trim()
   if (lastError)
     warnings.push({
       state: 'failed',
       text: [` ${CLASSROOM_APP_NAME}'s last backup failed: ${lastError.replace(/\.$/, '')}.`],
     })
-  if (newest?.createdAt && now.getTime() - Date.parse(newest.createdAt) > NAVIGATOR_MAX_AGE_MS)
+  const navigatorIsOld =
+    !!newest?.createdAt && now.getTime() - Date.parse(newest.createdAt) > NAVIGATOR_MAX_AGE_MS
+  if (navigatorIsOld)
     warnings.push({
       state: 'attention',
       text: [
         ` ${CLASSROOM_APP_NAME} has not made a backup since `,
-        { at: newest.createdAt, dayOnly: true },
+        { at: newest!.createdAt!, dayOnly: true },
         '. Leave the server on at lunchtime, or ask the ARES technician.',
       ],
     })
@@ -1139,6 +1143,12 @@ function navigatorEvidence(
     const { lastAttempt: attempt, lastSuccess: copy } = record
     if (attempt.outcome === 'notInstalled') continue
     const place = kind === 'disk' ? 'Disk' : 'USB'
+    const copyAgeLimit =
+      kind === 'disk' ? NAVIGATOR_MAX_AGE_MS : usbLimit.kind === 'set' ? usbLimit.ms : undefined
+    const copyIsOld =
+      !!copy &&
+      copyAgeLimit !== undefined &&
+      now.getTime() - Date.parse(copy.createdAt) > copyAgeLimit
     const problems = [
       ...(attempt.outcome === 'failure'
         ? [
@@ -1149,6 +1159,33 @@ function navigatorEvidence(
           ]
         : []),
       ...warnings,
+      ...(copyIsOld && !(kind === 'disk' && navigatorIsOld)
+        ? [
+            {
+              state: 'attention' as const,
+              text:
+                kind === 'disk'
+                  ? [
+                      ` The copy on the server disk is from `,
+                      { at: copy!.createdAt, dayOnly: true },
+                      `. ${ASK_TECHNICIAN}`,
+                    ]
+                  : [
+                      ` The copy on the USB drive is from `,
+                      { at: copy!.createdAt, dayOnly: true },
+                      '. Plug in the backup drive.',
+                    ],
+            },
+          ]
+        : []),
+      ...(kind === 'usb' && usbLimit.kind === 'invalid'
+        ? [
+            {
+              state: 'attention' as const,
+              text: [` The USB backup age limit is not understood. ${ASK_TECHNICIAN}`],
+            },
+          ]
+        : []),
     ]
     statements.push({
       key: `${kind}:navigator`,
@@ -1165,6 +1202,13 @@ function navigatorEvidence(
           ? [`${CLASSROOM_APP_NAME}: last copy `, { at: copy.completedAt }, '.']
           : [`${CLASSROOM_APP_NAME}: no copy yet.`]),
         ...problems.flatMap(({ text }) => text),
+        ...(kind === 'usb' && attempt.outcome === 'notConnected'
+          ? [
+              ` The USB drive was not connected at the last try, `,
+              { at: attempt.at, dayOnly: true },
+              '.',
+            ]
+          : []),
       ],
       detail: copy
         ? [`This copy holds ${CLASSROOM_APP_NAME}'s work up to `, { at: copy.createdAt }, '.']
@@ -1259,7 +1303,7 @@ function deriveDestinationBackupStatus(
     }
     technical.push(...result.technical.map((row) => ({ ...row, label: `${label}: ${row.label}` })))
   }
-  const navigator = navigatorEvidence(destinations, now)
+  const navigator = navigatorEvidence(destinations, settings.usbMaxAge, now)
   statements.push(...navigator.statements)
   technical.push(...navigator.technical)
   statements.push(

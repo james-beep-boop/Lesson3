@@ -178,6 +178,10 @@ The file holds learners' names and marks. It never goes to an online store.
 
 **Manage → Backups** shows a line for each place, such as "Classroom Navigator: last copy …". There is
 no line when Classroom Navigator is not on the server. If this copy fails, our own backup still counts.
+Each line checks the age of that place's own copy. A disk copy older than 2 days asks for the ARES
+technician. A USB copy older than `BACKUP_USB_MAX_AGE` (30 days by default) asks the operator to plug
+in the backup drive. A USB line also says when the drive was not connected at the last try; that alone
+does not make the copy overdue. The last-copy date stays visible in either case.
 
 | The line says | What to do |
 | --- | --- |
@@ -187,6 +191,9 @@ no line when Classroom Navigator is not on the server. If this copy fails, our o
 | Classroom Navigator's newest backup file is missing or damaged. | Wait for its next backup. If the line stays, check Classroom Navigator. |
 | Classroom Navigator's backup could not be copied. | Open **Technical details** on the same page and read the reason. The copy is saved only on a disk in this server or on a USB drive, never on a shared network folder. |
 | The server disk is nearly full, or the backup drive is nearly full. | Ask ARES at MarkK@AresEducation.org before you delete anything. |
+| The copy on the server disk is from … | Ask the ARES technician. The disk copy is older than 2 days. |
+| The copy on the USB drive is from … | Plug in the backup drive so a new copy can be saved there. |
+| The USB drive was not connected at the last try, … | This can be normal while the drive is stored away. Check the copy date on the same line. |
 
 **To let the backup read Classroom Navigator's files,** run the services script once more, from the
 installation folder. Use the login that owns the backups:

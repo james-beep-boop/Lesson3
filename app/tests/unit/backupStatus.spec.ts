@@ -962,6 +962,12 @@ describe('reading the records', () => {
   describe("the copy of Classroom Navigator's backup", () => {
     const FILE = 'navigator-20261021T100000Z.tar.gz.age'
     const copied = { completedAt: hoursAgo(1), filename: FILE, createdAt: hoursAgo(2) }
+    const copyMadeAt = (createdAt: string) => ({
+      ...copied,
+      createdAt,
+      sizeBytes: 143_654_912,
+      destination: '/srv/backups',
+    })
     const navigator = (over: Record<string, unknown> = {}) => ({
       version: 1,
       stream: 'navigator',
@@ -1059,11 +1065,73 @@ describe('reading the records', () => {
 
     it('uses the newest look for a USB drive that has been away', async () => {
       const usb = navigator({
+        lastSuccess: copyMadeAt(daysAgo(9)),
         lastAttempt: { seq: 1, at: daysAgo(5), outcome: 'success' },
-        newest: { createdAt: daysAgo(9), lastError: 'old trouble' },
+        newest: { createdAt: hoursAgo(2), lastError: null },
       })
       const { shown } = await lines({ disk: navigator(), usb })
       expect(shown.map(({ state }) => state)).toEqual(['ok', 'ok'])
+    })
+
+    it('judges the USB copy by its own age and explains a disconnected last try', async () => {
+      const usb = navigator({
+        lastSuccess: copyMadeAt(daysAgo(31)),
+        lastAttempt: { seq: 3, at: daysAgo(1), outcome: 'notConnected' },
+        newest: { createdAt: hoursAgo(2), lastError: null },
+      })
+      const { shown } = await lines({ disk: navigator(), usb })
+      expect(shown[0].state).toBe('ok')
+      expect(shown[1].state).toBe('attention')
+      expect(flat(shown[1])).toContain('Plug in the backup drive')
+      expect(flat(shown[1])).toContain('USB drive was not connected at the last try')
+      expect(shown[1].value).toContainEqual({ at: copied.completedAt })
+    })
+
+    it('keeps a recent USB copy healthy when the drive was away', async () => {
+      const usb = navigator({
+        lastSuccess: copyMadeAt(daysAgo(3)),
+        lastAttempt: { seq: 3, at: daysAgo(1), outcome: 'notConnected' },
+        newest: { createdAt: hoursAgo(2), lastError: null },
+      })
+      const { shown } = await lines({ usb })
+      expect(shown[0].state).toBe('ok')
+      expect(flat(shown[0])).toContain('USB drive was not connected at the last try')
+    })
+
+    it('uses BACKUP_USB_MAX_AGE for the USB copy age', async () => {
+      vi.stubEnv('BACKUP_USB_MAX_AGE', '7d')
+      const usb = navigator({
+        lastSuccess: copyMadeAt(daysAgo(8)),
+        newest: { createdAt: hoursAgo(2), lastError: null },
+      })
+      expect((await lines({ usb })).shown[0].state).toBe('attention')
+    })
+
+    it('warns when only the disk copy is old, and avoids repeating Navigator own-age warning', async () => {
+      const disk = navigator({
+        lastSuccess: copyMadeAt(daysAgo(3)),
+        newest: { createdAt: hoursAgo(2), lastError: null },
+      })
+      const { shown } = await lines({ disk })
+      expect(shown[0].state).toBe('attention')
+      expect(flat(shown[0])).toContain('copy on the server disk is from')
+
+      const noRecentNavigatorBackup = navigator({
+        lastSuccess: copyMadeAt(daysAgo(3)),
+        newest: { createdAt: daysAgo(3), lastError: null },
+      })
+      const duplicate = (await lines({ disk: noRecentNavigatorBackup })).shown[0]
+      expect(flat(duplicate)).toContain('Classroom Navigator has not made a backup since')
+      expect(flat(duplicate)).not.toContain('copy on the server disk is from')
+    })
+
+    it('keeps a USB failure visible beside a fresh disk copy', async () => {
+      const usb = navigator({
+        lastAttempt: { seq: 3, outcome: 'failure', ...failure('destination') },
+        newest: { createdAt: hoursAgo(2), lastError: null },
+      })
+      const { shown } = await lines({ disk: navigator(), usb })
+      expect(shown.map(({ state }) => state)).toEqual(['ok', 'failed'])
     })
 
     it('believes the last look when both ended in the same second', async () => {
@@ -1091,7 +1159,10 @@ describe('reading the records', () => {
       const { shown } = await lines({ usb: navigator({ lastAttempt, lastSuccess: null }) })
       expect(shown[0]).toMatchObject({
         state: 'unknown',
-        value: ['Classroom Navigator: no copy yet.'],
+        value: expect.arrayContaining([
+          'Classroom Navigator: no copy yet.',
+          expect.stringContaining('not connected at the last try'),
+        ]),
       })
     })
 
