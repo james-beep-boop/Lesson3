@@ -160,8 +160,15 @@ function setupFixture(deckIds: number[] = [2, 3]) {
         return { docs: docs.slice(0, limit) }
       }
       const ids = where?.id && 'in' in where.id ? where.id.in : undefined
+      const official = where?.officialVersion
       return {
-        docs: records[collection].filter(({ id }) => !Array.isArray(ids) || ids.includes(id)),
+        docs: records[collection].filter((row) => {
+          if (Array.isArray(ids) && !ids.includes(row.id)) return false
+          if (!official || !('officialVersion' in row)) return true
+          if ('in' in official && Array.isArray(official.in))
+            return official.in.includes(row.officialVersion)
+          return row.officialVersion != null
+        }),
       }
     },
   )
@@ -331,6 +338,25 @@ it('logs a job-list read failure separately and uses the cache result after queu
     { err },
     'Could not read preparation jobs after school setup',
   )
+})
+
+it('retries a failed job-list read when files are missing and preparation may still be running', async () => {
+  const { jobs, readJobs, setPrep, poll, writeCompletion, runDeck } = setupFixture([2])
+  jobs.push({ id: 21, task: 'prewarmDeckArtifacts', input: { deckVersionId: 2 } })
+  await cachePlan()
+  setPrep({ plans: [51], decks: [2], startedAt, jobIds: [21] })
+  readJobs.mockImplementationOnce(() => {
+    throw new Error('job scan failed')
+  })
+  expect(await poll()).toMatchObject({
+    state: 'preparing',
+    progress: 'Checking prepared items.',
+    done: undefined,
+  })
+  expect(writeCompletion).not.toHaveBeenCalled()
+  expect(await poll()).toMatchObject({ state: 'preparing', done: 1, total: 2 })
+  await runDeck(jobs[0])
+  expect(await poll()).toMatchObject({ state: 'ready', done: 2, notPreparedCount: 0 })
 })
 
 it('warns when preparation cannot save its targets before queueing', async () => {
@@ -523,6 +549,44 @@ it('counts five removed files across five visible items and refreshes the warnin
   expect(await poll()).toMatchObject(ready)
   expect(disk).toHaveBeenCalledTimes(10)
 })
+
+it.each(['replaced', 'deleted'] as const)(
+  'clears a warning when its saved plan version and presentations have been %s',
+  async (change) => {
+    const { records, setPrep, poll } = setupFixture([2, 3])
+    setPrep({ plans: [51], decks: [2, 3], startedAt, jobIds: [] })
+    expect(await poll()).toMatchObject({ state: 'partlyReady', total: 3, notPreparedCount: 3 })
+
+    if (change === 'replaced') {
+      records['lesson-plans'][0].officialVersion = 60
+      records['lesson-bundle-versions'].push({ ...records['lesson-bundle-versions'][0], id: 60 })
+      records.decks[0].officialVersion = 20
+      records['deck-versions'].push({ ...records['deck-versions'][0], id: 20 })
+      const { pptxKey, pdfKey } = deckArtifactKeys({
+        versionId: 3,
+        planVersionId: 60,
+        lessonNumber: 1,
+        pictures: [],
+      })
+      await putArtifact(pptxKey, Buffer.from('PowerPoint'))
+      await putArtifact(pdfKey, Buffer.from('PDF'))
+    } else {
+      // The saved plan and one presentation are gone. The other presentation has no parent plan.
+      records['lesson-plans'].pop()
+      records['lesson-bundle-versions'].pop()
+      records.decks.shift()
+      records['deck-versions'].shift()
+    }
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + SETUP_RECHECK_MS + 1000)
+    const remaining = change === 'replaced' ? 1 : 0
+    expect(await poll()).toMatchObject({
+      state: 'ready',
+      total: remaining,
+      notPreparedCount: 0,
+      done: remaining,
+    })
+  },
+)
 
 it.each(lessons)('%s: setup checks the same pictures as findDeckArt', async (_name, lesson) => {
   const { req, records, setPrep, poll } = setupFixture([2])

@@ -42,29 +42,29 @@ async function readPictures(payload: Payload, keys: DeckArtKey[]) {
   return docs
 }
 
-async function readPlanInputs(payload: Payload, planIds: number[] = [], includeDecks = true) {
-  const { docs: plans } = includeDecks
-    ? await payload.find({
-        collection: 'lesson-plans',
-        where: { officialVersion: { exists: true } },
-        select: { officialVersion: true },
-        ...read,
-      })
-    : { docs: [] }
+async function readPlanInputs(payload: Payload, planIds?: number[]) {
+  const { docs: plans } = await payload.find({
+    collection: 'lesson-plans',
+    where: { officialVersion: planIds ? { in: planIds } : { exists: true } },
+    select: { officialVersion: true },
+    ...read,
+  })
   const officialByPlan = new Map(
     plans.map(({ id, officialVersion }) => [id, relId(officialVersion)]),
   )
   const officialIds = distinctIds([...officialByPlan.values()])
-  const { docs: planVersions } = await payload.find({
-    collection: 'lesson-bundle-versions',
-    where: { id: { in: [...new Set([...planIds, ...officialIds])] } },
-    select: {
-      meta: { unitId: true, documents: true, substrand_id: true },
-      ...lessonAttachmentSelect,
-      ...noAssessment,
-    },
-    ...read,
-  })
+  const { docs: planVersions } = officialIds.length
+    ? await payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { id: { in: officialIds } },
+        select: {
+          meta: { unitId: true, documents: true, substrand_id: true },
+          ...lessonAttachmentSelect,
+          ...noAssessment,
+        },
+        ...read,
+      })
+    : { docs: [] }
   const planByVersion = new Map(planVersions.map((version) => [version.id, version]))
   const attached = (deck: Pick<Deck, keyof typeof deckAttachment>) => {
     const planId = relId(deck.lessonPlan)
@@ -97,17 +97,22 @@ export async function readPreparationTargets(payload: Payload) {
 
 /** Check the files teachers would open, without rendering anything. */
 export async function checkPreparedItems(payload: Payload, planIds: number[], deckIds: number[]) {
-  let total = planIds.length + deckIds.length
-  if (!total) return { total, notPreparedCount: 0 }
-  const { planByVersion, attached } = await readPlanInputs(payload, planIds, deckIds.length > 0)
+  if (!planIds.length && !deckIds.length) return { total: 0, notPreparedCount: 0 }
+  const { planByVersion, attached } = await readPlanInputs(
+    payload,
+    deckIds.length ? undefined : planIds,
+  )
+  // The saved targets describe what setup queued. Only versions still Official count as missing.
+  const plans = planIds
+    .map((id) => planByVersion.get(id))
+    .filter((version) => version !== undefined)
 
+  let total = plans.length
   let prepared = 0
-  for (let i = 0; i < planIds.length; i += BATCH_SIZE) {
+  for (let i = 0; i < plans.length; i += BATCH_SIZE) {
     const results = await Promise.all(
-      planIds.slice(i, i + BATCH_SIZE).map(async (id) => {
-        const version = planByVersion.get(id)
-        if (!version) return false
-        const scope = versionScope(id, version.meta)
+      plans.slice(i, i + BATCH_SIZE).map(async (version) => {
+        const scope = versionScope(version.id, version.meta)
         const formats = await Promise.all([
           isExportReady({ scope, kind: 'docx' }),
           isExportReady({ scope, kind: 'pdf' }),
@@ -129,19 +134,16 @@ export async function checkPreparedItems(payload: Payload, planIds: number[], de
     const { docs: decks } = await payload.find({
       collection: 'decks',
       where: { id: { in: distinctIds(versions.map(({ deck }) => relId(deck))) } },
-      select: deckAttachment,
+      select: { officialVersion: true, ...deckAttachment },
       ...read,
     })
     const deckById = new Map(decks.map((deck) => [deck.id, deck]))
     const items = versions.flatMap((version) => {
       const deck = deckById.get(relId(version.deck) ?? 0)
-      if (!deck) return []
+      if (!deck || relId(deck.officialVersion) !== version.id) return []
       const attachment = attached(deck)
-      if (!attachment) {
-        // A saved target can predate this filter or lose its lesson while preparation is running.
-        total--
-        return []
-      }
+      if (!attachment) return []
+      total++
       const { planId, planVersion, lessonNumber } = attachment
       try {
         const { spec } = deckBuildInputs({ payload }, version)

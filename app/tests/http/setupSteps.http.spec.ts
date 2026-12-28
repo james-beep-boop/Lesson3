@@ -5,11 +5,14 @@ import { join } from 'node:path'
 import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
+import { storeDeckSpec } from '../../src/decks/storage'
 import { ingestItems } from '../../src/ingest'
 import { TEACHING_MATERIALS_URL } from '../../src/ingest/schoolSetup/onlineRelease'
+import type { DeckVersion } from '../../src/payload-types'
 import config from '../../src/payload.config'
 import { aresProperties, pdfDocument } from '../helpers/aresDocument'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
@@ -92,8 +95,32 @@ it('finishes tracking this setup’s jobs and counts items missing from the cach
   const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
   const startedAt = new Date().toISOString()
   const waitUntil = new Date(Date.now() + 60 * 60_000).toISOString()
-  const versionId = 2_000_000_001
-  const deckVersionId = 2_000_000_002
+  const versionId = fx.version.id
+  const deck = await payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK}Setup presentation`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: fx.version.meta!.substrand_id!,
+      lessonNumber: 1,
+      importFingerprint: `${MARK}Setup presentation`,
+    },
+  })
+  const { id: deckVersionId } = await payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+    },
+  })
+  await payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: deckVersionId },
+  })
   const jobs: number[] = []
   try {
     const failed = await payload.create({

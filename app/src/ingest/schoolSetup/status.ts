@@ -30,7 +30,8 @@ async function preparationProgress(
   const prepForImport = sql`setup_materials_job_id IS NOT DISTINCT FROM ${jobId}`
   const matches = (value: SetupPreparation) =>
     sql`${prepForImport} AND setup_preparation = ${JSON.stringify(value)}::jsonb`
-  const jobs = prep.completion ? null : await preparationJobs(payload, prep)
+  const jobs =
+    prep.completion || prep.startupFailed ? undefined : await preparationJobs(payload, prep)
   const pending = new Set(jobs?.filter(({ failed }) => !failed).map(({ item }) => item))
   const failed = new Set(jobs?.filter(({ failed }) => failed).map(({ item }) => item))
   const common = {
@@ -75,6 +76,8 @@ async function preparationProgress(
       if (!hasPreparation(current)) return null
       if (!needsCacheCheck(current)) return current
       const cache = await checkPreparedItems(payload, plans, decks)
+      // A failed job-list read can still confirm readiness, but missing files may have jobs in flight.
+      if (!current.completion && jobs === null && cache.notPreparedCount > 0) return null
       const completion = {
         at: new Date().toISOString(),
         failedCount: current.completion?.failedCount ?? failed.size,
@@ -112,7 +115,7 @@ async function preparationProgress(
       ? completion.failedCount
         ? 'partlyReady'
         : 'completionUnknown'
-      : total === 0
+      : targetCount === 0
         ? 'nothingToPrepare'
         : notPreparedCount
           ? 'partlyReady'
