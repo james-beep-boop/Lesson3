@@ -66,8 +66,8 @@ only. The check log shows how long `test:int` took.
 ## A busy Spark makes local tests time out
 
 agentd's own checks, including its check of `main` before a task starts, run on the Spark. When
-the Spark is busy, tests there hit their time limits (30 s per test, 10 s per hook, `spawnSync
-ETIMEDOUT`) although nothing is wrong. GitHub CI on the same commit is the judge: if it is green
+the Spark is busy, tests there hit their time limits (the test's own time limit, 10 s per hook,
+`spawnSync ETIMEDOUT`) although nothing is wrong. GitHub CI on the same commit is the judge: if it is green
 there, a local timeout is not a failure on `main` and is no reason to change the test (#949,
 #979, #1296, #1309). When a task stops, read the failures of every round, not only the last.
 
