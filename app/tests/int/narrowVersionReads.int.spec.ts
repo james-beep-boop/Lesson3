@@ -8,9 +8,12 @@
  * poll's `select` itself is pinned DB-free in `tests/unit/exportVersionSelect.spec.ts`.
  */
 import { sql } from '@payloadcms/db-postgres'
+import { readFile } from 'node:fs/promises'
 import { createLocalReq, type Endpoint, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
+import { downloadPlanDecksEndpoint, planDeckZipFor } from '../../src/endpoints/downloadPlanDecks'
 import { authorizeVersionExportRequest } from '../../src/endpoints/exportAuth'
 import {
   exportVersionEndpoint,
@@ -18,12 +21,14 @@ import {
 } from '../../src/endpoints/exportVersion'
 import { recoveryEndpoints } from '../../src/endpoints/recovery'
 import { versionDeliverables } from '../../src/generator/adapter'
+import { deleteArtifact, putArtifact } from '../../src/generator/artifactCache'
+import { writeImportAttachment } from '../../src/ingest/importSupportingFiles'
 import { readCatalogueDeliverables } from '../../src/lib/catalogueDeliverables'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
 import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
 import { findReadableVersions } from '../../src/lib/readBundle'
 import { readSelectedVersion } from '../../src/lib/selectedDeliverables'
-import type { LessonBundleVersion, User } from '../../src/payload-types'
+import type { DeckVersion, LessonBundleVersion, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import {
   MARK,
@@ -32,6 +37,7 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 let fx: RoleFixture
 let payload: Payload
@@ -467,4 +473,84 @@ describe('the Lessons catalogue', () => {
       ),
     ).toEqual(expected)
   })
+})
+
+it('finds a presentation ZIP under the full renderer key using the real Postgres projections', async () => {
+  const planVersion = await whole(fx.version.id, 'teacher')
+  const deck = await payload.create({
+    collection: 'decks',
+    data: {
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: planVersion.meta!.substrand_id!,
+      lessonNumber: 1,
+      title: `${MARK}Narrow ZIP deck`,
+      importFingerprint: `${MARK}narrow-zip`,
+    },
+  })
+  const spec = pilotDeckSpec()
+  const { aids, aidsLayout } = storeDeckAids({
+    aids: [
+      {
+        documentId: 'ARES-D-0000000C',
+        kind: 'reference_sheet',
+        title: 'Cell parts',
+        sections: [{ text: 'Name a part.' }],
+      },
+    ],
+  })
+  const version = await payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec({
+        ...spec,
+        documents: { Presentation: 'ARES-D-0000000A', TeacherNotes: 'ARES-D-0000000B' },
+      }) as DeckVersion['spec'],
+      aids: aids as DeckVersion['aids'],
+      aidsLayout: aidsLayout as DeckVersion['aidsLayout'],
+    },
+  })
+  await payload.update({ collection: 'decks', id: deck.id, data: { officialVersion: version.id } })
+  const picture = await readFile(
+    new URL('../../src/decks/vendor/data/logos/Seavuria_Logo.png', import.meta.url),
+  )
+  await writeImportAttachment(
+    { payload },
+    { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 1, title: spec.hero.art_id },
+    { name: 'hero.png', mimetype: 'image/png', data: picture, size: picture.length },
+    [],
+  )
+
+  const req = await createLocalReq(
+    { user: user('teacher'), urlSuffix: `/api/lesson-plan-presentations/${planVersion.id}?as=pdf` },
+    payload,
+  )
+  req.routeParams = { id: String(planVersion.id) }
+  req.query = { as: 'pdf' }
+  const { key } = await planDeckZipFor(req, {
+    planVersion,
+    planId: fx.plan.id,
+    kind: 'pdf',
+    entries: [{ version, deck: { lessonNumber: 1 } }],
+  })
+  const bytes = Buffer.from('a prepared ZIP')
+  await putArtifact(key, bytes)
+  const findByID = vi.spyOn(payload, 'findByID')
+  try {
+    const response = await downloadPlanDecksEndpoint.handler(req)
+    expect(response.status).toBe(200)
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes)
+    expect(findByID.mock.calls.some(([args]) => args.collection === 'deck-versions')).toBe(false)
+    const planReads = findByID.mock.calls.filter(
+      ([args]) => args.collection === 'lesson-bundle-versions',
+    )
+    expect(planReads).toHaveLength(1)
+    expect(planReads[0]![0].select).toHaveProperty('lessons')
+  } finally {
+    findByID.mockRestore()
+    await deleteArtifact(key)
+  }
 })
