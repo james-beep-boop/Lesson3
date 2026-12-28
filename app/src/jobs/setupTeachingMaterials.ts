@@ -1,9 +1,11 @@
 import { rm } from 'node:fs/promises'
+import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, type TaskConfig } from 'payload'
 
 import { reassertSiteAdmin } from '../endpoints/respond'
 import { matchesToken, signSetup } from '../ingest/aresUpload/tokens'
 import { isObject } from '../ingest/resourceLinks'
+import { hasPreparation } from '../ingest/schoolSetup/preparation'
 import {
   jobPhone,
   prepareSetupFiles,
@@ -12,6 +14,7 @@ import {
   setupZip,
   type SetupImport,
 } from '../ingest/schoolSetup/run'
+import { poolDb } from '../lib/txDb'
 
 // The list of older copies to move was in the stopped process's memory. (Older pictures left behind do
 // not show: the newest one is used.)
@@ -32,10 +35,23 @@ export const setupTeachingMaterialsTask: TaskConfig<{
     const { payload } = taskReq
     if (!matchesToken(signSetup(payload, selection), signature))
       throw new Error('Invalid setup selection')
+    const jobId = Number(job.id)
     const save: NonNullable<Parameters<typeof runSetupImport>[3]> = async (
       setupPreparation,
       req,
     ) => {
+      if (hasPreparation(setupPreparation)) {
+        // Prewarm jobs can finish while the import is still queueing them. Keep their capacity
+        // evidence when publishing the job list, and write only to this import's preparation.
+        await poolDb(payload).execute(sql`
+          UPDATE system_settings
+          SET setup_preparation = ${JSON.stringify(setupPreparation)}::jsonb ||
+            CASE WHEN setup_preparation ? 'capacitySkipped'
+              THEN '{"capacitySkipped": true}'::jsonb ELSE '{}'::jsonb END
+          WHERE setup_materials_job_id = ${jobId}
+        `)
+        return
+      }
       await payload.updateGlobal({
         slug: 'system-settings',
         data: { setupPreparation },
@@ -43,25 +59,29 @@ export const setupTeachingMaterialsTask: TaskConfig<{
         req,
       })
     }
+    const setup = { jobId, save }
     const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
-    if (settings.setupMaterialsJobId !== Number(job.id)) return { output: {} }
+    if (settings.setupMaterialsJobId !== jobId) return { output: {} }
     try {
       const done = settings.setupPreparation
       if (done) {
         // The server stopped after this job's import was committed (`jobs/interruptedJobs.ts` runs it
         // again). Never import twice: only queue the file preparation, unless that was done too.
-        if (isObject(done) && done.installed === true)
+        if (hasPreparation(done) ? done.queueing : isObject(done) && done.installed === true)
           await save(
-            await prepareSetupFiles(taskReq, new Date().toISOString(), [
-              { message: interruptedCleanup },
-            ]),
+            await prepareSetupFiles(
+              taskReq,
+              new Date().toISOString(),
+              hasPreparation(done) ? done.cleanupWarnings : [{ message: interruptedCleanup }],
+              setup,
+            ),
           )
         return { output: {} }
       }
       const user = await payload.findByID({ collection: 'users', id: selection.owner, depth: 0 })
       const req = await createLocalReq({ user: { ...user, collection: 'users' } }, payload)
       await reassertSiteAdmin(req)
-      await runSetupImport(req, selection, jobPhone(selection), save)
+      await runSetupImport(req, selection, jobPhone(selection), save, jobId)
     } finally {
       if (selection.phone)
         await rm(setupZip(selection.ticket), { force: true }).catch((err) => {

@@ -755,10 +755,12 @@ server, the sign-in page shows **Set up this school**.
 6. **Done.** Check the school details and choose **Go to Manage**.
 
 You can use the site while the server works. As a Site Administrator, look at the top of **Manage**
-to see whether teaching materials are being imported or prepared. While files are being prepared,
-you can see how many are done and the percentage. The box goes away when the files are ready.
+to see whether teaching materials are being imported or prepared. You can see how many items
+are prepared and the percentage. Each lesson plan or presentation counts as one item.
+The box goes away when all items are ready.
 If you see a problem, read the message and choose **Open school setup** to check again.
-If some files could not be prepared, try downloading them from **Lessons**.
+**Teaching materials ready, except …** shows how many items the server could not prepare ahead.
+Teachers can still open those items from **Lessons**. The first opening takes longer.
 When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in

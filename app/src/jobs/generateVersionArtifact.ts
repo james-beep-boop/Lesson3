@@ -29,6 +29,7 @@ import {
 import { prewarmArtifacts } from '../generator/artifactCache'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
 import { cacheVersionSectionsFromDocx } from '../generator/htmlSectionsCache'
+import { recordSetupCapacitySkip } from '../ingest/schoolSetup/preparation'
 import type { GeneratedDocx } from '../generator'
 import { docxToPdf } from '../generator/docxToPdf'
 import { captureException } from '../lib/errorTracking'
@@ -146,6 +147,7 @@ export const generateVersionArtifactTask: TaskConfig<{
             { versionId, kind },
             'generateVersionArtifact skipped: cache full',
           )
+          await recordSetupCapacitySkip(req.payload, job.meta)
         }
       }
       await publish(version)

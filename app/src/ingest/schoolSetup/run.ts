@@ -23,6 +23,11 @@ export type SetupImport = {
   phone?: { id: string; label: string }
 }
 
+type SetupPersistence = {
+  jobId: number
+  save: (preparation: SetupPreparation | { installed: true }, req?: PayloadRequest) => Promise<void>
+}
+
 export function setupZip(ticket: string) {
   if (!/^[a-f0-9-]{36}$/.test(ticket)) throw new Error('Invalid school setup ticket')
   return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
@@ -33,6 +38,7 @@ export async function prepareSetupFiles(
   req: PayloadRequest,
   startedAt: string,
   cleanupWarnings: CleanupWarning[] = [],
+  setup?: SetupPersistence,
 ): Promise<SetupPreparation> {
   const preparation: SetupPreparation = { plans: [], decks: [], startedAt }
   if (cleanupWarnings.length) preparation.cleanupWarnings = cleanupWarnings
@@ -48,14 +54,17 @@ export async function prepareSetupFiles(
       req.payload.find({ collection: 'lesson-plans', ...read }),
       req.payload.find({ collection: 'decks', ...read }),
     ])
-    const planIds = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
-    const deckIds = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
-    for (const id of planIds) await prewarmVersionArtifacts(req, id)
-    await prewarmDeckArtifacts(req.payload, { versions: deckIds })
-    preparation.plans = planIds
-    preparation.decks = deckIds
+    preparation.plans = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
+    preparation.decks = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
+    await setup?.save({ ...preparation, queueing: true })
+    for (const id of preparation.plans) await prewarmVersionArtifacts(req, id, setup?.jobId)
+    await prewarmDeckArtifacts(req.payload, {
+      versions: preparation.decks,
+      setupMaterialsJobId: setup?.jobId,
+    })
     preparation.jobIds = (await preparationJobs(req.payload, preparation)).map(({ id }) => id)
   } catch (err) {
+    preparation.queueFailed = true
     req.payload.logger.error({ err }, 'Could not prepare files after school setup')
   }
   return preparation
@@ -65,10 +74,8 @@ export async function runSetupImport(
   req: PayloadRequest,
   input: Omit<SetupImport, 'phone' | 'ticket'>,
   phone?: SetupSource,
-  save?: (
-    preparation: SetupPreparation | { installed: true },
-    req?: PayloadRequest,
-  ) => Promise<void>,
+  save?: SetupPersistence['save'],
+  jobId?: number,
 ) {
   const available = await incomingSources()
   if (phone) available.push(phone)
@@ -82,15 +89,20 @@ export async function runSetupImport(
         before: () => reassertSiteAdmin(req),
         after: async () => {
           await reassertSiteAdmin(req)
-          // Save the fact of installation with the materials. Setup can still show success if
-          // saving the preparation details later fails and Payload removes the completed job.
+          // Save the fact of installation with the materials so an interrupted job can resume
+          // preparation without importing twice.
           await save?.({ installed: true }, req)
         },
         deferPrewarm: Boolean(save),
       })
     : undefined
   if (save) {
-    const preparation = await prepareSetupFiles(req, startedAt, tx?.cleanupWarnings)
+    const preparation = await prepareSetupFiles(
+      req,
+      startedAt,
+      tx?.cleanupWarnings,
+      jobId == null ? undefined : { jobId, save },
+    )
     try {
       await save(preparation)
     } catch (err) {

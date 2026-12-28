@@ -218,7 +218,7 @@ it(
       expect(again.jobId).not.toBe(first.jobId)
       const run = await payload.jobs.run({ where: { id: { equals: again.jobId } } })
       expect(run.jobStatus?.[again.jobId]?.status).toBe('success')
-      expect(await setupState()).toMatch(/^(preparing|ready)$/)
+      expect(await setupState()).toMatch(/^(preparing|ready|partlyReady)$/)
       const { plans, decks, files } = await imported()
       expect([plans.length, decks.length, files.length]).toEqual([1, 1, 1])
       expect(await newFiles()).toEqual(files)

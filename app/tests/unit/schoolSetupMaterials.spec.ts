@@ -146,15 +146,9 @@ it('refuses paths and symlinks outside the incoming folder', async () => {
 })
 
 it('shows the count and a whole-number percentage, rounded down, and names the finished state', () => {
-  expect(teachingMaterialsProgress(0, 844)).toBe(
-    '0 of 844 lesson plans and presentations done (0%).',
-  )
-  expect(teachingMaterialsProgress(13, 844)).toBe(
-    '13 of 844 lesson plans and presentations done (1%).',
-  )
-  expect(teachingMaterialsProgress(843, 844)).toBe(
-    '843 of 844 lesson plans and presentations done (99%).',
-  )
+  expect(teachingMaterialsProgress(0, 844)).toBe('0 of 844 items prepared (0%).')
+  expect(teachingMaterialsProgress(13, 844)).toBe('13 of 844 items prepared (1%).')
+  expect(teachingMaterialsProgress(843, 844)).toBe('843 of 844 items prepared (99%).')
   expect(teachingMaterialsProgress(844, 844)).toBe('Teaching materials ready')
 })
 

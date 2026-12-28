@@ -40,6 +40,7 @@ import { deckArtIds } from '../decks/spec'
 import { readDeckSpec } from '../decks/storage'
 import { hasArtifact, prewarmArtifacts } from '../generator/artifactCache'
 import { isObject } from '../ingest/resourceLinks'
+import { recordSetupCapacitySkip } from '../ingest/schoolSetup/preparation'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
@@ -61,7 +62,7 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
   slug: PREWARM_DECK_ARTIFACTS_SLUG,
   retries: 0,
   inputSchema: [{ name: 'deckVersionId', type: 'number', required: true }],
-  handler: async ({ input, req }) => {
+  handler: async ({ input, req, job }) => {
     const { deckVersionId } = input
     const { payload } = req
     const timings = startRenderTimings(PREWARM_DECK_ARTIFACTS_SLUG)
@@ -121,6 +122,7 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
       })
       if (!prepared) {
         outcome = 'cache-full'
+        await recordSetupCapacitySkip(payload, job?.meta)
         return skip('cache full')
       }
       outcome = 'prepared'
@@ -146,7 +148,11 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
  */
 export async function prewarmDeckArtifacts(
   payload: Payload,
-  { versions = [], pictures = [] }: { versions?: number[]; pictures?: DeckArtKey[] },
+  {
+    versions = [],
+    pictures = [],
+    setupMaterialsJobId,
+  }: { versions?: number[]; pictures?: DeckArtKey[]; setupMaterialsJobId?: number },
 ) {
   try {
     const ids = new Set(versions)
@@ -166,6 +172,7 @@ export async function prewarmDeckArtifacts(
       await enqueueDetached(payload, {
         task: PREWARM_DECK_ARTIFACTS_SLUG,
         input: { deckVersionId },
+        meta: setupMaterialsJobId ? { setupMaterialsJobId } : undefined,
       })
     }
   } catch (err) {
