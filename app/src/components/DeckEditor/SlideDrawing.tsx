@@ -131,6 +131,10 @@ function Table({ rows: [head, ...rows] }: { rows: string[][] }) {
   )
 }
 
+/** A block's words on one line, for a picture's alt text. */
+const plainText = (parts: ProsePart[]) =>
+  parts.map((part) => (part.list ? part.items.join(' ') : part.text)).join(' ')
+
 const isPicture = ({ type }: Block) => ['illustration', 'diagram', 'figure'].includes(type)
 
 function DrawnBlock({ block, pictures }: { block: Block; pictures: Pictures }) {
@@ -138,12 +142,17 @@ function DrawnBlock({ block, pictures }: { block: Block; pictures: Pictures }) {
   const look = type === 'text' ? style : type
   return (
     <div className={`slide-editor__slide-block slide-editor__slide-block--${look}`}>
-      {type === 'illustration' && <SlidePicture url={artId && pictures.get(artId)} />}
+      {/* ⚑ AN ILLUSTRATION'S TEXT IS ITS ALT TEXT, NOT A CAPTION (issue 1383). The builder only puts it
+          on the picture as alt text (build_deck.js artPanel), so the drawing does not print it either:
+          printed, a long description ran off the bottom of the slide. */}
+      {type === 'illustration' && (
+        <SlidePicture url={artId && pictures.get(artId)} alt={plainText(text)} />
+      )}
       {/* Only the builder can draw these. */}
       {(type === 'diagram' || type === 'figure') && (
         <span className="slide-editor__slide-picture">Diagram</span>
       )}
-      <Prose parts={text} />
+      {type !== 'illustration' && <Prose parts={text} />}
       {items.length > 0 &&
         (['columns', 'tiles', 'cards'].includes(type) ? (
           <Boxes type={type} items={items} />
