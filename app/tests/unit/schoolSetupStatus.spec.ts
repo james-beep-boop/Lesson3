@@ -363,7 +363,7 @@ it('reports ready for both plan formats and both presentation formats and never 
   jobs.push(deck)
   await runDeck(deck)
   await cachePlan()
-  const disk = vi.spyOn(fs, 'access')
+  const disk = vi.spyOn(fs, 'stat')
   const final = {
     state: 'ready',
     progress: 'Teaching materials ready',
@@ -394,7 +394,7 @@ it('reports ready for both plan formats and both presentation formats and never 
 it('allows only one poll to check the cache when two polls see completion together', async () => {
   const { setPrep, find, poll, writeCompletion } = setupFixture()
   setPrep({ plans: [], decks: [2, 3], startedAt, jobIds: [] })
-  const disk = vi.spyOn(fs, 'access')
+  const disk = vi.spyOn(fs, 'stat')
   const [a, b] = await Promise.all([poll(), poll()])
   expect([a.state, b.state].sort()).toEqual(['partlyReady', 'preparing'])
   expect(find.mock.calls.filter(([args]) => args.collection === 'deck-versions')).toHaveLength(1)
@@ -445,7 +445,7 @@ it.each([
     const { setPrep, getPrep, poll, execute, find } = setupFixture()
     const completion = { at: startedAt, failedCount }
     setPrep({ plans, decks, startedAt, completion })
-    const disk = vi.spyOn(fs, 'access')
+    const disk = vi.spyOn(fs, 'stat')
     for (let pollNumber = 0; pollNumber < 2; pollNumber++) {
       expect(await poll()).toMatchObject({ state, failedCount, notPreparedCount: undefined })
     }
