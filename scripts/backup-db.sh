@@ -604,17 +604,17 @@ list_navigator() {
   done
 }
 
-# True when the copy $1 has the bytes we wrote: its checksum is the one in the file beside it, which is made from
-# age's output while the copy is written. ⚑ NEVER MAKE THAT FILE FROM A COPY ALREADY THERE: it would only
+# True when the file $1 has the bytes we wrote for the copy named $2: its checksum is the one in the file beside it,
+# which is made from age's output while the copy is written. ⚑ NEVER MAKE THAT FILE FROM A COPY ALREADY THERE: it would only
 # record the damage. A copy without one (made by v1.28) is not verified, and is made again.
 # Only the copy of Navigator's newest file is checked. Reading all the older ones on every run would cost several
 # seconds each time on a USB drive; age itself finds any damage when one is unlocked.
 navigator_verified() {
-  local copy="$WRITE_ROOT/navigator/$1" hash
+  local copy="$1" hash
   [[ -f "$copy" && ! -L "$copy" && -f "$copy.sha256" && ! -L "$copy.sha256" ]] || return 1
   [[ "$(stat -c %s -- "$copy")" -gt "$NAVIGATOR_SIZE" ]] || return 1
   hash="$(sha256_file "$copy")" || return 1
-  printf '%s  %s\n' "$hash" "$1" | cmp -s - "$copy.sha256"
+  printf '%s  %s\n' "$hash" "$2" | cmp -s - "$copy.sha256"
 }
 
 # Returns 1 only when Navigator's file is the problem, so the caller may read latest.json again.
@@ -637,7 +637,7 @@ store_navigator() { # copies to keep
   done
   # Pruning also runs when there is nothing to copy, and before the space check: a lower BACKUP_NAVIGATOR_KEEP must
   # free its space now, on a full disk too, and a cleanup that was cut short must finish.
-  if (( newer < $1 )) && navigator_verified "$name"; then
+  if (( newer < $1 )) && navigator_verified "$folder/$name" "$name"; then
     prune_navigator "$keep" || prune_navigator_warning
     return 0
   fi
@@ -685,11 +685,18 @@ store_navigator() { # copies to keep
   fi
   STAGE=upload
   # In the format of sha256sum, so a technician can check a copy with sha256sum -c.
-  if ! { [[ "$(stat -c %s -- "$incoming")" -gt "$NAVIGATOR_SIZE" ]] &&
-    printf '%s  %s\n' "$(cut -d' ' -f1 "$TMP/navigator-copy-hash")" "$name" >"$incoming.sha256" &&
+  if ! { printf '%s  %s\n' "$(cut -d' ' -f1 "$TMP/navigator-copy-hash")" "$name" >"$incoming.sha256" &&
     sync -f "$incoming"; }; then
     rm -f -- "$incoming" "$incoming.sha256"
     die "could not write Classroom Navigator's backup"
+  fi
+  # ⚑ READ IT BACK BEFORE IT REPLACES ANYTHING. A drive can spoil bytes and report no error, and the old copy may still
+  # be a good one. dd first drops the file from memory, so the bytes come from the drive; where that is not
+  # possible, the check still runs on what memory has.
+  dd if="$incoming" iflag=nocache count=0 status=none 2>/dev/null || true
+  if ! navigator_verified "$incoming" "$name"; then
+    rm -f -- "$incoming" "$incoming.sha256"
+    die "the new copy of Classroom Navigator's backup was damaged while it was written, so it was not used"
   fi
   verify_destination
   check_navigator_storage
@@ -714,9 +721,11 @@ prune_navigator() {
     verify_destination
     rm -f -- "${WRITE_ROOT:?}/navigator/${NAVIGATOR_COPIES[i]:?}" || return 1
   done
+  # A link with such a name goes too; rm removes the link itself, never what it points to. A folder is not ours.
   for path in "$WRITE_ROOT/navigator"/navigator-*.sha256; do
     name="${path##*/}"
-    [[ "$name" =~ ^$NAVIGATOR_NAME_RE\.age\.sha256$ && -f "$path" && ! -L "$path" && ! -e "${path%.sha256}" ]] || continue
+    [[ "$name" =~ ^$NAVIGATOR_NAME_RE\.age\.sha256$ && ! -e "${path%.sha256}" ]] || continue
+    [[ -L "$path" || ! -d "$path" ]] || continue
     verify_destination
     rm -f -- "$path" || return 1
   done

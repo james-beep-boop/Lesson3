@@ -2293,6 +2293,45 @@ for old in damaged 'without a checksum'; do
         diff -r "$SANDBOX/kept" "$USB/navigator" && own_success disk usb && echo 0 || echo 1)"
   done
 done
+# The drive spoils the new copy but reports no error (the sync stub does it, after the real sync). Nothing may take the
+# old copy's place, whether that one is usable, damaged or not there.
+spoil_on_sync() { # shell code that changes "$file"
+  cat >"$SANDBOX/home/bin/sync" <<EOF
+#!/usr/bin/env bash
+/usr/bin/sync "\$@" || exit
+[[ "\$*" == */navigator/.incoming ]] || exit 0
+file="\${*: -1}"
+$1
+EOF
+}
+for spoil in 'one byte|printf "?" | dd of="$file" bs=1 seek=9 conv=notrunc status=none' 'cut short|truncate -s -1 "$file"' \
+  'a byte too many|printf "?" >>"$file"' 'only zeros|size="$(stat -c %s "$file")"; truncate -s 0 "$file"; truncate -s "$size" "$file"' \
+  'emptied|: >"$file"' 'checksum file|printf "?" | dd of="$file.sha256" bs=1 conv=notrunc status=none'; do
+  for old in 'without a checksum' damaged none; do
+    prepare_navigator; navigator_backup 20261209T100000Z
+    [[ "$old" == none ]] || run_navigator
+    for root in "$SANDBOX/disk" "$USB"; do
+      case "$old" in
+        'without a checksum') rm "$root/navigator/$copy.age.sha256" ;;
+        damaged) flip_byte "$root/navigator/$copy.age" ;;
+        none) mkdir -p "$root/navigator" ;;
+      esac
+    done
+    cp -a "$USB/navigator" "$SANDBOX/kept-usb"; cp -a "$SANDBOX/disk/navigator" "$SANDBOX/kept-disk"
+    cp "$SANDBOX/home/bin/sync" "$SANDBOX/sync"
+    spoil_on_sync "${spoil#*|}"
+    run_navigator
+    check "a new copy spoiled by the drive (${spoil%%|*}) is not used; old copy: $old" "record: $(nav_record usb .lastAttempt); found: $(nav_names "$USB")" \
+      "$([[ $EXIT == 0 && "$(nav_record usb '"\(.lastAttempt.outcome) \(.lastAttempt.stage)"')" == 'failure upload' &&
+        "$(nav_record disk .lastAttempt.reason)" == *'damaged while it was written'* ]] &&
+        diff -r "$SANDBOX/kept-usb" "$USB/navigator" && diff -r "$SANDBOX/kept-disk" "$SANDBOX/disk/navigator" &&
+        own_success disk usb && echo 0 || echo 1)"
+    cp "$SANDBOX/sync" "$SANDBOX/home/bin/sync"
+    run_navigator
+    check "the next run after that (${spoil%%|*}; old copy: $old) makes a good copy" "record: $(nav_record usb .lastAttempt)" \
+      "$([[ "$(nav_names "$USB")" == "$copy.age" ]] && nav_good "$USB" "$copy" && nav_good "$SANDBOX/disk" "$copy" && echo 0 || echo 1)"
+  done
+done
 # A folder or link with the copy's name is not ours to replace.
 prepare_navigator; navigator_backup 20261209T100000Z
 mkdir -p "$SANDBOX/disk/navigator/$copy.age" "$USB/navigator"; ln -s "$SANDBOX/real" "$USB/navigator/$copy.age"
@@ -2391,7 +2430,13 @@ printf 'left by a cut-short cleanup' >"$USB/navigator/navigator-20261101T100000Z
 printf 'its copy is already gone' >"$USB/navigator/navigator-20261102T100000Z.tar.gz.age.sha256"
 run_navigator
 check 'a cleanup that was cut short is finished with no new file' "found: $(nav_names "$USB")" "$(ok test "$(nav_names "$USB")" = "${kept% }")"
+# Two of the copies to go have a link for a checksum file, one to a real file and one to nothing.
+printf 'not ours' >"$SANDBOX/real"
+ln -sfn "$SANDBOX/real" "$USB/navigator/navigator-20261202T100000Z.tar.gz.age.sha256"
+ln -sfn "$SANDBOX/nothing" "$USB/navigator/navigator-20261203T100000Z.tar.gz.age.sha256"
 NAV_KEEP=3 run_navigator
+check 'a link in place of a checksum file goes with its copy, and what it points to stays' "found: $(ls -A "$USB/navigator")" \
+  "$([[ "$(find "$USB/navigator" -mindepth 1 | wc -l)" == 6 && "$(cat "$SANDBOX/real")" == 'not ours' ]] && echo 0 || echo 1)"
 kept="$(printf 'navigator-202612%sT100000Z.tar.gz.age ' 06 07 08)"
 check 'a smaller BACKUP_NAVIGATOR_KEEP works at once, with no new file and no second encryption' "found: $(nav_names "$USB")" \
   "$([[ $EXIT == 0 && "$(nav_names "$USB")" == "${kept% }" && "$(nav_names "$SANDBOX/disk")" == *" ${kept}navigator-old"* &&
