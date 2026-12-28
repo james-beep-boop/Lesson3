@@ -32,7 +32,10 @@ you need. If you find a new trap, say so in your summary so the owner can add it
 When agentd gives the coder its own Postgres, `npm run test:int` can run in the sandbox.
 
 - agentd starts a private Postgres for the run. Only this run can reach it, over a Unix socket.
-- agentd sets `AGENTD_DATABASE_URL` (the connection string) and `PGHOST` (the socket).
+- agentd sets `AGENTD_DATABASE_URL` (the connection string) and `PGHOST` (the socket folder).
+  The URL has the form `postgres://postgres@/lesson3?host=<socket folder>`: `host` is an absolute
+  host path, the same folder as `$PGHOST`. A container that mounts `-v "$PGHOST:$PGHOST"` can use
+  the URL unchanged, so it needs no `-e PGHOST` (David, 2026-12-25, #1261).
 - `app/vitest.setup.ts` uses `AGENTD_DATABASE_URL` as `DATABASE_URI`. Without it, `test:int` uses
   the localhost test database in `app/test.env`, which the sandbox does not have.
 - The database starts empty. The integration setup builds the schema itself (Payload's dev push),
@@ -59,6 +62,14 @@ When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-c
 the type check and the unit tests, then `npm run test:int` on that database. A failing integration
 test reaches the coder before the full CI run. Without a database the check runs the first three
 only. The check log shows how long `test:int` took.
+
+## A busy Spark makes local tests time out
+
+agentd's own checks, including its check of `main` before a task starts, run on the Spark. When
+the Spark is busy, tests there hit their time limits (30 s per test, 10 s per hook, `spawnSync
+ETIMEDOUT`) although nothing is wrong. GitHub CI on the same commit is the judge: if it is green
+there, a local timeout is not a failure on `main` and is no reason to change the test (#949,
+#979, #1296, #1309). When a task stops, read the failures of every round, not only the last.
 
 ## HTTP tests between rounds
 

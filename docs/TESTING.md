@@ -119,6 +119,10 @@ does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV
 
 Each of these cost an agentd coder a review round.
 
+- **PDFs are never byte-reproducible.** Gotenberg gives different bytes for the same DOCX each
+  time (its `CreationDate` and `/ID` change). Never pin a PDF hash or a PDF byte golden: pin the DOCX
+  bytes and check the PDF by its text, links and page count, as `compare-gotenberg-rock.sh` does
+  (#903, #911).
 - **Manage accordion (unit):** a spec that renders the real `AccordionProvider` and clicks panels
   must mock `useSearchParams` so it re-renders when `history.replaceState` runs, as
   `tests/unit/manageLazyPanels.spec.tsx` does with `useSyncExternalStore`. A plain

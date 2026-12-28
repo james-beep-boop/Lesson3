@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-28 (David) — What agentd may approve and merge by itself
+
+This corrects the 2026-12-26 plan note that agentd may approve its own repairs to broken tests.
+
+- **Failing-test issues wait for David.** agentd may not approve the issues it files for a test that
+  fails on `main`; David adds `approved` himself.
+- **Review follow-ups, one level deep.** Once spark-agents #738 is merged, agentd approves the
+  follow-up issues its own reviewer files for a PR. A follow-up of a follow-up still waits for David.
+- **Clean `rigor:critical` PRs merge by themselves.** David always merged them, so a manual merge
+  added nothing. Once spark-agents #739 is merged and turned on for Lesson3, a clean one merges like
+  any other PR. Turn it on for Lesson3 only after Mark's school image version is final: until then
+  nothing merges to `main` except a fix Mark's side needs, and #1361 to #1364 are held for that.
+
 ## 2026-12-28 (David, with Mark) — A new administrator sees the welcome window first, then the tour
 
 The welcome window ("Welcome to Content Manager, …!") now opens before the introduction tour. This supersedes the

@@ -1949,6 +1949,10 @@ or saved versions require the administrator to check the files again.
     this server** in Manage → System → Features, saved through the password-confirmed System Save.
     On by default; the `classroom_manager` migration adds the column with `DEFAULT true`, so
     existing servers are on too. A failed settings read is off. Display only: it grants nothing.
+    ⚑ **Until Classroom Navigator is written, this checkbox and the account menu's Classroom
+    Navigator link are broken on purpose** (David, 2026-12-22 and 2026-12-28): the link leads
+    nowhere yet. Don't "fix" them or treat a dead link as a bug; e2e tests here check Content
+    Manager's own behaviour, not where the link goes.
   - **Sign-in page (issue 1217).** The shared Boresha Learning page shows **Sign in and go to:**
     with two equal buttons, **Classroom Navigator** first and **Content Manager** second, while
     the setting is on. The first goes to `/login?then=classroom` (`CLASSROOM_MANAGER_HOP`); the second
