@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The quick preview draws a slide smaller while its caption is cut off below the box, so the caption
- * shows whole, as the builder fits a real slide (issue 1383). jsdom has no layout, so heights are stubbed.
+ * The quick preview draws a slide smaller while its caption (a text caption, or a figure's words) is cut
+ * off below the box, so the caption shows whole, as the real slide shows it (issue 1383). jsdom has no
+ * layout, so heights are stubbed.
  */
 import { resolve } from 'node:path'
 import React, { useRef } from 'react'
@@ -19,6 +20,7 @@ import { deckFormState } from '../helpers/deckFormState'
 /** The quick preview's box, in px, and the heights the stubs give it. */
 const BOX_CLASS = 'slide-editor__slide'
 const CAPTION_CLASS = 'slide-editor__slide-block--caption'
+const FIGURE_CLASS = 'slide-editor__slide-block--figure'
 const BOX = 300
 let box = BOX
 /** The drawing's height at full size, and the bottom of its caption (the last block) at full size. */
@@ -70,7 +72,8 @@ beforeEach(() => {
   })
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.classList.contains(BOX_CLASS)) return rect(0, box)
-    if (this.classList.contains(CAPTION_CLASS)) return rect(0, captionBottom * scaleAbove(this))
+    if (this.classList.contains(CAPTION_CLASS) || this.classList.contains(FIGURE_CLASS))
+      return rect(0, captionBottom * scaleAbove(this))
     return rect(0, 0)
   })
 })
@@ -93,8 +96,8 @@ function QuickPreview({ slide }: { slide: ReturnType<typeof slidePreview> }) {
   )
 }
 
-/** Slide 2 of the vendored L1 deck, with one caption block. */
-const slideWithCaption = (text: string) =>
+/** Slide 2 of the vendored L1 deck, with the given block as its only block. */
+const slideWithBlock = (block: Record<string, unknown>) =>
   slidePreview(
     deckFormState(
       storeDeckSpec({
@@ -103,13 +106,26 @@ const slideWithCaption = (text: string) =>
           {
             ...rawL1.slides[1]!,
             check_for_understanding: false,
-            blocks: [{ type: 'text', style: 'caption', text }],
+            blocks: [block],
           },
         ],
       }),
     ),
     0,
   )
+const slideWithCaption = (text: string) => slideWithBlock({ type: 'text', style: 'caption', text })
+/** A figure's words are its caption, as the builder draws them under the figure (the figure's own style is 'normal' or 'caption'). */
+const slideWithFigureCaption = (text: string, style = 'normal') =>
+  slideWithBlock({
+    type: 'figure',
+    style,
+    text,
+    items: [],
+    rows: [],
+    template: 'none',
+    labels: [],
+    figure: '',
+  })
 
 const scaleOf = (container: HTMLElement) =>
   container
@@ -134,6 +150,30 @@ describe('the quick preview fits a slide to its box', () => {
     const scale = Number(scaleOf(container))
     expect(scale).toBeCloseTo(BOX / natural, 3)
     expect(captionBottom * scale).toBeLessThanOrEqual(BOX + 0.001)
+  })
+
+  it('draws a slide whose figure caption is cut off smaller, as the builder keeps a figure caption whole', () => {
+    natural = 450
+    captionBottom = natural
+    const words = 'A figure caption that runs on for a long time. '.repeat(8)
+    for (const style of ['normal', 'caption']) {
+      const { container, unmount } = render(
+        <QuickPreview slide={slideWithFigureCaption(words, style)} />,
+      )
+      const scale = Number(scaleOf(container))
+      expect(scale).toBeCloseTo(BOX / natural, 3)
+      expect(captionBottom * scale).toBeLessThanOrEqual(BOX + 0.001)
+      unmount()
+    }
+  })
+
+  it('leaves a slide alone while its figure caption is in view', () => {
+    natural = 450
+    captionBottom = 280
+    const { container } = render(
+      <QuickPreview slide={slideWithFigureCaption('A short caption.')} />,
+    )
+    expect(scaleOf(container)).toBe('')
   })
 
   it('leaves a slide alone while its caption is in view, even if other words run past the box', () => {

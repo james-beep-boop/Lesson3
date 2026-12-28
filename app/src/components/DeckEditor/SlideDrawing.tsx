@@ -213,8 +213,10 @@ function TitleSlide({ slide, pictures }: { slide: SlidePreview; pictures: Pictur
 
 /**
  * Draws the slide in its box smaller while its caption, the last words of the slide, is cut off below
- * the box, so the caption shows whole. The builder shrinks a real slide the same way and never clips
- * one, so the quick preview matches it. Any other slide, and a caption already in view, keeps its
+ * the box, so the caption shows whole. A figure's words are its caption (the builder draws them under
+ * the figure), so they count too. The builder keeps a real caption whole by giving its figure less room,
+ * and never clips a slide (it reports one that does not fit), so the drawing is the one place it differs:
+ * here the whole slide is drawn smaller. Any other slide, and a caption already in view, keeps its
  * size: `--slide-scale` is not set, so it reads as 1. Issue 1383.
  */
 export function useFitSlide(box: RefObject<HTMLElement | null>) {
@@ -223,7 +225,9 @@ export function useFitSlide(box: RefObject<HTMLElement | null>) {
     const drawing = frame?.firstElementChild
     if (!frame || !(drawing instanceof HTMLElement)) return
     const captionCut = () => {
-      const captions = frame.querySelectorAll('.slide-editor__slide-block--caption')
+      const captions = frame.querySelectorAll(
+        '.slide-editor__slide-block--caption, .slide-editor__slide-block--figure, .slide-editor__slide-block--diagram',
+      )
       const last = captions[captions.length - 1]
       return !!last && last.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom
     }
