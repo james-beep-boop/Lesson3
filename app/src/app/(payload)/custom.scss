@@ -575,13 +575,14 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   // builder's, set in SlideDrawing.tsx from DeckEditor/model.ts, where their contrast is tested.
   &__drawing {
     // A rem of the drawing. All its lengths follow the box's width, so it looks the same at every size.
-    --slide-rem: 3.5cqw;
+    // `--slide-scale` (SlideDrawing's useFitSlide) draws a slide taller than its box smaller, text and all.
+    --slide-rem: calc(3.5cqw * var(--slide-scale, 1));
     border-top: calc(0.25 * var(--slide-rem)) solid transparent; // The phase's colour, on a slide.
     padding: calc(0.6 * var(--slide-rem)) calc(0.9 * var(--slide-rem));
     background: var(--app-surface);
     color: var(--app-text);
     // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 2.6cqw;
+    font-size: calc(2.6cqw * var(--slide-scale, 1));
     font-weight: 400;
     line-height: 1.35;
     white-space: normal; // Not the phone strip's one-line names, which a thumbnail sits in.
@@ -633,7 +634,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   &__slide-title {
     // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 3.5cqw;
+    font-size: calc(3.5cqw * var(--slide-scale, 1));
   }
   &__slide-subtitle {
     color: var(--app-text-muted);
@@ -753,7 +754,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       flex: 1 1 calc(7 * var(--slide-rem));
       margin: 0;
       // style-scale-exception: a slide's text is drawn to the slide's scale.
-      font-size: 3cqw;
+      font-size: calc(3cqw * var(--slide-scale, 1));
       text-transform: uppercase;
     }
     .slide-editor__slide-title {
@@ -792,7 +793,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   &__check-question {
     // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 3cqw;
+    font-size: calc(3cqw * var(--slide-scale, 1));
     font-weight: 700;
   }
   // Part 2 only recalls the question.
@@ -813,12 +814,12 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     background: var(--slide-check);
     color: var(--app-on-accent);
     // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 3cqw;
+    font-size: calc(3cqw * var(--slide-scale, 1));
     font-weight: 700;
   }
   &__check-reason {
     // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 3cqw;
+    font-size: calc(3cqw * var(--slide-scale, 1));
     font-weight: 700;
   }
   &__drawing--title {
@@ -829,7 +830,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
     .slide-editor__title-slide-title {
       // style-scale-exception: a slide's text is drawn to the slide's scale.
-      font-size: 4cqw;
+      font-size: calc(4cqw * var(--slide-scale, 1));
     }
   }
   &__title-slide-label {

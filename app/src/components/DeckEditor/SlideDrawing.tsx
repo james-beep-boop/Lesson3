@@ -1,4 +1,11 @@
-import React, { useEffect, useRef, useState, type CSSProperties } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 
 import {
   CHECK_COLOUR,
@@ -202,6 +209,56 @@ function TitleSlide({ slide, pictures }: { slide: SlidePreview; pictures: Pictur
       </div>
     </div>
   )
+}
+
+/**
+ * Draws the slide in its box smaller while its caption, the last words of the slide, is cut off below
+ * the box, so the caption shows whole. The builder shrinks a real slide the same way and never clips
+ * one, so the quick preview matches it. Any other slide, and a caption already in view, keeps its
+ * size: `--slide-scale` is not set, so it reads as 1. Issue 1383.
+ */
+export function useFitSlide(box: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const frame = box.current
+    const drawing = frame?.firstElementChild
+    if (!frame || !(drawing instanceof HTMLElement)) return
+    const captionCut = () => {
+      const captions = frame.querySelectorAll('.slide-editor__slide-block--caption')
+      const last = captions[captions.length - 1]
+      return !!last && last.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom
+    }
+    const fit = () => {
+      // No property at all for a slide that fits, so its markup is exactly as before.
+      drawing.style.removeProperty('--slide-scale')
+      let scale = 1
+      // Words wrap differently at each size, so a few steps settle it. A box with no height (hidden) is left alone.
+      for (
+        let step = 0;
+        step < 4 &&
+        frame.clientHeight > 0 &&
+        frame.scrollHeight > frame.clientHeight &&
+        captionCut();
+        step++
+      ) {
+        scale *= frame.clientHeight / frame.scrollHeight
+        drawing.style.setProperty('--slide-scale', String(scale))
+      }
+    }
+    fit()
+    // A picture that loads, a font that arrives or a window that resizes changes the fit. The fit
+    // itself resizes the drawing, so it waits a frame rather than run inside the observer's callback.
+    let frameId = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frameId)
+      frameId = requestAnimationFrame(fit)
+    })
+    observer.observe(frame)
+    observer.observe(drawing)
+    return () => {
+      cancelAnimationFrame(frameId)
+      observer.disconnect()
+    }
+  })
 }
 
 /**
