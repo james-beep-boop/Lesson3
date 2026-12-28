@@ -253,6 +253,7 @@ it('replaces stored materials by their document ID when a Site administrator use
 
     const used = await useThese('siteAdmin', fx.password)
     expect(used.status, await used.text()).toBe(202)
+    expect((await useThese('siteAdmin', fx.password)).status).toBe(409)
     // The app's own worker imports the files.
     await vi.waitFor(
       async () => {
