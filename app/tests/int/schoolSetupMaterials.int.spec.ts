@@ -301,7 +301,7 @@ it('finishes a phone ZIP setup job when an older document could not be moved aft
     ])
     const settings = await payload.findGlobal({ slug: 'system-settings' })
     expect(await setupStatus(payload, settings)).toMatchObject({
-      state: expect.stringMatching(/^(preparing|ready)$/),
+      state: expect.stringMatching(/^(preparing|ready|partlyReady)$/),
       cleanupWarnings: [
         {
           message: expect.stringContaining(

@@ -13,7 +13,7 @@ test('follows both stages from school setup to Manage on a narrow screen', async
   const settings = (data: Partial<SystemSetting>) =>
     payload.updateGlobal({ slug: 'system-settings', data })
   const stage1 = 'Step 1 of 2 — Importing teaching materials'
-  const stage2 = 'Step 2 of 2 — Preparing files'
+  const stage2 = 'Step 2 of 2 — Preparing teaching materials'
   const bar = (name: string) => page.getByRole('progressbar', { name, exact: true })
   const materialsBars = page.getByRole('progressbar', { name: /^Step [12] of 2 —/ })
   const setupLink = page.getByRole('link', { name: 'Open school setup' })
@@ -89,7 +89,7 @@ test('follows both stages from school setup to Manage on a narrow screen', async
     })
     await expect(bar(stage2)).toHaveAttribute('value', '0')
     await expect(bar(stage2)).toHaveAttribute('max', '1')
-    await expect(page.getByText('0 of 1 lesson plans and presentations done (0%).')).toBeVisible()
+    await expect(page.getByText('0 of 1 item prepared (0%).')).toBeVisible()
     await expect(materialsBars).toHaveCount(1)
     await noOverflow()
 
@@ -98,8 +98,8 @@ test('follows both stages from school setup to Manage on a narrow screen', async
       id: prepJob.id,
       data: { completedAt: new Date().toISOString() },
     })
-    await expect(setupLink).toHaveCount(0)
     await expect(materialsBars).toHaveCount(0)
+    await expect(page.getByText(/1 item could not be prepared ahead/)).toBeVisible()
     const laterExport = await payload.create({
       collection: 'payload-jobs',
       data: {
@@ -110,6 +110,8 @@ test('follows both stages from school setup to Manage on a narrow screen', async
     })
     jobs.push(laterExport.id)
     await page.reload()
+    await expect(page.getByText(/1 item could not be prepared ahead/)).toBeVisible()
+    await page.getByRole('button', { name: 'Dismiss warning on this browser' }).click()
     await expect(setupLink).toHaveCount(0)
   } finally {
     await settings({

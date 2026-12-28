@@ -1838,12 +1838,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     You can use the site while the server works. As a Site Administrator, look at
                     the top of <strong>Manage</strong> to see whether teaching materials are being
-                    imported or prepared. While files are being prepared, you can see how many are
-                    done and the percentage. The box goes away when the files are ready. If you see
-                    a problem, read the message and choose <strong>Open school setup</strong> to
-                    check again. If some files could not be prepared, try downloading them from{' '}
-                    <strong>Lessons</strong>. When preparation has ended, choose{' '}
-                    <strong>Dismiss warning on this browser</strong> to close the warning.
+                    imported or prepared. You can see how many items are prepared and the
+                    percentage. Each lesson plan or presentation counts as one item. The box goes
+                    away when all items are ready. If you see a problem, read the message and choose{' '}
+                    <strong>Open school setup</strong> to check again.{' '}
+                    <strong>Teaching materials ready, except …</strong> shows how many items the
+                    server could not prepare ahead. Teachers can still open those items from{' '}
+                    <strong>Lessons</strong>. The first opening takes longer. When preparation has
+                    ended, choose <strong>Dismiss warning on this browser</strong> to close the
+                    warning.
                   </p>
                   <p>
                     If the school uses {CLASSROOM_APP_NAME}, connect it next. Stay signed in, open

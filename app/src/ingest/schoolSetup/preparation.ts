@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { poolDb, rowsOf, sqlIdList } from '../../lib/txDb'
+import { relId } from '../../lib/relId'
 import type { CleanupWarning } from '../aresUpload/types'
 import { isObject } from '../resourceLinks'
 
@@ -11,7 +12,27 @@ export type SetupPreparation = {
   decks: number[]
   cleanupWarnings?: CleanupWarning[]
   jobIds?: number[]
-  completion?: { at: string; failedCount: number }
+  queueing?: true
+  queueFailed?: true
+  capacitySkipped?: true
+  completion?: { at: string; failedCount: number; notPreparedCount?: number }
+}
+
+/** Keep a capacity skip before Payload removes the successful job row. */
+export async function recordSetupCapacitySkip(payload: Payload, meta: unknown) {
+  const setupId = isObject(meta) && relId(meta.setupMaterialsJobId)
+  if (!setupId) return
+  try {
+    await poolDb(payload).execute(sql`
+      UPDATE system_settings
+      SET setup_preparation = setup_preparation || '{"capacitySkipped": true}'::jsonb
+      WHERE setup_materials_job_id = ${setupId}
+        AND setup_preparation ? 'plans'
+        AND NOT (setup_preparation ? 'completion' OR setup_preparation ? 'capacitySkipped')
+    `)
+  } catch (err) {
+    payload.logger.error({ err, setupId }, 'Could not record the school setup cache capacity skip')
+  }
 }
 
 export function hasPreparation(prep: unknown): prep is SetupPreparation {
@@ -46,6 +67,6 @@ export async function preparationJobs(payload: Payload, prep: SetupPreparation) 
     const plan = task === 'generateVersionArtifact'
     const version = plan ? input.versionId : input.deckVersionId
     if (typeof version !== 'number' || !(plan ? plans : decks).has(version)) return []
-    return [{ id, file: `${task}:${version}`, failed: has_error === true }]
+    return [{ id, item: `${task}:${version}`, failed: has_error === true }]
   })
 }

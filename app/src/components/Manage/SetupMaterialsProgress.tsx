@@ -10,9 +10,12 @@ import { useSetupStatusPolling } from './useSetupStatusPolling'
 
 const labels = {
   importing: 'Step 1 of 2 — Importing teaching materials',
-  preparing: 'Step 2 of 2 — Preparing files',
+  preparing: 'Step 2 of 2 — Preparing teaching materials',
   importFailed: 'Teaching materials import stopped',
-  renderFailed: 'Some files could not be prepared',
+  preparationFailed: 'Preparing teaching materials could not start',
+  partlyReady: 'Some teaching materials could not be prepared',
+  nothingToPrepare: 'There were no lesson plans or presentations to prepare',
+  completionUnknown: 'Earlier setup did not record which items were prepared',
   ready: 'Teaching materials ready',
 }
 
@@ -47,26 +50,56 @@ export function SetupMaterialsProgress({
   const label = useId()
   const [dismissedHere, setDismissedHere] = useState<string>()
   const dismissed = useSyncExternalStore(watchDismissal, savedDismissal, () => null)
-  const failedRun = status?.state === 'renderFailed' ? status.preparationId : undefined
-  if (status?.skipped || status?.state === 'empty' || (status?.state === 'ready' && !showReady))
+  const state = status?.state
+  const warning =
+    status?.state === 'partlyReady' || status?.state === 'preparationFailed' ? status : undefined
+  const dismissibleRun =
+    warning?.preparationId ??
+    (manage && status?.state === 'nothingToPrepare' ? status.preparationId : undefined)
+  if (
+    status?.skipped ||
+    state === 'empty' ||
+    ((state === 'ready' || state === 'completionUnknown') && !showReady)
+  )
     return null
-  if (failedRun && (failedRun === dismissed || failedRun === dismissedHere)) return null
+  if (dismissibleRun && (dismissibleRun === dismissed || dismissibleRun === dismissedHere))
+    return null
 
   const Heading = showReady ? 'h3' : 'h2'
-  const state = status?.state
+  const missing = warning?.notPreparedCount ?? 0
+  const items = `${missing} ${missing === 1 ? 'item' : 'items'}`
+  const someReady = status?.state === 'partlyReady' && missing > 0 && status.total > missing
+  const heading = someReady
+    ? `Teaching materials ready, except ${items}`
+    : state
+      ? labels[state]
+      : 'Teaching materials progress'
   return (
     <section className={styles.panel} aria-labelledby={label}>
       <div aria-live="polite">
-        <Heading id={label}>{state ? labels[state] : 'Teaching materials progress'}</Heading>
+        <Heading id={label}>{heading}</Heading>
         {unavailable && <p>Couldn’t check the latest progress.</p>}
         {state === 'importFailed' && (
           <p>The import did not finish. Check the ZIPs and try again.</p>
         )}
         {status?.state === 'preparing' && status.failedCount > 0 && (
-          <p>Some files could not be prepared. The server is still preparing other files.</p>
+          <p>Some items could not be prepared. The server is still preparing other items.</p>
         )}
-        {state === 'renderFailed' && <p>Try downloading those files from Lessons.</p>}
+        {warning && (
+          <p>
+            {missing > 0 && !someReady && `${items} could not be prepared ahead. `}
+            {missing > 0
+              ? 'Teachers can still open them. The first opening takes longer.'
+              : 'Teachers can still open their materials. The first opening may take longer.'}
+          </p>
+        )}
       </div>
+      {warning?.capacitySkipped && (
+        <details>
+          <summary>Technical details (for the technician)</summary>
+          <p>Temporary document storage was full. Raise ARTIFACT_CACHE_MAX_BYTES.</p>
+        </details>
+      )}
       {state === 'importing' && <progress aria-labelledby={label} />}
       {status?.state === 'preparing' && (
         <>
@@ -89,20 +122,20 @@ export function SetupMaterialsProgress({
           Open school setup
         </Link>
       )}
-      {failedRun && (
+      {dismissibleRun && (
         <button
           className="btn btn--quiet"
           type="button"
           onClick={() => {
-            setDismissedHere(failedRun)
+            setDismissedHere(dismissibleRun)
             try {
-              window.localStorage.setItem(dismissalKey, failedRun)
+              window.localStorage.setItem(dismissalKey, dismissibleRun)
             } catch {
-              // The warning still closes on this page when browser storage is off.
+              // The panel still closes on this page when browser storage is off.
             }
           }}
         >
-          Dismiss warning on this browser
+          {warning ? 'Dismiss warning on this browser' : 'Dismiss on this browser'}
         </button>
       )}
     </section>

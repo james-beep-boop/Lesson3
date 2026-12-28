@@ -34,7 +34,11 @@ const KINDS = ['docx', 'pdf'] as const
  * messagePing enqueue precedent): teachers just fall back to the cold 202/poll path.
  * Accepts ingest's partial req (type-only import — no runtime dependency on the ingest module).
  */
-export async function prewarmVersionArtifacts(req: IngestReq, versionId: number): Promise<void> {
+export async function prewarmVersionArtifacts(
+  req: IngestReq,
+  versionId: number,
+  setupMaterialsJobId?: number,
+): Promise<void> {
   try {
     // The files' cache scope includes the ARES IDs. Read outside the caller's transaction, like
     // the rest: a version it has not committed yet is not found, and has no cached files either.
@@ -62,7 +66,11 @@ export async function prewarmVersionArtifacts(req: IngestReq, versionId: number)
     await Promise.all(
       wanted.map(async ({ input }) => {
         try {
-          await enqueueDetached(req.payload, { task: GENERATE_VERSION_ARTIFACT_SLUG, input })
+          await enqueueDetached(req.payload, {
+            task: GENERATE_VERSION_ARTIFACT_SLUG,
+            input,
+            meta: setupMaterialsJobId ? { setupMaterialsJobId } : undefined,
+          })
         } catch (error) {
           // Another promotion/request won the exact same pending-job insert. The database invariant
           // has already achieved the desired state, so this is a successful coalesce, not an alert.

@@ -3,5 +3,5 @@
 export function teachingMaterialsProgress(done: number, total: number) {
   if (done >= total) return 'Teaching materials ready'
   const percent = Math.floor((done * 100) / total)
-  return `${done} of ${total} lesson plans and presentations done (${percent}%).`
+  return `${done} of ${total} ${total === 1 ? 'item' : 'items'} prepared (${percent}%).`
 }

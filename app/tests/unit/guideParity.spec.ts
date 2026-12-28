@@ -487,8 +487,13 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'You can use the site while the server works.',
   },
   {
-    what: 'Manage shows the file count and percentage during preparation',
-    claim: 'While files are being prepared, you can see how many are done and the percentage.',
+    what: 'Manage shows the item count and percentage during preparation',
+    claim: 'You can see how many items are prepared and the percentage.',
+  },
+  {
+    what: 'what a partial preparation result means',
+    claim:
+      'Teaching materials ready, except … shows how many items the server could not prepare ahead.',
   },
   { what: 'the update has its own box', claim: 'Manage → Update Content Manager' },
   {

@@ -2,7 +2,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { ManageSetupMaterialsProgress } from '@/components/Manage/SetupMaterialsProgress'
+import {
+  ManageSetupMaterialsProgress,
+  SetupMaterialsProgress,
+} from '@/components/Manage/SetupMaterialsProgress'
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
 import { teachingMaterialsProgress } from '@/lib/setupProgress'
 
@@ -25,7 +28,7 @@ const preparing = {
   progress: teachingMaterialsProgress(13, 844),
 } satisfies SetupProgress
 const stage1 = 'Step 1 of 2 — Importing teaching materials'
-const stage2 = 'Step 2 of 2 — Preparing files'
+const stage2 = 'Step 2 of 2 — Preparing teaching materials'
 const tick = (ms = 3000) => act(async () => vi.advanceTimersByTimeAsync(ms))
 
 let fetchStatus: ReturnType<typeof vi.fn<typeof fetch>>
@@ -43,20 +46,32 @@ afterEach(() => {
 
 it('shows an early failure alongside progress and polls until the final warning can be dismissed', async () => {
   const mixed = { ...preparing, failedCount: 1 }
-  const failed = { ...mixed, state: 'renderFailed' } as const
+  const failed = {
+    ...mixed,
+    state: 'partlyReady',
+    notPreparedCount: 1,
+    capacitySkipped: true,
+  } as const
   fetchStatus
     .mockResolvedValueOnce(Response.json(mixed))
     .mockResolvedValueOnce(Response.json(failed))
   const page = render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
   await tick()
-  expect(screen.getByText(/The server is still preparing other files/)).toBeTruthy()
+  expect(screen.getByText(/The server is still preparing other items/)).toBeTruthy()
   expect(screen.getByRole('progressbar', { name: stage2 }).getAttribute('value')).toBe('13')
   const dismiss = 'Dismiss warning on this browser'
   expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
   await tick()
   expect(screen.queryByRole('progressbar')).toBeNull()
+  const heading = 'Teaching materials ready, except 1 item'
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+  expect(
+    screen.getByText(/Teachers can still open them. The first opening takes longer/),
+  ).toBeTruthy()
+  const details = screen.getByText('Technical details (for the technician)').parentElement
+  expect(details?.textContent).toContain('Raise ARTIFACT_CACHE_MAX_BYTES.')
   fireEvent.click(screen.getByRole('button', { name: dismiss }))
-  expect(screen.queryByRole('heading', { name: 'Some files could not be prepared' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
   page.unmount()
   const remounted = render(<ManageSetupMaterialsProgress initialStatus={failed} />)
   expect(screen.queryByRole('button', { name: dismiss })).toBeNull()
@@ -97,14 +112,26 @@ it('shows each stage and removes the panel when the files are ready', async () =
 
 it.each([
   [importing, 'importFailed', 'The import did not finish. Check the ZIPs and try again.'],
-  [preparing, 'renderFailed', 'Try downloading those files from Lessons.'],
+  [
+    preparing,
+    'preparationFailed',
+    'Teachers can still open their materials. The first opening may take longer.',
+  ],
 ] as const)(
   'keeps the %s failure visible and stops checking',
   async (initialStatus, state, message) => {
-    fetchStatus.mockResolvedValueOnce(Response.json({ ...preparing, state }))
+    fetchStatus.mockResolvedValueOnce(
+      Response.json({
+        ...preparing,
+        state,
+        notPreparedCount: 0,
+        capacitySkipped: false,
+      }),
+    )
     render(<ManageSetupMaterialsProgress initialStatus={initialStatus} />)
     await tick()
     expect(screen.getByText(message)).toBeTruthy()
+    expect(screen.queryByText('Technical details (for the technician)')).toBeNull()
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.getByRole('link', { name: 'Open school setup' }).getAttribute('href')).toBe(
       '/setup',
@@ -113,6 +140,58 @@ it.each([
     expect(fetchStatus).toHaveBeenCalledTimes(1)
   },
 )
+
+it('lets Manage dismiss an empty import on this browser even after more materials are added', async () => {
+  const empty = {
+    ...preparing,
+    planCount: 0,
+    progress: undefined,
+    state: 'nothingToPrepare',
+    done: 0,
+    total: 0,
+    notPreparedCount: 0,
+    capacitySkipped: false,
+  } as const
+  fetchStatus.mockResolvedValueOnce(Response.json(empty))
+  const page = render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+  await tick()
+  const heading = 'There were no lesson plans or presentations to prepare'
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss on this browser' }))
+  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+  page.unmount()
+
+  const revisited = render(
+    <ManageSetupMaterialsProgress initialStatus={{ ...empty, planCount: 1 }} />,
+  )
+  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+  revisited.unmount()
+  render(
+    <ManageSetupMaterialsProgress
+      initialStatus={{ ...empty, preparationId: '2:2026-12-02T00:00:00Z' }}
+    />,
+  )
+  expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+})
+
+it('shows an unmeasured older result on the setup summary', () => {
+  const status = {
+    ...preparing,
+    state: 'completionUnknown',
+    notPreparedCount: undefined,
+    done: undefined,
+    capacitySkipped: false,
+  } as const
+  const manage = render(<ManageSetupMaterialsProgress initialStatus={status} />)
+  expect(screen.queryByRole('heading')).toBeNull()
+  manage.unmount()
+
+  render(<SetupMaterialsProgress status={status} unavailable={false} showReady />)
+  expect(
+    screen.getByRole('heading', { name: 'Earlier setup did not record which items were prepared' }),
+  ).toBeTruthy()
+})
 
 it('keeps the last known stage after a failed check and aborts an outstanding check on unmount', async () => {
   fetchStatus

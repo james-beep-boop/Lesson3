@@ -15,6 +15,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { deckInputFields } from '../../src/decks/renderVersion'
 import { storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { countNotPreparedItems } from '../../src/ingest/schoolSetup/preparedItems'
 import config from '../../src/payload.config'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
@@ -186,6 +187,24 @@ async function list() {
   const { units } = JSON.parse(text) as { units: { lessons: { presentation: object | null }[] }[] }
   return units
 }
+
+it('measures the setup completion check for a full grade of presentations', async () => {
+  const versions = await query<{ id: number }>(sql`
+    SELECT official_version_id AS id FROM decks WHERE lesson_plan_id = ${fx.plan.id}
+  `)
+  expect(versions).toHaveLength(PRESENTATIONS)
+  const began = performance.now()
+  const missing = await countNotPreparedItems(
+    fx.payload,
+    [],
+    versions.map(({ id }) => id),
+  )
+  console.log(
+    `Setup completion check, ${PRESENTATIONS} presentations: ${(performance.now() - began).toFixed(1)} ms`,
+  )
+  // The benchmark fixture creates database rows without prewarming their exports.
+  expect(missing).toBe(PRESENTATIONS)
+}, 60_000)
 
 it('holds a few presentations in memory for a full grade, for one caller or five', async () => {
   setFlagsFromString('--expose-gc')

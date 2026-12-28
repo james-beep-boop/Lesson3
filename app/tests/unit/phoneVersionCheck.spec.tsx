@@ -126,7 +126,7 @@ it('says a lost connection is fine, as a status rather than an alert', async () 
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it.each(['empty', 'importFailed', 'renderFailed'] as const)(
+it.each(['empty', 'importFailed', 'partlyReady'] as const)(
   'uses the date of already installed materials when setup is %s',
   async (state) => {
     stubFetch()

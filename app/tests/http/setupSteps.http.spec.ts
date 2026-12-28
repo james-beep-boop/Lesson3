@@ -87,7 +87,7 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
   ).toBe(409)
 })
 
-it('finishes tracking only the preparation jobs for this setup, including a failed file', async () => {
+it('finishes tracking this setup’s jobs and counts items missing from the cache', async () => {
   const { payload } = fx
   const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
   const startedAt = new Date().toISOString()
@@ -139,10 +139,12 @@ it('finishes tracking only the preparation jobs for this setup, including a fail
       id: pending.id,
       data: { completedAt: new Date().toISOString() },
     })
-    const final = { state: 'renderFailed', done: 1, total: 2, failedCount: 1 }
+    const final = { state: 'partlyReady', done: 0, total: 2, failedCount: 1, notPreparedCount: 2 }
     expect(await status()).toMatchObject(final)
     expect(await payload.findGlobal({ slug: 'system-settings', depth: 0 })).toMatchObject({
-      setupPreparation: { completion: { at: expect.any(String), failedCount: 1 } },
+      setupPreparation: {
+        completion: { at: expect.any(String), failedCount: 1, notPreparedCount: 2 },
+      },
     })
     await payload.delete({ collection: 'payload-jobs', id: failed.id })
     jobs.shift()
@@ -255,7 +257,7 @@ it('replaces stored materials by their document ID when a Site administrator use
     await vi.waitFor(
       async () => {
         const { state } = await (await request('siteAdmin')).json()
-        expect(state).toMatch(/^(preparing|ready|renderFailed)$/)
+        expect(state).toMatch(/^(preparing|ready|partlyReady)$/)
       },
       { timeout: 90_000, interval: 1000 },
     )

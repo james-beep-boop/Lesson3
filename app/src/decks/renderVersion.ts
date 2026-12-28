@@ -2,7 +2,7 @@ import type { PayloadRequest } from 'payload'
 import sharp from 'sharp'
 
 import { buildDeckWithChecks, buildDeckWithReport, DeckBuildError, type DeckCheckPosition } from '.'
-import { findDeckArt, readDeckArt } from './art'
+import { findDeckArt, readDeckArt, type DeckArtKey } from './art'
 import { deckArtIds, missingDocumentIds, withoutDocumentIds } from './spec'
 import { readDeckAidsFile, readDeckSpec } from './storage'
 import type { AresDataObject } from '../generator'
@@ -66,6 +66,20 @@ export function deckBuildData(planVersion: LessonBundleVersion): AresDataObject 
 
 export type DeckPicture = { artId: string; file: Awaited<ReturnType<typeof findDeckArt>> }
 
+/** The picture lookups in cache-key order. */
+export function deckPictureKeys(
+  planId: number,
+  lessonNumber: number,
+  spec: Record<string, unknown>,
+  planVersion: DocumentSnapshot,
+): DeckArtKey[] {
+  const index = planVersion.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
+  const lessonKeys = lessonKeysAt(planVersion, index)
+  return [...deckArtIds(spec)]
+    .filter(Boolean)
+    .map((artId) => ({ lessonPlan: planId, lessonNumber, artId, lessonKeys }))
+}
+
 /** The stored picture for each art id the spec names, for the deck's lesson. */
 export function findDeckPictures(
   req: PayloadRequest,
@@ -74,12 +88,10 @@ export function findDeckPictures(
   spec: Record<string, unknown>,
   planVersion: DocumentSnapshot,
 ): Promise<DeckPicture[]> {
-  const index = planVersion.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
-  const keys = lessonKeysAt(planVersion, index)
   return Promise.all(
-    [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
+    deckPictureKeys(planId, lessonNumber, spec, planVersion).map(async ({ artId, lessonKeys }) => ({
       artId,
-      file: await findDeckArt(req, planId, lessonNumber, artId, keys),
+      file: await findDeckArt(req, planId, lessonNumber, artId, lessonKeys),
     })),
   )
 }
@@ -158,7 +170,7 @@ export function deckArtifactKeys({
   versionId: number
   planVersionId: number
   lessonNumber: number
-  pictures: DeckPicture[]
+  pictures: { file: { id: number } | null }[]
   /** The spec's document IDs. */
   documents?: unknown
 }) {
@@ -306,7 +318,7 @@ export const deckInputFields = {
  * before may have it: all its files are then made without document IDs, and cached as such (issue 1212).
  */
 export function deckBuildInputs(
-  req: PayloadRequest,
+  req: Pick<PayloadRequest, 'payload'>,
   version: Pick<DeckVersion, 'id' | keyof typeof deckInputFields>,
 ): { spec: Record<string, unknown>; aids: Record<string, unknown> } {
   const spec = readDeckSpec(version.spec)
