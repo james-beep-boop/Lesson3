@@ -74,14 +74,17 @@ describe('an empty cache file is a miss', () => {
 })
 
 describe('a stored file is on disk before its name', () => {
-  it('syncs the temp file before the rename, for a buffer and for a stream', async () => {
+  it('syncs the temp file before the rename and the folder after it, for a buffer and for a stream', async () => {
     const order: string[] = []
     const realOpen = fs.open
     vi.spyOn(fs, 'open').mockImplementation(async (...args: Parameters<typeof fs.open>) => {
       const handle = await realOpen(...args)
       const realSync = handle.sync.bind(handle)
       handle.sync = async () => {
-        order.push(`sync ${path.basename(String(args[0])).endsWith('.tmp') ? 'tmp' : 'other'}`)
+        const file = String(args[0])
+        order.push(
+          `sync ${file.endsWith('.tmp') ? 'tmp' : file === process.env.ARTIFACT_CACHE_DIR ? 'folder' : 'other'}`,
+        )
         return realSync()
       }
       return handle
@@ -96,7 +99,14 @@ describe('a stored file is on disk before its name', () => {
     await cache.putArtifact('buffer', Buffer.from('a'))
     await cache.putArtifactStream('stream', Readable.from([Buffer.from('b')]))
 
-    expect(order).toEqual(['sync tmp', 'rename', 'sync tmp', 'rename'])
+    expect(order).toEqual([
+      'sync tmp',
+      'rename',
+      'sync folder',
+      'sync tmp',
+      'rename',
+      'sync folder',
+    ])
   })
 
   it('syncs a prepared batch before publishing it', async () => {
@@ -120,6 +130,7 @@ describe('a stored file is on disk before its name', () => {
 
     expect(stored).toBe(true)
     expect(synced.filter((file) => file.endsWith('.tmp'))).toHaveLength(2)
+    expect(synced.filter((file) => file === process.env.ARTIFACT_CACHE_DIR)).toHaveLength(2)
     expect(await cache.hasArtifact('pptx')).toBe(true)
     expect(await cache.hasArtifact('pdf')).toBe(true)
   })

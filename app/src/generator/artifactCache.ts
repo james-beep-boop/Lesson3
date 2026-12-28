@@ -282,6 +282,10 @@ async function storeAtomically(
     const { size } = await fs.stat(tmp)
     if (size > MAX_BYTES) throw new ArtifactTooLargeError(size)
     await publish(tmp)
+    // ⚑ AND SYNC THE FOLDER AFTER IT. The rename lives in the folder, not the file: without this a
+    // power cut can lose the new name although the job already counts the file as made (Mark's
+    // v1.29.1 power-cut test, coordination #297). The bytes were safe; the entry was just missing.
+    await syncFile(CACHE_DIR)
   } finally {
     // rename removes the temp on success; unlink closes interrupted-write leaks on failure.
     // Cleanup is best-effort so an unlink fault cannot mask the original write/rename failure.
@@ -289,7 +293,7 @@ async function storeAtomically(
   }
 }
 
-/** fsync a written file. Linux allows it on a read-only handle. */
+/** fsync a written file or a folder. Linux allows it on a read-only handle. */
 async function syncFile(file: string): Promise<void> {
   const handle = await fs.open(file, 'r')
   try {
