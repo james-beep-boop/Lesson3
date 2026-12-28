@@ -60,6 +60,10 @@ describe('browser backup setup requests', () => {
     expect(parseBackupJob(setup)).toEqual(setup)
     expect(parseBackupJob({ ...setup, drive: 'none' })).not.toBeNull()
     expect(parseBackupJob({ ...setup, drive: 'resume' })).not.toBeNull()
+    const sheet = { ...setup, drive: 'resume', sheet: true } as const
+    expect(parseBackupJob(sheet)).toEqual(sheet)
+    // Only the app reads the mark: the host gets the same frame.
+    expect(backupJobFrame({ ...sheet, job: 'setup' })).toBe(`setup resume\n${words}\n${words}\n`)
     expect(parseBackupJob({ job: 'setup-start' })).toEqual({ job: 'setup-start' })
     expect(parseBackupJob({ job: 'usb-list' })).toEqual({ job: 'usb-list' })
     expect(parseBackupJob({ job: 'sheet-shown' })).toEqual({ job: 'sheet-shown' })
@@ -77,6 +81,10 @@ describe('browser backup setup requests', () => {
       { ...setup, drive: drive.toUpperCase() },
       { ...setup, drive: drive + '0' },
       { ...setup, extra: 1 },
+      { ...setup, sheet: true },
+      { ...sheet, drive: 'none' },
+      { ...sheet, sheet: false },
+      { ...sheet, extra: 1 },
       { job: 'setup', drive, password: words },
       { ...setup, password: `${words}\nnext` },
       { ...setup, typed: '' },

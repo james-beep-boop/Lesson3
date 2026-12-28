@@ -188,7 +188,7 @@ export function BackupSetup({
   }
 
   /** Follows a job that runs on after its request, until the server has recorded its result. */
-  async function follow(id: number, signal: AbortSignal, steps: boolean): Promise<BackupJobResult> {
+  async function follow(id: number, signal: AbortSignal): Promise<BackupJobResult> {
     for (;;) {
       const reply = await readRecent(signal)
       if (reply.ok) {
@@ -196,10 +196,8 @@ export function BackupSetup({
         if (data.active?.id !== id) {
           return data.jobs.find((entry) => entry.id === id)?.result ?? 'unavailable'
         }
-        if (steps) {
-          const step = data.active.progress && setupSteps[data.active.progress]
-          setProgress(step || 'Setting up backups…')
-        }
+        const step = data.active.progress && setupSteps[data.active.progress]
+        setProgress(step || 'Setting up backups…')
       } else {
         if (signal.aborted) return 'unavailable'
         // The app restarts once at the end of setup, so a failed read is retried.
@@ -213,20 +211,18 @@ export function BackupSetup({
   async function runSetupJob(
     request: BackupJobRequest,
     signal: AbortSignal,
-    steps: boolean,
   ): Promise<BackupJobResult> {
     const outcome = await runJob(request, signal)
-    return outcome.id === undefined ? outcome.result : follow(outcome.id, signal, steps)
+    return outcome.id === undefined ? outcome.result : follow(outcome.id, signal)
   }
 
   /** The server checks the paper password against the saved key and records the sheet as shown. */
   async function sheetStep(secret: string, signal: AbortSignal): Promise<BackupJobResult> {
     const deadline = Date.now() + sheetDeadlineMs
     for (;;) {
-      const result = await runSetupJob(
-        { job: 'setup', drive: 'resume', password: secret, typed: secret },
+      const { result } = await runJob(
+        { job: 'setup', drive: 'resume', password: secret, typed: secret, sheet: true },
         signal,
-        false,
       )
       if (!sheetRetry.includes(result) || signal.aborted || Date.now() > deadline) return result
       setProgress('Preparing the recovery sheet. Keep this page open…')
@@ -264,7 +260,6 @@ export function BackupSetup({
             typed,
           },
           signal,
-          true,
         )
         if (result === 'set-up') {
           setProgress('Preparing the recovery sheet. Keep this page open…')
