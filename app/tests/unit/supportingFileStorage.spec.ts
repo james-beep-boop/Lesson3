@@ -20,6 +20,8 @@ import {
   syncDirectory,
 } from '@/lib/supportingFileStorage'
 
+import { REPO_ROOT } from '../helpers/repoRoot'
+
 const KEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
 const OTHER_KEY = '9b2d6c1e-0a4f-4e7b-8c3d-5f6a7b8c9d0e'
 const OID = '16384'
@@ -217,7 +219,6 @@ describe('settleLegacyFolder: the record is cleared only once the move is on dis
 
 describe('the key table: migration, restore-db.sh and the push table agree', () => {
   const APP_DIR = join(__dirname, '..', '..')
-  const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
   const MIGRATION = '20261129_120000_supporting_files_storage'
   const ddl = (path: string) => {
     const source = readFileSync(path, 'utf8')
@@ -228,7 +229,7 @@ describe('the key table: migration, restore-db.sh and the push table agree', () 
   const migrationDdl = ddl(join(APP_DIR, 'src', 'migrations', `${MIGRATION}.ts`))
 
   it('restore-db.sh creates the table exactly as the migration does', () => {
-    expect(ddl(join(REPO_DIR, 'scripts', 'restore-db.sh'))).toBe(migrationDdl)
+    expect(ddl(join(REPO_ROOT, 'scripts', 'restore-db.sh'))).toBe(migrationDdl)
   })
 
   it('the push table has the same columns and check', () => {
@@ -272,7 +273,7 @@ describe('the key table: migration, restore-db.sh and the push table agree', () 
   })
 
   it('restore-db.sh records no old folder: it unpacks the files into the new key folder', () => {
-    const source = readFileSync(join(REPO_DIR, 'scripts', 'restore-db.sh'), 'utf8')
+    const source = readFileSync(join(REPO_ROOT, 'scripts', 'restore-db.sh'), 'utf8')
     expect(source).toContain(
       'INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());',
     )

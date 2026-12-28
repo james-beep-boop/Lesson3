@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import { installLoginClientTracking } from '../../scripts/login-client.mjs'
+import { REPO_ROOT } from '../helpers/repoRoot'
 import {
   cameByServerOnlyPort,
   SERVER_ONLY_PORT,
@@ -124,8 +125,7 @@ it('says so and leaves the app running when its port is taken', async () => {
 })
 
 it('is published on the server’s loopback address alone', () => {
-  const root = process.env.LESSON3_REPO_ROOT ?? join(__dirname, '..', '..', '..')
-  const compose = readFileSync(join(root, 'docker-compose.yml'), 'utf8')
+  const compose = readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8')
   const published = compose.match(new RegExp(`^ *- ".*:${SERVER_ONLY_PORT}"$`, 'gm'))
   expect(published?.map((line) => line.trim())).toEqual([
     `- "127.0.0.1:1\${LESSON3_HTTP_PORT:-3001}:${SERVER_ONLY_PORT}"`,

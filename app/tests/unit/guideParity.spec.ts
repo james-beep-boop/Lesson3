@@ -36,13 +36,13 @@ import { describe, expect, it } from 'vitest'
 
 import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
 
-const APP_DIR = join(__dirname, '..', '..')
-/** Mirrors `envTemplateParity.spec.ts`: the mount point in the container, the parent dir locally. */
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
+import { REPO_ROOT } from '../helpers/repoRoot'
 
-const GUIDE_MD = join(REPO_DIR, 'USER_GUIDE.md')
+const APP_DIR = join(__dirname, '..', '..')
+
+const GUIDE_MD = join(REPO_ROOT, 'USER_GUIDE.md')
 const GUIDE_PAGE = join(APP_DIR, 'src', 'app', '(frontend)', 'guide', 'page.tsx')
-const OPS_MD = join(REPO_DIR, 'docs', 'OPS.md')
+const OPS_MD = join(REPO_ROOT, 'docs', 'OPS.md')
 
 function read(path: string, hint: string): string {
   try {

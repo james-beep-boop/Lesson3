@@ -64,6 +64,7 @@ import { parse as parseEnvFile } from 'dotenv'
 import ts from 'typescript'
 
 import { isLocalDatabaseUri } from '../../scripts/lib/localDbGuard'
+import { REPO_ROOT } from '../helpers/repoRoot'
 
 const APP_DIR = join(__dirname, '..', '..')
 
@@ -77,12 +78,11 @@ const APP_DIR = join(__dirname, '..', '..')
  * self-explaining (six reported assertions, not a silent collection crash); and CI bind-mounts the root
  * `.env.example` at `LESSON3_REPO_ROOT`. It mounts **that one file, not the workspace** — a workspace
  * mount would expose `.git`, and with it the GITHUB_TOKEN a checkout persists there, to every dev
- * dependency running under vitest. Keep `REPO_DIR` used for exactly this one path, or that mount has to
+ * dependency running under vitest. Keep `REPO_ROOT` used for exactly this one path, or that mount has to
  * widen again. The parent directory remains the fallback for local runs and for the Rock, where it is
- * correct.
+ * correct (see `helpers/repoRoot.ts`).
  */
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
-const ROOT_TEMPLATE = join(REPO_DIR, '.env.example')
+const ROOT_TEMPLATE = join(REPO_ROOT, '.env.example')
 const APP_TEMPLATE = join(APP_DIR, '.env.example')
 const ENV_MODULE_REL = 'src/lib/env.ts'
 

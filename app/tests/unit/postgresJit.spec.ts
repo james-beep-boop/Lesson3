@@ -9,11 +9,11 @@ import { join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(__dirname, '..', '..', '..')
+import { REPO_ROOT } from '../helpers/repoRoot'
 
 /** The `postgres:` service block of a compose file, up to the next top-level service. */
 function postgresService(path: string): string {
-  const source = readFileSync(join(REPO_DIR, path), 'utf8')
+  const source = readFileSync(join(REPO_ROOT, path), 'utf8')
   const match = source.match(/^ {2}postgres:\n((?: {4}.*\n|\s*\n)+)/m)
   if (!match?.[1]) throw new Error(`No postgres service found in ${path}.`)
   return match[1]
