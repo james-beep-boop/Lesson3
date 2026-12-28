@@ -69,7 +69,14 @@ const payload = {
       collection === 'lesson-plans' ? plan : { ...planVersion, id },
   ),
   find: vi.fn(
-    async ({ collection, overrideAccess }: { collection: string; overrideAccess?: boolean }) => ({
+    async ({
+      collection,
+      overrideAccess,
+    }: {
+      collection: string
+      overrideAccess?: boolean
+      where?: unknown
+    }) => ({
       docs:
         collection === 'decks'
           ? shown
@@ -91,7 +98,7 @@ const request = (query: Record<string, string>, caller = user, id = planVersion.
     headers: new Headers(),
   }) as never
 
-function expectedZipKey(firstDocuments: typeof documents | undefined) {
+function expectedZipKey(firstDocuments: typeof documents | undefined, lessons = [1, 2]) {
   const scopes = [
     deckArtifactKeys({
       versionId: 8,
@@ -107,7 +114,7 @@ function expectedZipKey(firstDocuments: typeof documents | undefined) {
       documents,
       pictures: [{ file: null }, { file: null }],
     }),
-  ].map(({ slidesScope }) => slidesScope)
+  ].flatMap(({ slidesScope }, index) => (lessons.includes(index + 1) ? [slidesScope] : []))
   return artifactKey({
     scope: `deck-zip:${DECK_RENDER_VERSION}:plan-version:5:${scopes.join('|')}`,
     kind: 'zip',
@@ -160,11 +167,32 @@ describe('presentation ZIP cache lookup', () => {
     },
   )
 
-  it('does not check the cache if any attached presentation version is unreadable', async () => {
-    readableVersions = versions.slice(1)
-    await expect(downloadPlanDecksEndpoint.handler(request({ as: 'pdf' }))).rejects.toMatchObject({
-      status: 403,
-    })
+  it.each([1, 2])('uses only the scope of readable Lesson %i', async (lesson) => {
+    readableVersions = versions.slice(lesson - 1, lesson)
+    const key = expectedZipKey(documents, [lesson])
+    vi.mocked(hasArtifact).mockResolvedValueOnce(true)
+    const ready = await preparePlanDecksEndpoint.handler(request({ as: 'pdf' }))
+    expect(ready.headers.get('x-artifact-cache')).toBe('HIT')
+    expect(hasArtifact).toHaveBeenCalledExactlyOnceWith(key)
+    const { reader } = await getZip()
+    await reader.cancel()
+    expect(openArtifact).toHaveBeenCalledExactlyOnceWith(key)
+    const storedReads = payload.find.mock.calls.filter(
+      ([args]) => args.collection === 'deck-versions' && args.overrideAccess,
+    )
+    expect(storedReads.map(([args]) => args.where)).toEqual([
+      { id: { in: [readableVersions[0]!.id] } },
+      { id: { in: [readableVersions[0]!.id] } },
+    ])
+    expect(deckVersionRenderer).not.toHaveBeenCalled()
+  })
+
+  it('does not check the cache when no attached presentation version is readable', async () => {
+    readableVersions = []
+    for (const endpoint of [preparePlanDecksEndpoint, downloadPlanDecksEndpoint]) {
+      await expect(endpoint.handler(request({ as: 'pdf' }))).rejects.toMatchObject({ status: 404 })
+    }
+    expect(hasArtifact).not.toHaveBeenCalled()
     expect(openArtifact).not.toHaveBeenCalled()
     expect(deckVersionRenderer).not.toHaveBeenCalled()
   })

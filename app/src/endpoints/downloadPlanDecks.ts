@@ -86,12 +86,10 @@ async function readablePlanVersion(req: PayloadRequest, user: User) {
 /**
  * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
  * with the caller's access: the plan version, its plan, the decks and each deck version. Shared by the
- * ZIP download and the email of all presentations (`emailVersion.ts`, issue 654).
+ * ZIP download and the email of all presentations (`emailVersion.ts`, issue 654). Only readable
+ * presentations contribute to the ZIP cache key.
  */
-export async function readablePlanDecks(
-  req: PayloadRequest,
-  { requireAll = false }: { requireAll?: boolean } = {},
-) {
+export async function readablePlanDecks(req: PayloadRequest) {
   const { payload } = req
   const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
@@ -133,9 +131,6 @@ export async function readablePlanDecks(
     )
     return version ? [{ deck, version }] : []
   })
-  // An all-presentations download must refuse if a visible attachment has an unreadable version.
-  if (requireAll && entries.length !== shown.length)
-    throw new APIError('You cannot download all the presentations for this lesson plan.', 403)
   if (!entries.length) throw new APIError('This lesson plan has no presentations.', 404)
   return { planVersion, planId, kind: 'pdf' as const, entries }
 }
@@ -406,7 +401,7 @@ export const preparePlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'post',
   handler: async (req) => {
-    const decks = await readablePlanDecks(req, { requireAll: true })
+    const decks = await readablePlanDecks(req)
     const wantsZip = req.headers.get('accept') === 'application/zip'
     const cached = await cachedPlanDeckZip(req, decks, wantsZip)
     if (cached) return cached
@@ -484,7 +479,7 @@ export const downloadPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'get',
   handler: async (req) => {
-    const decks = await readablePlanDecks(req, { requireAll: true })
+    const decks = await readablePlanDecks(req)
     return (
       (await cachedPlanDeckZip(req, decks, true)) ??
       (await streamPreparedZip(req, await planDeckZip(req, decks), 'HIT')) ??

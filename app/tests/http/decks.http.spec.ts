@@ -1586,12 +1586,15 @@ it('authorizes cold and warm presentation ZIPs and invalidates them on promotion
         (await wire(`lesson-plan-presentations/${missing}?as=pdf`, 'editor', init)).status,
       ).toBe(404)
     }
-    // Model an attachment pointing at a version the caller may no longer read. Keep the pointer
-    // and the cache key inputs the same, so a hit without the read check could leak the file.
+    // Hide the only presentation without moving the pointer. A caller with no readable
+    // presentations gets the same 404 as a plan without any presentations.
     await markReplaced(new Date().toISOString())
     try {
       for (const init of [get, post]) {
-        expect((await wire(path, 'editor', init)).status).toBe(403)
+        const response = await body(await wire(path, 'editor', init), 404)
+        expect(response).toMatchObject({
+          errors: [{ message: 'This lesson plan has no presentations.' }],
+        })
       }
     } finally {
       await markReplaced(null)

@@ -520,6 +520,7 @@ it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cac
   // ZIP that holds it is not served.
   await hidden('deck-versions', official.get(9)!, async () => {
     expect(await entries(await download('teacher', planVersion), 'MISS')).toEqual(names([1]))
+    expect(await entries(await download('teacher', planVersion), 'HIT')).toEqual(names([1]))
   })
   // Both hidden: nothing to download.
   await hidden('deck-versions', official.get(1)!, () =>
