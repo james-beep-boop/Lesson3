@@ -92,6 +92,47 @@ const strandToggle = (page: Page, strand: string, sgLabel: string) =>
 /** Thin wrapper so the many call sites below keep reading `loginAs(page, 'editor')`. */
 const loginAs = (page: Page, key: RoleKey): Promise<void> => loginAsRole(page, fx, key)
 
+/**
+ * ⚑ RUNS IN THE PAGE (passed to `page.evaluate`, so it cannot use anything from this file). Returns each
+ * status-table cell's content width, and the words that break across lines although they would fit on a
+ * line of their own in that cell (issue 1381: "Succeede d"). A word wider than its cell may break: a long
+ * path or ID is allowed to. `reference` holds the widths to judge against, from before a squeeze; null
+ * judges the cells as they are.
+ */
+const brokenWordsInPage = (reference: number[] | null) => {
+  const cells = [...document.querySelectorAll<HTMLElement>('.status-table th, .status-table td')]
+  const widths = cells.map((cell) => {
+    const style = getComputedStyle(cell)
+    return cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  })
+  const broken: string[] = []
+  cells.forEach((cell, index) => {
+    const limit = reference ? reference[index] : widths[index]
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? ''
+      for (const match of text.matchAll(/\S+/g)) {
+        const start = match.index ?? 0
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + match[0].length)
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+        if (lines.size < 2) continue
+        // The word's width on one line, in the type it is set in.
+        const style = getComputedStyle(node.parentElement ?? cell)
+        const probe = document.createElement('span')
+        probe.textContent = match[0]
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font-family:${style.fontFamily};font-size:${style.fontSize};font-weight:${style.fontWeight};letter-spacing:${style.letterSpacing}`
+        document.body.append(probe)
+        const oneLine = probe.getBoundingClientRect().width
+        probe.remove()
+        if (oneLine <= limit) broken.push(match[0])
+      }
+    }
+  })
+  return { widths, broken }
+}
+
 /** Open "Lesson plans" → "Delete a plan (all versions)", the two-step most tests below need. */
 const openDeletePanel = async (page: Page) => {
   await openPanel(page, 'Lesson plans')
@@ -2344,6 +2385,61 @@ test.describe('Manage page', () => {
       await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
       await expect(page.locator('.status-table__value').first()).toBeVisible()
 
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow, 'the page is wider than a 360px screen').toBeLessThanOrEqual(0)
+    })
+
+    /**
+     * Issue 1381: the Installation status and Backups tables must keep whole words. Checked two ways:
+     * at each medium width as laid out, and with each table forced to its narrowest width, which is
+     * where a squeeze splits words ("Succeede d"). The narrow check judges each word against its normal
+     * cell width, so it fails on a table that squeezes words apart.
+     */
+    test('the status tables keep whole words at 1100, 1280 and 768px', async ({ page }) => {
+      await loginAs(page, 'siteAdmin')
+      await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
+      await expect(page.locator('.status-table__value').first()).toBeVisible()
+      // Open every "More", so its description and setting are laid out and measured too.
+      await page.evaluate(() =>
+        document.querySelectorAll<HTMLDetailsElement>('.status-table__more').forEach((d) => {
+          d.open = true
+        }),
+      )
+
+      for (const width of [1100, 1280, 768]) {
+        await page.setViewportSize({ width, height: 800 })
+        const { broken } = await page.evaluate(brokenWordsInPage, null)
+        expect(broken, `words broken across lines at ${width}px`).toEqual([])
+      }
+
+      await page.setViewportSize({ width: 1100, height: 800 })
+      const normal = await page.evaluate(brokenWordsInPage, null)
+      await page.evaluate(() =>
+        document.querySelectorAll<HTMLElement>('.status-table').forEach((table) => {
+          table.style.width = 'min-content'
+        }),
+      )
+      const squeezed = await page.evaluate(brokenWordsInPage, normal.widths)
+      expect(squeezed.broken, 'a table squeezed to its narrowest width splits words').toEqual([])
+    })
+
+    test('the status tables keep whole words, and do not scroll sideways, at 360px', async ({
+      page,
+    }) => {
+      await loginAs(page, 'siteAdmin')
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
+      await expect(page.locator('.status-table__value').first()).toBeVisible()
+      await page.evaluate(() =>
+        document.querySelectorAll<HTMLDetailsElement>('.status-table__more').forEach((d) => {
+          d.open = true
+        }),
+      )
+
+      const { broken } = await page.evaluate(brokenWordsInPage, null)
+      expect(broken, 'words broken across lines at 360px').toEqual([])
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
