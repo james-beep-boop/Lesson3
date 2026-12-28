@@ -9,14 +9,22 @@
  */
 import { vi } from 'vitest'
 
-vi.hoisted(() => {
+const session = vi.hoisted(() => {
   process.env.QUERY_COUNT = '1'
+  return { current: null as { payload: unknown; user: unknown } | null }
 })
+// Who is signed in needs a real HTTP request; the rest of the page is the real one.
+vi.mock('../../src/lib/session', () => ({ requireUser: async () => session.current }))
 
 import { sql } from '@payloadcms/db-postgres'
+import { getTableColumns } from '@payloadcms/db-postgres/drizzle'
 import type { Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import EditedVersionsPage, {
+  generateMetadata,
+} from '../../src/app/(frontend)/discuss/most-edited/versions/page'
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { PostTag } from '../../src/lib/discussionText'
 import { readEditedVersions } from '../../src/lib/editedVersions'
@@ -183,6 +191,162 @@ afterAll(async () => {
   await fx?.teardown()
 }, 60_000)
 
+/**
+ * The query log of a request, as what each statement names of the saved versions: their tables, and those
+ * tables' columns. Read from the SQL that was sent, so nested content (a table of its own for each part)
+ * or a content column shows here however it was asked for.
+ */
+function versionReadsIn(statements: string[]) {
+  const { tables } = payload.db as unknown as {
+    tables: Record<string, Parameters<typeof getTableColumns>[0]>
+  }
+  const ofVersions = Object.keys(tables).filter((name) =>
+    /^(deck_versions|lesson_bundle_versions)(_|$)/.test(name),
+  )
+  return statements.flatMap((statement) => {
+    const names = new Set([...statement.matchAll(/"([^"]+)"/g)].map(([, name]) => name!))
+    const read = ofVersions.filter((name) => names.has(name)).sort()
+    if (read.length === 0) return []
+    const columns = read.flatMap((table) =>
+      Object.values(getTableColumns(tables[table]!)).map(({ name }) => name),
+    )
+    return [{ tables: read, columns: [...new Set(columns)].filter((c) => names.has(c)).sort() }]
+  })
+}
+
+/**
+ * What one request reads of the saved versions, statement by statement. Of their content, only lesson
+ * titles, which a lesson's older keys are made from, and only for a plan that has such keys.
+ */
+const QUERY_LOG: Record<string, ReturnType<typeof versionReadsIn>> = {
+  presentations: [
+    // The row: its name and counts, and the ids of its versions. (`title` is the lesson plan's.)
+    {
+      tables: [
+        'deck_versions',
+        'deck_versions_change_tags',
+        'deck_versions_numbers',
+        'deck_versions_texts',
+        'lesson_bundle_versions',
+      ],
+      columns: [
+        'author_id',
+        'created_at',
+        'deck_id',
+        'id',
+        'lesson_plan_id',
+        'meta_substrand_name',
+        'number',
+        'order',
+        'parent_id',
+        'path',
+        'release_base',
+        'release_fingerprint',
+        'replaced_at',
+        'round',
+        'semver',
+        'subject_grade_id',
+        'text',
+        'title',
+        'value',
+      ],
+    },
+    // Which of those ids this reader can open.
+    { tables: ['deck_versions'], columns: ['deck_id', 'id', 'replaced_at', 'subject_grade_id'] },
+    // The page's 50 versions.
+    {
+      tables: ['deck_versions', 'deck_versions_change_tags'],
+      columns: [
+        'author_id',
+        'change_note',
+        'created_at',
+        'id',
+        'order',
+        'parent_id',
+        'semver',
+        'value',
+      ],
+    },
+  ],
+  'lesson plans': [
+    // The keys a lesson had before its ARES ID, only for a plan that has some: ids, numbers and titles.
+    {
+      tables: [
+        'lesson_bundle_versions',
+        'lesson_bundle_versions_changed_parts',
+        'lesson_bundle_versions_lessons',
+        'lesson_bundle_versions_texts',
+      ],
+      columns: [
+        '_order',
+        '_parent_id',
+        'id',
+        'lesson_id',
+        'lesson_key',
+        'lesson_plan_id',
+        'meta_substrand_id',
+        'number',
+        'order',
+        'parent_id',
+        'path',
+        'text',
+        'title',
+      ],
+    },
+    // The row: its name and counts, and the ids of its versions. (`title` is the lesson plan's.)
+    {
+      tables: [
+        'lesson_bundle_versions',
+        'lesson_bundle_versions_change_tags',
+        'lesson_bundle_versions_changed_parts',
+        'lesson_bundle_versions_texts',
+      ],
+      columns: [
+        '_parent_id',
+        'author_id',
+        'created_at',
+        'id',
+        'lesson_key',
+        'lesson_number',
+        'lesson_plan_id',
+        'meta_substrand_name',
+        'order',
+        'parent_id',
+        'part',
+        'path',
+        'release_base',
+        'release_fingerprint',
+        'replaced_at',
+        'round',
+        'semver',
+        'subject_grade_id',
+        'text',
+        'title',
+        'value',
+      ],
+    },
+    // Which of those ids this reader can open.
+    {
+      tables: ['lesson_bundle_versions'],
+      columns: ['id', 'lesson_plan_id', 'replaced_at', 'subject_grade_id'],
+    },
+    // The page's 50 versions.
+    {
+      tables: ['lesson_bundle_versions', 'lesson_bundle_versions_change_tags'],
+      columns: [
+        'author_id',
+        'change_note',
+        'created_at',
+        'id',
+        'order',
+        'parent_id',
+        'semver',
+        'value',
+      ],
+    },
+  ],
+}
+
 describe.each([SLIDES, PLANS])('the versions behind a row, of $name', (series) => {
   const { section, part, name } = series
   const { versions: collection } = section.series
@@ -298,6 +462,40 @@ describe.each([SLIDES, PLANS])('the versions behind a row, of $name', (series) =
     } finally {
       find.mockRestore()
     }
+  })
+
+  it('are opened as a page without reading any version content: its query log', async () => {
+    const { parent, release, ids, hidden } = fixtures.get(name)!
+    const searchParams = Promise.resolve({
+      [section.params.parent]: String(parent),
+      release: String(release),
+      [section.params.part]: String(part),
+    })
+    session.current = { payload, user: fx.users.editor }
+    // One whole request: the title and the page.
+    const { result: html, sql: log } = await countQueries(async () => {
+      await generateMetadata({ searchParams })
+      return renderToStaticMarkup(await EditedVersionsPage({ searchParams }))
+    })
+    expect(html).toContain(`Showing 50 of ${ids.length - hidden.length} versions.`)
+    expect(versionReadsIn(log)).toEqual(QUERY_LOG[name])
+    // Whole rows would hide what is read. `k` is the row's own counts.
+    expect(log.flatMap((statement) => statement.match(/\S+\.\*|select \*/gi) ?? [])).toEqual([
+      'k.*',
+      'k.*',
+    ])
+
+    // The same log of v1.28's read does show the content.
+    const { sql: old } = await countQueries(() => before('editor'))
+    const content =
+      name === 'presentations'
+        ? /^deck_versions_spec_/
+        : /^lesson_bundle_versions_(final_explanation|summary_table)_/
+    expect(
+      versionReadsIn(old)
+        .flatMap(({ tables }) => tables)
+        .filter((table) => content.test(table)).length,
+    ).toBeGreaterThan(0)
   })
 })
 

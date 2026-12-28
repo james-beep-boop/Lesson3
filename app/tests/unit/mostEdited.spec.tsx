@@ -357,7 +357,7 @@ describe('the versions behind a row', () => {
   })
 
   it('lists the versions of a lesson plan’s part', async () => {
-    const { findDistinct } = setup(editor, [], [version], [planRow])
+    const { findDistinct, queries } = setup(editor, [], [version], [planRow])
     const html = await versions({
       plan: '3',
       release: '12',
@@ -368,6 +368,8 @@ describe('the versions behind a row', () => {
     expect(html).toContain('Only people who can edit this lesson plan see this page.')
     expect(html).toContain('<a href="/admin/collections/lesson-bundle-versions/41">v1.0.3</a>')
     expect(findDistinct.mock.calls).toEqual([[readAsEditor('lesson-bundle-versions', [52, 50])]])
+    // The lessons' older keys are read for this plan, not for every plan that has some.
+    expect(queries[0]).toMatch(/WHERE p\."id" = \$1 AND p\."id" IN \(/)
   })
 
   it('is not found for a teacher, for no such slide, or without all three parts', async () => {

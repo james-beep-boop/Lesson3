@@ -21,7 +21,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Logger as DrizzleLogger } from 'drizzle-orm'
 import type { Payload } from 'payload'
 
-type Counter = { queries: number }
+/** `sql` is there only when a test asked for the statements themselves ({@link countQueries}). */
+type Counter = { queries: number; sql?: string[] }
 type State = { storage: AsyncLocalStorage<Counter>; watching: boolean }
 
 /** Header the timing script sends so it can find its own request's line in the log. */
@@ -45,9 +46,11 @@ export function queryCountLogger(): DrizzleLogger | undefined {
   if (!enabled()) return undefined
   const { storage } = state()
   return {
-    logQuery() {
+    logQuery(query) {
       const counter = storage.getStore()
-      if (counter) counter.queries++
+      if (!counter) return
+      counter.queries++
+      counter.sql?.push(query)
     },
   }
 }
@@ -58,16 +61,16 @@ export function currentQueryCount(): number | undefined {
 }
 
 /**
- * The SQL queries `run` sends, counted on its own counter: an integration test's page render, which
- * has no HTTP request (issue 1015). Fails loudly when counting is off, so a test cannot pass on 0.
+ * The SQL queries `run` sends, counted on its own counter, and their text without the values: an
+ * integration test's page render, which has no HTTP request (issue 1015). Fails loudly when counting is off, so a test cannot pass on 0.
  */
 export async function countQueries<T>(
   run: () => Promise<T>,
-): Promise<{ result: T; queries: number }> {
+): Promise<{ result: T; queries: number; sql: string[] }> {
   if (!enabled()) throw new Error('countQueries needs QUERY_COUNT=1 set before Payload starts')
-  const counter: Counter = { queries: 0 }
+  const counter = { queries: 0, sql: [] as string[] }
   const result = await state().storage.run(counter, run)
-  return { result, queries: counter.queries }
+  return { result, ...counter }
 }
 
 /** Start one counter per HTTP request and log each request's count when it closes. Once per process. */
