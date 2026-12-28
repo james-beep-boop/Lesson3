@@ -28,7 +28,14 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import JSZip from 'jszip'
 
 import { DeckBuildError } from '../decks'
-import { DECK_RENDER_VERSION, deckVersionRenderer } from '../decks/renderVersion'
+import { artRowMatches, pickNewestArt } from '../decks/artMatch'
+import {
+  DECK_RENDER_VERSION,
+  deckArtifactKeys,
+  deckBuildInputs,
+  deckPictureKeys,
+  deckVersionRenderer,
+} from '../decks/renderVersion'
 import {
   ArtifactTooLargeError,
   artifactKey,
@@ -41,10 +48,15 @@ import { safePrefix } from '../generator/exportArtifacts'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
-import { deckOnPlanVersion, type DocumentSnapshot } from '../lib/derivedLessonEffects'
+import {
+  deckOnPlanVersion,
+  lessonAttachmentSelect,
+  noAssessment,
+  type DocumentSnapshot,
+} from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { json } from './respond'
-import type { Deck, DeckVersion, LessonBundleVersion, User } from '../payload-types'
+import type { DeckVersion, LessonBundleVersion, User } from '../payload-types'
 import { staffUser } from '../access'
 import { countUsage, lessonKeyAt } from '../lib/usageCounts'
 
@@ -52,7 +64,19 @@ import { countUsage, lessonKeyAt } from '../lib/usageCounts'
 async function readablePlanVersion(req: PayloadRequest, user: User) {
   const { payload } = req
   const id = relId(req.routeParams?.id)
-  const planVersion = id ? await findReadableVersion(payload, { id, req, user }) : null
+  const planVersion = id
+    ? await findReadableVersion(payload, {
+        id,
+        req,
+        user,
+        select: {
+          lessonPlan: true,
+          meta: { substrand_id: true, filePrefix: true },
+          ...lessonAttachmentSelect,
+          ...noAssessment,
+        },
+      })
+    : null
   const planId = relId(planVersion?.lessonPlan)
   const plan = planId ? await findReadablePlan(payload, { id: planId, req, user }) : null
   if (!planVersion || !planId || !plan) throw new APIError('Lesson plan not found.', 404)
@@ -64,7 +88,10 @@ async function readablePlanVersion(req: PayloadRequest, user: User) {
  * with the caller's access: the plan version, its plan, the decks and each deck version. Shared by the
  * ZIP download and the email of all presentations (`emailVersion.ts`, issue 654).
  */
-export async function readablePlanDecks(req: PayloadRequest) {
+export async function readablePlanDecks(
+  req: PayloadRequest,
+  { requireAll = false }: { requireAll?: boolean } = {},
+) {
   const { payload } = req
   const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
@@ -79,6 +106,7 @@ export async function readablePlanDecks(req: PayloadRequest) {
       lessonPlan: { equals: planId },
       officialVersion: { exists: true },
     },
+    select: { substrandId: true, lessonKey: true, lessonNumber: true, officialVersion: true },
     pagination: false,
     depth: 0,
     overrideAccess: false,
@@ -92,6 +120,7 @@ export async function readablePlanDecks(req: PayloadRequest) {
     ? await payload.find({
         collection: 'deck-versions',
         where: { id: { in: versionIds } },
+        select: { deck: true, createdAt: true, spec: {} },
         pagination: false,
         depth: 0,
         overrideAccess: false,
@@ -104,8 +133,108 @@ export async function readablePlanDecks(req: PayloadRequest) {
     )
     return version ? [{ deck, version }] : []
   })
+  // An all-presentations download must refuse if a visible attachment has an unreadable version.
+  if (requireAll && entries.length !== shown.length)
+    throw new APIError('You cannot download all the presentations for this lesson plan.', 403)
   if (!entries.length) throw new APIError('This lesson plan has no presentations.', 404)
   return { planVersion, planId, kind: 'pdf' as const, entries }
+}
+
+type PlanDecks = Awaited<ReturnType<typeof readablePlanDecks>>
+
+// The key needs the pictures in spec order, and whether all the documents have IDs (including the
+// handouts). Empty selections keep the Postgres adapter from joining unrelated nested arrays.
+const scopeSelect = {
+  deck: true,
+  spec: {
+    documents: true,
+    hero: { art_id: true, omit_art: true },
+    slides: { blocks: { type: true, art_id: true }, notes: {}, cfu: {} },
+    glance: {},
+    summary: { notes: {} },
+    safety: { notes: {} },
+    unit_map_notes: {},
+    goals_notes: {},
+  },
+  aids: { documentId: true },
+  aidsLayout: true,
+} as const
+
+/** The renderer's exact scopes, using only key inputs. Read hidden fields after access is checked. */
+async function narrowZipScopes(req: PayloadRequest, { planVersion, planId, entries }: PlanDecks) {
+  const { payload } = req
+  const { docs: versions } = await payload.find({
+    collection: 'deck-versions',
+    where: { id: { in: entries.map(({ version }) => version.id) } },
+    select: scopeSelect,
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  const inputs = []
+  for (const { deck, version } of entries) {
+    const stored = versions.find(
+      ({ id, deck: owner }) => id === version.id && relId(owner) === deck.id,
+    )
+    if (!stored) return null
+    try {
+      const { spec } = deckBuildInputs(req, stored)
+      inputs.push({
+        versionId: version.id,
+        planVersionId: planVersion.id,
+        lessonNumber: deck.lessonNumber,
+        documents: spec.documents,
+        pictureKeys: deckPictureKeys(planId, deck.lessonNumber, spec, planVersion),
+      })
+    } catch {
+      // Let the full path handle a version whose projected inputs cannot be decoded.
+      return null
+    }
+  }
+
+  const titles = [
+    ...new Set(inputs.flatMap(({ pictureKeys }) => pictureKeys.map(({ artId }) => artId))),
+  ]
+  const { docs: pictures } = titles.length
+    ? await payload.find({
+        collection: 'supporting-files',
+        where: {
+          lessonPlan: { equals: planId },
+          kind: { equals: 'deck-art' },
+          title: { in: titles },
+        },
+        select: { title: true, lessonNumber: true, lessonKey: true },
+        pagination: false,
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
+    : { docs: [] }
+  return inputs.map(({ pictureKeys, ...input }) => {
+    const matched = pictureKeys.map((key) => ({
+      file:
+        pickNewestArt(
+          pictures.filter((row) => row.title === key.artId && artRowMatches(row, key)),
+        ) ?? null,
+    }))
+    return deckArtifactKeys({ ...input, pictures: matched }).slidesScope
+  })
+}
+
+function zipDetails(planVersion: Pick<LessonBundleVersion, 'id' | 'meta'>, scopes: string[]) {
+  const kind = 'pdf' as const
+  return {
+    key: artifactKey({
+      scope: `deck-zip:${DECK_RENDER_VERSION}:plan-version:${planVersion.id}:${scopes.join('|')}`,
+      kind: 'zip',
+      doc: `presentations-${kind}`,
+    }),
+    kind,
+    planVersionId: planVersion.id,
+    filename: `${safePrefix(planVersion.meta?.filePrefix)}_Slides_${kind}.zip`,
+  }
 }
 
 /** Usage counts (issue 877): one per lesson in the ZIP, for a download or an email of it. */
@@ -136,7 +265,10 @@ export async function planDeckZipFor(
     planVersion: LessonBundleVersion
     planId: number
     kind: 'pdf'
-    entries: { deck: Deck & { lessonNumber: number }; version: DeckVersion }[]
+    entries: {
+      deck: { lessonNumber: number }
+      version: Pick<DeckVersion, 'id' | 'createdAt'>
+    }[]
   },
 ) {
   const prefix = safePrefix(planVersion.meta?.filePrefix)
@@ -152,29 +284,41 @@ export async function planDeckZipFor(
       }),
     })),
   )
-  const key = artifactKey({
-    scope: `deck-zip:${DECK_RENDER_VERSION}:plan-version:${planVersion.id}:${renderers
-      .map(({ renderer }) => renderer.slidesScope)
-      .join('|')}`,
-    kind: 'zip',
-    doc: `presentations-${kind}`,
-  })
   return {
-    key,
-    kind,
+    ...zipDetails(
+      planVersion,
+      renderers.map(({ renderer }) => renderer.slidesScope),
+    ),
     renderers,
-    planVersionId: planVersion.id,
-    filename: `${prefix}_Slides_${kind}.zip`,
   }
 }
 
-/** The ZIP the caller may have for this plan version, and what its download counts. */
-async function planDeckZip(req: PayloadRequest) {
-  const decks = await readablePlanDecks(req)
-  return { ...(await planDeckZipFor(req, decks)), usage: planDeckUsageTargets(decks) }
+/** On a narrow miss, load the full builder inputs and check the resulting key as usual. */
+async function planDeckZip(req: PayloadRequest, decks: PlanDecks) {
+  const planVersion = await findReadableVersion(req.payload, {
+    id: decks.planVersion.id,
+    req,
+    user: staffUser(req.user),
+  })
+  if (!planVersion) throw new APIError('Lesson plan not found.', 404)
+  const inputs = { ...decks, planVersion }
+  return { ...(await planDeckZipFor(req, inputs)), usage: planDeckUsageTargets(inputs) }
 }
 
 type PlanDeckZip = Awaited<ReturnType<typeof planDeckZipFor>>
+type ZipDownload = ReturnType<typeof zipDetails> & {
+  usage: ReturnType<typeof planDeckUsageTargets>
+}
+
+async function cachedPlanDeckZip(req: PayloadRequest, decks: PlanDecks, wantsZip: boolean) {
+  const scopes = await narrowZipScopes(req, decks)
+  if (!scopes) return null
+  return preparedZipResponse(
+    req,
+    { ...zipDetails(decks.planVersion, scopes), usage: planDeckUsageTargets(decks) },
+    wantsZip,
+  )
+}
 
 class LessonBuildError extends DeckBuildError {
   constructor(
@@ -262,14 +406,15 @@ export const preparePlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'post',
   handler: async (req) => {
-    const zip = await planDeckZip(req)
-    const { key, kind, planVersionId } = zip
+    const decks = await readablePlanDecks(req, { requireAll: true })
     const wantsZip = req.headers.get('accept') === 'application/zip'
-    const ready = (cache: 'HIT' | 'MISS') =>
-      wantsZip
-        ? streamPreparedZip(req, zip, cache)
-        : json({ state: 'ready' }, 200, { 'X-Artifact-Cache': cache })
-    if (await hasArtifact(key)) return ready('HIT')
+    const cached = await cachedPlanDeckZip(req, decks, wantsZip)
+    if (cached) return cached
+
+    const zip = await planDeckZip(req, decks)
+    const { kind, planVersionId } = zip
+    const prepared = await preparedZipResponse(req, zip, wantsZip)
+    if (prepared) return prepared
 
     const limited = await enforceUserRateLimit(req, 'export')
     if (limited) return limited
@@ -299,17 +444,29 @@ export const preparePlanDecksEndpoint: Endpoint = {
       throw new APIError('Could not prepare these presentations.', 500)
     }
     if (!built) throw new APIError('Downloads are busy. Try again in a moment.', 503)
-    return ready('MISS')
+    if (!wantsZip) return json({ state: 'ready' }, 200, { 'X-Artifact-Cache': 'MISS' })
+    return (await streamPreparedZip(req, zip, 'MISS')) ?? notPrepared()
   },
+}
+
+async function preparedZipResponse(req: PayloadRequest, zip: ZipDownload, wantsZip: boolean) {
+  if (wantsZip) return streamPreparedZip(req, zip, 'HIT')
+  return (await hasArtifact(zip.key))
+    ? json({ state: 'ready' }, 200, { 'X-Artifact-Cache': 'HIT' })
+    : null
+}
+
+function notPrepared(): never {
+  throw new APIError('These presentations are not prepared yet. Try again.', 409)
 }
 
 async function streamPreparedZip(
   req: PayloadRequest,
-  { key, filename, planVersionId, usage }: Awaited<ReturnType<typeof planDeckZip>>,
+  { key, filename, planVersionId, usage }: ZipDownload,
   cache: 'HIT' | 'MISS',
 ) {
   const cached = await openArtifact(key)
-  if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
+  if (!cached) return null
   return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
     headers: {
       'Cache-Control': 'private, no-store',
@@ -327,7 +484,12 @@ export const downloadPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'get',
   handler: async (req) => {
-    return streamPreparedZip(req, await planDeckZip(req), 'HIT')
+    const decks = await readablePlanDecks(req, { requireAll: true })
+    return (
+      (await cachedPlanDeckZip(req, decks, true)) ??
+      (await streamPreparedZip(req, await planDeckZip(req, decks), 'HIT')) ??
+      notPrepared()
+    )
   },
 }
 

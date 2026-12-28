@@ -4,16 +4,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   downloadPlanDecksEndpoint,
   planDecksDownloadedEndpoint,
+  preparePlanDecksEndpoint,
 } from '../../src/endpoints/downloadPlanDecks'
-import { openArtifact } from '../../src/generator/artifactCache'
+import {
+  DECK_RENDER_VERSION,
+  deckArtifactKeys,
+  deckVersionRenderer,
+} from '../../src/decks/renderVersion'
+import { artifactKey, hasArtifact, openArtifact } from '../../src/generator/artifactCache'
 import { countUsage } from '../../src/lib/usageCounts'
 
-vi.mock('../../src/decks/renderVersion', () => ({
-  DECK_RENDER_VERSION: 1,
-  deckVersionRenderer: async () => ({ slidesScope: 'test' }),
+vi.mock('../../src/decks/renderVersion', async (original) => ({
+  ...(await original<typeof import('../../src/decks/renderVersion')>()),
+  deckVersionRenderer: vi.fn(async () => ({ slidesScope: 'full renderer' })),
 }))
 vi.mock('../../src/generator/artifactCache', async (original) => ({
   ...(await original<typeof import('../../src/generator/artifactCache')>()),
+  hasArtifact: vi.fn(),
   openArtifact: vi.fn(),
 }))
 vi.mock('../../src/lib/usageCounts', async (original) => ({
@@ -32,19 +39,81 @@ const decks = [
   { id: 6, officialVersion: 8, lessonNumber: 1 },
   { id: 7, officialVersion: 9, lessonNumber: 2 },
 ]
-const versions = decks.map(({ id, officialVersion }) => ({ id: officialVersion, deck: id }))
+const documents = { Presentation: 'ARES-D-0000000A', TeacherNotes: 'ARES-D-0000000B' }
+const versions = decks.map(({ id, officialVersion }) => ({
+  id: officialVersion,
+  deck: id,
+  spec: {
+    documents,
+    hero: { art_id: 'cover' },
+    slides: [{ blocks: [{ type: 'illustration', art_id: 'slide' }] }],
+  },
+  aids: [{ documentId: 'ARES-D-0000000C' }] as { documentId?: string }[],
+  // Older layouts can omit the handout ID added later.
+  aidsLayout: '{"aids":[{}]}',
+}))
+const pictures = [
+  { id: 23, title: 'cover', lessonNumber: 1 },
+  { id: 24, title: 'cover', lessonKey: 'ares:L1', lessonNumber: 2 },
+  { id: 25, title: 'slide', lessonNumber: 1 },
+  { id: 26, title: 'cover', lessonKey: 'ares:L1', lessonNumber: null },
+]
 /** The Official presentations now; a test may change them part-way through a download. */
 let shown = decks
+let readableVersions = versions
+let storedVersions = versions
 const payload = {
-  findByID: async ({ collection, id }: { collection: string; id: number }) =>
-    collection === 'lesson-plans' ? plan : { ...planVersion, id },
-  find: async ({ collection }: { collection: string }) => ({
-    docs: collection === 'decks' ? shown : versions,
-  }),
+  logger: { warn: vi.fn() },
+  findByID: vi.fn(
+    async ({ collection, id }: { collection: string; id: number; select?: unknown }) =>
+      collection === 'lesson-plans' ? plan : { ...planVersion, id },
+  ),
+  find: vi.fn(
+    async ({ collection, overrideAccess }: { collection: string; overrideAccess?: boolean }) => ({
+      docs:
+        collection === 'decks'
+          ? shown
+          : collection === 'supporting-files'
+            ? pictures
+            : overrideAccess
+              ? storedVersions
+              : readableVersions,
+    }),
+  ),
 }
 
 const request = (query: Record<string, string>, caller = user, id = planVersion.id) =>
-  ({ user: caller, payload, routeParams: { id: String(id) }, query }) as never
+  ({
+    user: caller,
+    payload,
+    routeParams: { id: String(id) },
+    query,
+    headers: new Headers(),
+  }) as never
+
+function expectedZipKey(firstDocuments: typeof documents | undefined) {
+  const scopes = [
+    deckArtifactKeys({
+      versionId: 8,
+      planVersionId: 5,
+      lessonNumber: 1,
+      documents: firstDocuments,
+      pictures: [{ file: { id: 24 } }, { file: { id: 25 } }],
+    }),
+    deckArtifactKeys({
+      versionId: 9,
+      planVersionId: 5,
+      lessonNumber: 2,
+      documents,
+      pictures: [{ file: null }, { file: null }],
+    }),
+  ].map(({ slidesScope }) => slidesScope)
+  return artifactKey({
+    scope: `deck-zip:${DECK_RENDER_VERSION}:plan-version:5:${scopes.join('|')}`,
+    kind: 'zip',
+    doc: 'presentations-pdf',
+  })
+}
 
 async function getZip() {
   const stream = new PassThrough()
@@ -66,6 +135,55 @@ async function getZip() {
 beforeEach(() => {
   vi.clearAllMocks()
   shown = decks
+  readableVersions = versions
+  storedVersions = versions
+})
+
+describe('presentation ZIP cache lookup', () => {
+  it.each([true, false])(
+    'uses the renderer key without full reads (complete IDs: %s)',
+    async (complete) => {
+      if (!complete) storedVersions = [{ ...versions[0]!, aids: [{}] }, versions[1]!]
+      const key = expectedZipKey(complete ? documents : undefined)
+      vi.mocked(hasArtifact).mockResolvedValueOnce(true)
+      const ready = await preparePlanDecksEndpoint.handler(request({ as: 'pdf' }))
+      expect(ready.headers.get('x-artifact-cache')).toBe('HIT')
+      expect(hasArtifact).toHaveBeenCalledExactlyOnceWith(key)
+      await getZip()
+      expect(openArtifact).toHaveBeenCalledExactlyOnceWith(key)
+      expect(deckVersionRenderer).not.toHaveBeenCalled()
+      expect(
+        payload.findByID.mock.calls
+          .filter(([args]) => args.collection === 'lesson-bundle-versions')
+          .every(([args]) => args.select),
+      ).toBe(true)
+    },
+  )
+
+  it('does not check the cache if any attached presentation version is unreadable', async () => {
+    readableVersions = versions.slice(1)
+    await expect(downloadPlanDecksEndpoint.handler(request({ as: 'pdf' }))).rejects.toMatchObject({
+      status: 403,
+    })
+    expect(openArtifact).not.toHaveBeenCalled()
+    expect(deckVersionRenderer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['missing', versions.slice(1)],
+    ['malformed', [{ ...versions[0]!, aidsLayout: '{' }, versions[1]!]],
+  ])('uses the full renderer when a projected version is %s', async (_reason, stored) => {
+    storedVersions = stored
+    await getZip()
+    expect(deckVersionRenderer).toHaveBeenCalledTimes(2)
+    expect(openArtifact).toHaveBeenCalledExactlyOnceWith(
+      artifactKey({
+        scope: `deck-zip:${DECK_RENDER_VERSION}:plan-version:5:full renderer|full renderer`,
+        kind: 'zip',
+        doc: 'presentations-pdf',
+      }),
+    )
+  })
 })
 
 describe('download all presentations Usage', () => {

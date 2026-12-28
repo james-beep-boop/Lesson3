@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { sql } from '@payloadcms/db-postgres'
 import JSZip from 'jszip'
 import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
 import sharp from 'sharp'
@@ -46,6 +47,7 @@ import {
   withKey,
 } from '../helpers/classroomKeyWire'
 import { login } from '../helpers/httpWire'
+import { drizzleOf } from '../helpers/db'
 import { drawnHandout } from '../helpers/drawnHandout'
 import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -1532,9 +1534,109 @@ it('keeps missing ARES ID details out of presentation downloads', async () => {
   )
 }, 60_000)
 
-it('requires sign-in for the one-request presentation ZIP and checks the requested version', async () => {
-  const init = { method: 'POST', headers: { Accept: 'application/zip' } }
-  const path = 'lesson-plan-presentations/2147483647?as=pdf'
-  expect((await wire(path, undefined, init)).status).toBe(401)
-  expect((await wire(path, 'teacher', init)).status).toBe(404)
-})
+it('authorizes cold and warm presentation ZIPs and invalidates them on promotion', async () => {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}All slides ZIP`, subjectGrade: fx.subjectGrade.id },
+  })
+  const bundle = rawToBundle(withAresIds(pilotBundle)) as { meta: Record<string, unknown> }
+  const officialPlan = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta: { ...bundle.meta, substrand_id: '96.72' },
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      title: `${MARK}All slides ZIP v1.0.0`,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: officialPlan.id },
+  })
+  const selected = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta: { ...bundle.meta, substrand_id: '96.72' },
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      title: `${MARK}All slides ZIP v1.0.1`,
+      semver: '1.0.1',
+    } as never,
+  })
+  const deck = await seedRealDeck(await deckUploadZip({ 1: spec }), plan.id, 1)
+  const official = Number(deck.officialVersion)
+  const path = `lesson-plan-presentations/${selected.id}?as=pdf`
+  const headers = { Accept: 'application/zip' }
+  const post = { method: 'POST', headers }
+  const get = { method: 'GET', headers }
+  const markReplaced = (value: string | null) =>
+    drizzleOf(fx.payload).execute(
+      sql`UPDATE deck_versions SET replaced_at = ${value}::timestamptz WHERE id = ${official}`,
+    )
+
+  const expectRefusals = async () => {
+    for (const init of [get, post]) {
+      expect((await wire(path, undefined, init)).status).toBe(401)
+      expect((await wire(path, 'teacher', init)).status).toBe(404)
+      expect(
+        (await wire(`lesson-plan-presentations/${missing}?as=pdf`, 'editor', init)).status,
+      ).toBe(404)
+    }
+    // Model an attachment pointing at a version the caller may no longer read. Keep the pointer
+    // and the cache key inputs the same, so a hit without the read check could leak the file.
+    await markReplaced(new Date().toISOString())
+    try {
+      for (const init of [get, post]) {
+        expect((await wire(path, 'editor', init)).status).toBe(403)
+      }
+    } finally {
+      await markReplaced(null)
+    }
+  }
+  const download = async (init: RequestInit, cache: 'MISS' | 'HIT') => {
+    const response = await wire(path, 'editor', init)
+    expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
+    expect(response.headers.get('x-artifact-cache')).toBe(cache)
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="Biology_Cell_Structure_Slides_pdf.zip"',
+    )
+    return Buffer.from(await response.arrayBuffer())
+  }
+
+  await expectRefusals()
+  expect((await wire(path, 'editor', get)).status).toBe(409)
+  const cold = await download(post, 'MISS')
+  const zip = await JSZip.loadAsync(cold)
+  expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pdf'])
+  const slidePdf = await zip.file('Biology_Cell_Structure_L1_Slides.pdf')!.async('nodebuffer')
+  expect(slidePdf.subarray(0, 5).toString()).toBe('%PDF-')
+  await expectRefusals()
+  expect(await download(get, 'HIT')).toEqual(cold)
+  expect(await download(post, 'HIT')).toEqual(cold)
+  const prepared = await wire(path, 'editor', { method: 'POST' })
+  expect(prepared.headers.get('x-artifact-cache')).toBe('HIT')
+  expect(await body(prepared)).toEqual({ state: 'ready' })
+
+  const revised = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      spec: storeDeckSpec({
+        ...spec,
+        goals_caption: 'A new Official presentation',
+      }) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: revised.id },
+  })
+  expect((await wire(path, 'editor', get)).status).toBe(409)
+}, 180_000)
