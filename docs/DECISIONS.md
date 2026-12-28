@@ -21,8 +21,7 @@ This corrects the 2026-12-26 plan note that agentd may approve its own repairs t
   follow-up issues its own reviewer files for a PR. A follow-up of a follow-up still waits for David.
 - **Clean `rigor:critical` PRs merge by themselves.** David always merged them, so a manual merge
   added nothing. Once spark-agents #739 is merged and turned on for Lesson3, a clean one merges like
-  any other PR. Turn it on for Lesson3 only after Mark's school image version is final: until then
-  nothing merges to `main` except a fix Mark's side needs, and #1361 to #1364 are held for that.
+  any other PR.
 
 ## 2026-12-28 (David, with Mark) — A new administrator sees the welcome window first, then the tour
 
