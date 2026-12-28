@@ -123,6 +123,8 @@ createServer({ allowHalfOpen: true }, (socket) => {
       socket.end('result\tmismatch\n')
     } else if (frame === `setup resume\n${words}\n${words}\n`) {
       socket.end(sheetPending ? 'result\tset-up\n' : 'result\trefused\n')
+    } else if (frame === 'setup resume\nhost-is-busy\nhost-is-busy\n') {
+      socket.end('result\tbusy\n')
     } else if (frame === 'sheet-shown\n') {
       socket.end(sheetPending ? 'result\tset-up\n' : 'result\trefused\n')
       sheetPending = false

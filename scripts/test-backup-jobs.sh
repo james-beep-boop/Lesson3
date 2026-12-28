@@ -68,6 +68,17 @@ printf '%s\n' "$4" >>"$BACKUP_REPO_DIR/calls"
 printf '%s\n' "$answer"
 exit "${CHECK_EXIT:-0}"
 STUB
+# systemd lists a request that exits non-zero as a failed job. Only a real failure may (#1382).
+expect_exit() { # result, exit status
+  local wanted=1
+  case "$1" in
+    busy|disk|listed|checked|moved|status-ready|restore-finished|setup-ready|usb-listed|set-up|time-set) wanted=0 ;;
+  esac
+  if [[ "$2" != "$wanted" ]]; then
+    printf 'Wrong exit status for %s (expected %s, got %s)\n' "$1" "$wanted" "$2" >&2
+    exit 1
+  fi
+}
 run() {
   local expected="$1" status=0
   "$BASH" -x "$tmp/scripts/school/backup-job.sh" >"$tmp/output" 2>"$tmp/log" || status=$?
@@ -79,6 +90,7 @@ run() {
     printf 'The password escaped the private PTY.\n' >&2
     exit 1
   fi
+  expect_exit "$expected" "$status"
 }
 school_key="age1$(printf 'k%.0s' {1..58})"
 # Before setup there is no school key: Back up now keeps its ARES-only backups in their own disk
@@ -181,6 +193,11 @@ run refused < <(printf 'restore disk/daily/missing-20261130T070000Z.dump.age %s 
 BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
 run refused < <(printf 'undo %s %s %s\nUndo\n' "$run_id" "$run_id" "$actor")
 [[ "$(cat "$tmp/calls")" == status ]]
+(
+  flock -n 9
+  run busy < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
+) 9>"$tmp/out/ops/backup/.lock"
+grep -qF '"result":"busy"' "$tmp/out/ops/restore-browser-job.json"
 run restore-finished < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
 grep -qF "\"target\":\"$id\",\"actorId\":22,\"actorHex\":\"416461\"" "$tmp/out/ops/restore-browser-job.json"
 run restore-finished < <(printf 'undo %s %s %s\nundo\n' "$run_id" "$run_id" "$actor")
@@ -279,6 +296,12 @@ for arg; do
   fi
 done
 PATH=/usr/bin:/bin exec ln "$@"
+STUB
+# A lock error that is not another job holding the lock (such as ENOLCK), on the descriptor a test names.
+cat >"$bin/flock" <<'STUB'
+#!/usr/bin/env bash
+if [[ "${*: -1}" == "${TEST_LOCK_FAULT:-}" ]]; then echo 'flock: No locks available' >&2; exit 71; fi
+PATH=/usr/bin:/bin exec flock "$@"
 STUB
 cat >"$bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
@@ -431,6 +454,7 @@ job() { # expected result, frame (printf format), arguments
     cat "$tmp/output" "$tmp/log" >&2
     exit 1
   fi
+  expect_exit "$expected" "$status"
 }
 no_password() {
   if grep -rFq -- "$1" "$tmp/output" "$tmp/log" "$school" "$media" "$TEST_CRONTAB" "$TEST_CALLS"; then
@@ -533,6 +557,21 @@ no_password "$long"
 for frame in 'sheet-shown\n' 'sheet-shown extra\n' 'sheet-shown\nextra\n'; do
   job refused "$frame"
 done
+
+# Setup is running in a terminal, which holds only setup's own lock.
+(
+  flock -n 9
+  job busy 'setup resume\n%s\n%s\n' "$password" "$password"
+  job busy 'sheet-shown\n'
+) 9>"$state/.lock"
+# A lock that cannot be taken, although no other job holds it, is a real failure: never "busy".
+TEST_LOCK_FAULT=6 job unavailable 'list\n'
+TEST_LOCK_FAULT=7 job setup-failed 'setup resume\n%s\n%s\n' "$password" "$password"
+TEST_LOCK_FAULT=7 job setup-failed 'sheet-shown\n'
+TEST_LOCK_FAULT=7 job setup-failed 'set-time 07:00\n'
+TEST_LOCK_FAULT=8 job list-failed 'list\n'
+TEST_LOCK_FAULT=8 job list-failed 'check %s\n%s\n' "$id" "$password"
+TEST_LOCK_FAULT=8 job list-failed 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$password"
 
 # The USB drive was unplugged before the first backup: the disk copy alone is not "set up".
 TEST_SKIP_USB=1 job backup-failed 'setup resume\n%s\n%s\n' "$password" "$password"

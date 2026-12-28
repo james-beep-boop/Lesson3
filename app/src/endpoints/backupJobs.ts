@@ -96,6 +96,10 @@ async function readJob(req: PayloadRequest) {
   return request
 }
 
+/** The recovery-sheet step only checks a password, so the browser waits for its answer too. */
+const isSheetStep = (request: StandardBackupJobRequest) =>
+  request.job === 'setup' && request.sheet === true
+
 type Lease = NonNullable<ReturnType<typeof backupJobSlot.acquire>>
 
 // A connection can fail before the host can write a receipt. Keep that answer for the page that
@@ -113,12 +117,18 @@ async function finishJob(
     const outcome = await runHostBackupJob(request, (phase) => {
       lease.state.progress = phase
     }).catch((): HostBackupOutcome => ({ result: 'unavailable', backups: [] }))
-    await payload.update({
-      collection: 'backup-jobs',
-      id,
-      overrideAccess: true,
-      data: { result: outcome.result },
-    })
+    if (isSheetStep(request) && outcome.result === 'busy') {
+      // ⚑ Not a job to list: setup holds the host for a while after its result, to restart this app,
+      // and its page repeats this step until then. "Already running" would be about its own setup.
+      await payload.delete({ collection: 'backup-jobs', id, overrideAccess: true })
+    } else {
+      await payload.update({
+        collection: 'backup-jobs',
+        id,
+        overrideAccess: true,
+        data: { result: outcome.result },
+      })
+    }
     return outcome
   } finally {
     lease.release()
@@ -262,7 +272,7 @@ export const backupJobsEndpoints: Endpoint[] = [
       // The backing socket and record outlive the browser request. A sleeping phone can read the
       // result when it comes back. Keep the password in this call only.
       const completion = finishJob(req.payload, id, request, lease)
-      if (quickJobs.has(request.job)) {
+      if (quickJobs.has(request.job) || isSheetStep(request)) {
         const outcome = await completion
         return json(outcome, outcome.result === 'busy' ? 409 : 200, noStore)
       }

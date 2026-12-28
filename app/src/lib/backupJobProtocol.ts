@@ -51,11 +51,12 @@ export type BackupJobResult = (typeof backupJobResults)[number]
 export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key' | 'enrol'
 /** Setup's `drive` is an id from `usb-list`, `none` (disk only for now) or `resume`. The server turns
  *  an id back into a folder from its own fresh list; the app never sends a path. `typed` is the
- *  password as the technician typed it back from paper. */
+ *  password as the technician typed it back from paper. `sheet` marks the page's own last step: only
+ *  the password check before the recovery sheet. */
 export type StandardBackupJobRequest =
   | { job: 'backup-now' | 'list' | 'setup-start' | 'usb-list' | 'sheet-shown' }
   | { job: 'check'; id: string; password: string }
-  | { job: 'setup'; drive: string; password: string; typed: string }
+  | { job: 'setup'; drive: string; password: string; typed: string; sheet?: true }
   | { job: 'set-time'; time: string }
 
 export type RestoreJobRequest =
@@ -196,7 +197,10 @@ const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
 export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (!body || typeof body !== 'object') return null
   const fields = Object.keys(body)
-  const { job, id, password, drive, typed, time, journal, code } = body as Record<string, unknown>
+  const { job, id, password, drive, typed, time, journal, code, sheet } = body as Record<
+    string,
+    unknown
+  >
   if (
     (job === 'backup-now' ||
       job === 'list' ||
@@ -244,13 +248,13 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (job === 'resume' && fields.length === 2 && isRestoreId(journal)) return { job, journal }
   if (
     job === 'setup' &&
-    fields.length === 4 &&
+    (fields.length === 4 || (fields.length === 5 && sheet === true && drive === 'resume')) &&
     typeof drive === 'string' &&
     /^(?:none|resume|[0-9a-f]{16})$/.test(drive) &&
     isSecret(password) &&
     isSecret(typed)
   ) {
-    return { job, drive, password, typed }
+    return sheet ? { job, drive, password, typed, sheet: true } : { job, drive, password, typed }
   }
   if (job === 'set-time' && fields.length === 2 && typeof time === 'string' && isBackupTime(time)) {
     return { job, time }

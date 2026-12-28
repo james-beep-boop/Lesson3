@@ -18,7 +18,9 @@ source "$script_dir/lib/backup-destinations.sh"
 source "$script_dir/lib/backup-offsite.sh"
 
 reply() { printf '%s\t%s\n' "$1" "$2" || true; }
-fail() { reply result "$1"; exit 1; }
+# "busy" is an answer, not a fault: exit 0, so systemd does not list this request as a failed job.
+end_failed() { if [[ "$1" == busy ]]; then exit 0; fi; exit 1; }
+fail() { reply result "$1"; end_failed "$1"; }
 [[ "$(env_get BACKUP_BROWSER_CONTROL)" == 1 ]] || fail refused
 
 # Read to EOF after the app half-closes its socket. A NUL, limit hit, or timeout is an invalid frame.
@@ -168,7 +170,7 @@ if [[ "$job" == restore || "$job" == undo || "$job" == resume ]]; then
       chmod 0644 "$tmp" && mv -f "$tmp" "$audit_dir/restore-browser-job.json" && sync -f "$audit_dir"
   }
   # Capture allowlisted outcomes only, including early refusals after this validated request.
-  fail() { restore_result="$1"; reply result "$1"; exit 1; }
+  fail() { restore_result="$1"; reply result "$1"; end_failed "$1"; }
   write_restore_record incomplete || fail restore-failed
   trap 'write_restore_record "$restore_result" || exit 1' EXIT
   if [[ "$job" != restore ]]; then
@@ -258,7 +260,13 @@ esac
 record_dir="$REPO_DIR/out/ops/backup"
 mkdir -p "$record_dir"
 exec 8>"$record_dir/.lock"
-flock -n 8 || fail busy
+lock_status=0
+flock -n -E 75 8 || lock_status=$?
+case "$lock_status" in
+  0) ;;
+  75) fail busy ;;
+  *) fail list-failed ;;
+esac
 disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
 external="$(destination_setting BACKUP_RCLONE_REMOTE '')"
 declare -A places=()

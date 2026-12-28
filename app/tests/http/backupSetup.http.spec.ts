@@ -13,6 +13,7 @@ const setupJobs = [
   { job: 'setup-start' },
   { job: 'usb-list' },
   { job: 'setup', drive, password: words, typed: words },
+  { job: 'setup', drive: 'resume', password: words, typed: words, sheet: true },
   { job: 'set-time', time: '06:30' },
   { job: 'sheet-shown' },
   { job: 'offsite-enrol', code: 'a'.repeat(43) },
@@ -174,6 +175,22 @@ it('runs the whole setup through the host socket and records no password', async
       .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
       .toMatchObject({ id: stepId, job: 'setup', result })
   }
+  // The page's own recovery-sheet step waits for its answer. "Busy" is not recorded for it, because
+  // setup itself still holds the server for a while. Any other setup request does record it.
+  const paper = { job: 'setup', drive: 'resume', password: words, typed: words }
+  const sheet = await run({ ...paper, sheet: true }, admin)
+  expect(sheet.status).toBe(200)
+  expect(await sheet.json()).toEqual({ result: 'set-up', backups: [] })
+  const held = { ...paper, password: 'host-is-busy', typed: 'host-is-busy' }
+  const before = (await recent(admin)).jobs
+  expect((await run({ ...held, sheet: true }, admin)).status).toBe(409)
+  expect((await recent(admin)).jobs).toEqual(before)
+  const other = await run(held, admin)
+  expect(other.status).toBe(202)
+  const { id: otherId } = await other.json()
+  await expect
+    .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
+    .toMatchObject({ id: otherId, job: 'setup', result: 'busy' })
   expect(await (await run({ job: 'setup-start' }, admin)).json()).toEqual(waiting)
   const shown = await run({ job: 'sheet-shown' }, admin)
   expect(shown.status).toBe(200)
