@@ -2428,14 +2428,14 @@ test.describe('Manage page', () => {
       // `anywhere` rule that let the status column split words; the second shows the shipped rule.
       await page.setViewportSize({ width: 1100, height: 800 })
       await page.locator('.status-table td').first().waitFor({ state: 'visible' })
-      const oldWrapping = await page.addStyleTag({
+      const beforeScreenshotRule = await page.addStyleTag({
         content: '.status-table th, .status-table td { overflow-wrap: anywhere !important; }',
       })
       await testInfo.attach('status-tables-before-1100px', {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
-      await oldWrapping.evaluate((style) => style.parentNode?.removeChild(style))
+      await beforeScreenshotRule.evaluate((style) => style.parentNode?.removeChild(style))
       await testInfo.attach('status-tables-after-1100px', {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
@@ -2454,6 +2454,15 @@ test.describe('Manage page', () => {
           table.style.width = 'min-content'
         }),
       )
+      const oldWrapping = await page.addStyleTag({
+        content: '.status-table th, .status-table td { overflow-wrap: anywhere !important; }',
+      })
+      const regressed = await page.evaluate(brokenWordsInPage, normal.widths)
+      expect(
+        regressed.broken.length,
+        'the old wrapping rule reproduces the split-word bug',
+      ).toBeGreaterThan(0)
+      await oldWrapping.evaluate((style) => style.parentNode?.removeChild(style))
       const squeezed = await page.evaluate(brokenWordsInPage, normal.widths)
       expect(squeezed.broken, 'a table squeezed to its narrowest width splits words').toEqual([])
     })
