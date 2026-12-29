@@ -443,15 +443,19 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the Site-Admin capability that rescues the case above, previously undocumented for users',
-    claim: 'create a password-reset link and give it to the person',
+    claim: 'make a password reset and give one of its three parts',
+  },
+  {
+    what: 'the password reset action has its agreed name (issue 1391)',
+    claim: 'Make a password reset',
   },
   {
     what: 'the reset link is also shown as a QR code, so a teacher can open it without email or typing (2026-10-31)',
-    claim: 'the person scans it with their phone on the school Wi-Fi',
+    claim: 'points their camera at the QR code on the school Wi-Fi',
   },
   {
     what: 'someone at a laptop with no phone can reset with the short code (2026-11-01)',
-    claim: 'enter their email and the code within 15 minutes',
+    claim: 'types their email and the reset code shown in the box',
   },
   {
     what: 'a fresh installation has no factory account or password',

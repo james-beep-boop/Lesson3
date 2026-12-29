@@ -178,7 +178,7 @@ function UserRow({
   }
 
   const revealReset = () =>
-    run('Reveal reset link', async () => {
+    run('Make a password reset', async () => {
       const body = await postAction('reveal-reset-link', {})
       const link = typeof body.link === 'string' ? body.link : null
       if (!link) throw new Error('The server returned no reset link.')
@@ -194,7 +194,7 @@ function UserRow({
         codeExpiresInMinutes:
           typeof body.codeExpiresInMinutes === 'number' ? body.codeExpiresInMinutes : null,
       })
-      toast.success(`Created a password reset link for ${user.name}.`)
+      toast.success(`Made a password reset for ${user.name}.`)
       await onChanged()
     })
 
@@ -382,7 +382,7 @@ function UserRow({
             )}
             {!user.signInDisabled && user.firstSignInPending !== true && (
               <button type="button" className="btn" disabled={disabled} onClick={revealReset}>
-                {busy === 'Reveal reset link' ? 'Creating link…' : 'Reveal reset link'}
+                {busy === 'Make a password reset' ? 'Making…' : 'Make a password reset'}
               </button>
             )}
             <button type="button" className="btn" disabled={disabled} onClick={toggleDisabled}>
@@ -401,41 +401,57 @@ function UserRow({
 
         {reset && (
           <div className="lp-users__reset">
-            <label className="lp-users__field">
-              <span>
-                Password reset link
-                {reset.expiresInMinutes != null
-                  ? ` · expires in ${reset.expiresInMinutes} minutes`
-                  : ''}
-              </span>
-              <input
-                className="lp-users__input"
-                readOnly
-                value={reset.link}
-                onFocus={(e) => e.currentTarget.select()}
+            <h3>Password reset for {user.name}</h3>
+            <p>
+              {user.name}&apos;s old password keeps working until they choose a new one. Use any one
+              of these three. Once {user.name} chooses a new password, all three stop working.
+            </p>
+            <section>
+              <h4>1. On a phone: scan this QR code</h4>
+              <ResetLinkQr
+                link={reset.link}
+                name={user.name}
+                savedAddress={reset.savedAddress}
+                expiresInMinutes={reset.expiresInMinutes}
               />
-            </label>
-            <button type="button" className="btn" onClick={copyResetLink}>
-              Copy link
-            </button>
-            <ResetLinkQr link={reset.link} name={user.name} savedAddress={reset.savedAddress} />
+            </section>
             {reset.code && (
-              // For someone at a laptop with no phone (2026-11-01): they type their email and this
-              // code on Forgot password. Read it out or write it down; it is shown only here.
-              <p className="lp-users__reset-code">
-                <span>
-                  On a laptop instead: {user.name} opens <em>Forgot password?</em> on the sign-in
-                  page and enters their email and this code
-                  {reset.codeExpiresInMinutes != null
-                    ? ` within ${reset.codeExpiresInMinutes} minutes`
-                    : ''}
-                  :
-                </span>
-                <strong className="lp-users__reset-code-value" aria-label="Reset code">
-                  {reset.code}
-                </strong>
-              </p>
+              <section>
+                <h4>2. On a laptop: use this reset code</h4>
+                <p className="lp-users__reset-code">
+                  <strong className="lp-users__reset-code-value" aria-label="Reset code">
+                    {reset.code}
+                  </strong>
+                  <span>
+                    {user.name} opens <em>Forgot password?</em> on the sign-in page and types their
+                    email and this code.{' '}
+                    {reset.codeExpiresInMinutes != null
+                      ? `Works for ${reset.codeExpiresInMinutes} minutes.`
+                      : ''}
+                  </span>
+                </p>
+              </section>
             )}
+            <section>
+              <h4>3. Or send the reset link</h4>
+              <label className="lp-users__field">
+                <input
+                  className="lp-users__input"
+                  aria-label="Password reset link"
+                  readOnly
+                  value={reset.link}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+              </label>
+              <button type="button" className="btn" onClick={copyResetLink}>
+                Copy link
+              </button>
+              <p>
+                {reset.expiresInMinutes != null
+                  ? `Works for ${reset.expiresInMinutes} minutes.`
+                  : ''}
+              </p>
+            </section>
           </div>
         )}
       </div>
