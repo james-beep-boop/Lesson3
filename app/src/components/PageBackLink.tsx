@@ -2,8 +2,9 @@ import React from 'react'
 import Link from 'next/link'
 
 /**
- * Shared page-level Back control for the FRONTEND route group (lesson, compare, guide,
- * forgot-password). `next/link` gives a soft client-side navigation: Back is a frequent action and
+ * Shared page-level Back control for frontend pages. Menu pages have no Back control because their
+ * menu is available everywhere; pages one level down keep one. `next/link` gives a soft client-side
+ * navigation: Back is a frequent action and
  * these pages are server-rendered, so a full document reload would cost the bandwidth-constrained
  * audience for no benefit.
  *

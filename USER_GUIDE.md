@@ -753,7 +753,8 @@ server, the sign-in page shows **Set up this school**.
 5. **Backups.** Check where the server keeps its backups. Wait for any teaching materials install
    or upload to finish before setting up the school’s USB backup. Choose **Finish setup** when
    you are ready.
-6. **Done.** Check the school details and choose **Go to Manage**.
+6. **Done.** Check the school details and choose **Go to Manage**. You can also choose **Back**
+   at the top of the page to return to Manage at any step.
 
 You can use the site while the server works. As a Site Administrator, look at the top of **Manage**
 to see whether teaching materials are being imported or prepared. You can see how many items

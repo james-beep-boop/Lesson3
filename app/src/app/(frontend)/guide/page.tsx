@@ -8,7 +8,6 @@ import React from 'react'
 import Link from 'next/link'
 import { LINKABLE_FIELD_LIST } from '@/lib/frameworkProse'
 
-import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import AppVersion from '@/components/AppVersion'
 import OutsideSiteLink from '@/components/OutsideSiteLink'
@@ -82,17 +81,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
         <PageHeader
           title={PRODUCT_NAME}
           actions={
-            <>
-              <TakeTourAgain
-                name={user.name}
-                forumEnabled={flags.forumEnabled}
-                classroomManager={flags.classroomManager}
-                showManage={canUseAdminPanel(user)}
-                typeLabel={userTypeLabel(user)}
-                editingGrants={tourGrants}
-              />
-              <PageBackLink href="/" label="Back to lesson plans" compact={false} />
-            </>
+            <TakeTourAgain
+              name={user.name}
+              forumEnabled={flags.forumEnabled}
+              classroomManager={flags.classroomManager}
+              showManage={canUseAdminPanel(user)}
+              typeLabel={userTypeLabel(user)}
+              editingGrants={tourGrants}
+            />
           }
         />
         <p>
