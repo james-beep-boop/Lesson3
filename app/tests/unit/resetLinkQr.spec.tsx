@@ -25,7 +25,7 @@ function drawnModules(d: string): Set<string> {
 
 describe('ResetLinkQr', () => {
   it('draws exactly the modules of the link it is given, on a white square', () => {
-    const { container } = render(<ResetLinkQr link={LAN_LINK} name="Amina" />)
+    const { container } = render(<ResetLinkQr link={LAN_LINK} name="Amina" expiresInMinutes={60} />)
     const svg = screen.getByRole('img', { name: 'QR code of the password reset link for Amina' })
     const grid = encode(LAN_LINK, QR_OPTIONS).data
     expect(svg.getAttribute('viewBox')).toBe(`0 0 ${grid.length} ${grid.length}`)
@@ -36,6 +36,7 @@ describe('ResetLinkQr', () => {
     expect(path?.getAttribute('fill')).toBe('#000')
     expect(drawnModules(path?.getAttribute('d') ?? '')).toEqual(expected)
     expect(container.querySelector('rect')?.getAttribute('fill')).toBe('#fff')
+    expect(screen.getByText(/Works for 60 minutes/)).toBeTruthy()
 
     // The quiet zone the specification asks for really is there.
     expect(grid.length).toBe(encode(LAN_LINK, { ...QR_OPTIONS, border: 0 }).data.length + 8)
@@ -59,7 +60,7 @@ describe('ResetLinkQr', () => {
     )
     const note = screen.getByRole('note').textContent
     expect(note).toContain(
-      'Change or clear School address for teachers in Manage → School name and features, then reveal the link again.',
+      'Change or clear School address for teachers in Manage → School name and features, then make a new password reset.',
     )
     // Reopening Manage elsewhere would not help: the saved address still wins.
     expect(note).not.toContain('Open Manage at the school address')

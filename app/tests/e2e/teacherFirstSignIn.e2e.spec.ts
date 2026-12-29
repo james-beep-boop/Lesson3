@@ -420,7 +420,7 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     const people = await panelRegion(page, 'People')
     const row = people.locator('.lp-users__row').filter({ hasText: fx.users.teacher.email })
     await row.locator('.lp-users__summary').click()
-    await row.getByRole('button', { name: 'Reveal reset link', exact: true }).click()
+    await row.getByRole('button', { name: 'Make a password reset', exact: true }).click()
     const link = row.getByLabel(/Password reset link/)
     await expect(link).toHaveValue(/^http:\/\/ares\.local:3001\/reset-password\?token=/)
     const resetQr = row.getByRole('img', { name: /^QR code of the password reset link for / })

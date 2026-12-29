@@ -854,16 +854,21 @@ people with codes, wait until they have signed in.
 
 *Who: Site admin*
 
-If email is not available, create a password-reset link and give it to the person. They use the
-link to choose a new password. You will not see their password. In Manage → People, open
-the person and choose _Reveal reset link_ under _Account_. The link also appears as a QR code: the person scans it
-with their phone on the school Wi-Fi. The link works once. The link uses the **School address for
-teachers** from **Manage → School name and features**. If that is empty, it uses the address you opened
-Manage at. Then open Manage at the school address (for example ares.local), not as localhost on the
-server itself, so the phone can reach the link. For
-someone at a laptop with no phone, read them the short reset code shown with the link: they open
-_Forgot password?_, enter their email and the code within 15 minutes, and choose a new password. The
-code works once and stops working after 5 wrong tries.
+If email is not available, make a password reset and give one of its three parts to the person.
+Their old password keeps working until they choose a new one. All three parts stop working after
+they choose a new password. You will not see their password.
+
+1. In **Manage → People**, open the person and choose _Make a password reset_ under _Account_.
+2. On a phone, the person points their camera at the QR code on the school Wi-Fi and chooses a new
+   password. It works for 60 minutes.
+3. On a laptop, the person opens _Forgot password?_ on the sign-in page, types their email and the
+   reset code shown in the box, then chooses a new password. The code works for 15 minutes and
+   stops working after 5 wrong tries.
+4. You can also send the reset link. It works for 60 minutes.
+
+The link uses the **School address for teachers** from **Manage → School name and features**. If
+that is empty, it uses the address you opened Manage at. Open Manage at the school address (for
+example ares.local), not as localhost on the server itself, so the phone can reach the link.
 
 ### Manage user roles
 

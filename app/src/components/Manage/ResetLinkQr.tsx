@@ -50,11 +50,13 @@ export function ResetLinkQr({
   link,
   name,
   savedAddress = false,
+  expiresInMinutes,
 }: {
   link: string
   name: string
   /** The link is at the saved School address for teachers, so only changing that setting helps. */
   savedAddress?: boolean
+  expiresInMinutes?: number | null
 }) {
   if (linkIsLoopback(link)) {
     return (
@@ -64,15 +66,16 @@ export function ResetLinkQr({
         {savedAddress ? (
           <>
             Change or clear School address for teachers in Manage → School name and features, then
-            reveal the link again.
+            make a new password reset.
           </>
         ) : (
           <>
             Open Manage at the school address instead (for example <code>ares.local</code>), or set
-            School address for teachers in Manage → School name and features, and make the link
-            again.
+            School address for teachers in Manage → School name and features, and make a new
+            password reset.
           </>
         )}
+        {expiresInMinutes != null ? ` Works for ${expiresInMinutes} minutes.` : ''}
       </p>
     )
   }
@@ -81,8 +84,8 @@ export function ResetLinkQr({
     <figure className="lp-users__qr">
       <QrSvg text={link} label={`QR code of the password reset link for ${name}`} />
       <figcaption>
-        {name} scans this with their phone camera, on the school Wi-Fi, and chooses a new password.
-        The link works once.
+        {name} points their phone camera at it, on the school Wi-Fi, and chooses a new password.{' '}
+        {expiresInMinutes != null ? `Works for ${expiresInMinutes} minutes.` : ''}
       </figcaption>
     </figure>
   )

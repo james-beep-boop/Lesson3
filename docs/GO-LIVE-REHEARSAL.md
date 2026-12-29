@@ -62,8 +62,8 @@ written. Do not improvise; if the instructions are wrong or unclear, that is a f
 - [ ] The teacher can now sign in.
 - [ ] Give the teacher editing access for one subject-grade (**Manage → Users → Roles & Access**).
 - [ ] **Forgot password?** as the teacher says to contact the Site Administrator; as the administrator,
-      create a reset link for the teacher (**Accounts → Reveal reset link**) and use it on the teacher's
-      device.
+      create a password reset for the teacher (**People → the person → Make a password reset**) and
+      use it on the teacher's device.
 
 ## 5. Teaching work
 

@@ -1910,7 +1910,7 @@ or saved versions require the administrator to check the files again.
   staff room or cut into slips. The address is the saved **School address for teachers**
   (`system-settings.schoolAddress`, issue 979), else the address the administrator used to open
   Manage. The server reads the saved address when it makes the codes or the reset link and sends
-  it with them, so a change saved in another tab applies at once. Reveal reset link and its QR
+  it with them, so a change saved in another tab applies at once. Make a password reset and its QR
   code use the same address; emailed links still use
   `ADMIN_URL`/`SERVER_URL`. The setting is an origin only (http or https, host, optional port),
   saved by a Site Administrator through the password-confirmed System Save. Setup's first step

@@ -303,7 +303,7 @@ test.describe('Manage page', () => {
     await expect(access.locator('input:visible, select:visible, button:visible')).toHaveCount(0)
     await expect(access.getByText('Edit', { exact: true })).toBeVisible()
     // The rest of the person's row still works on a phone.
-    await expect(person.getByRole('button', { name: 'Reveal reset link' })).toBeEnabled()
+    await expect(person.getByRole('button', { name: 'Make a password reset' })).toBeEnabled()
     await noSideScroll()
 
     await page.goto(`${BASE}/manage?open=users.import-teachers,upload,usage,system.features`)
@@ -1844,9 +1844,21 @@ test.describe('Manage page', () => {
       await row.getByRole('button', { name: 'Save profile', exact: true }).click()
       await expect(row.locator('.lp-users__summary')).toContainText(MANAGE_USER_RENAMED)
 
-      await row.getByRole('button', { name: 'Reveal reset link', exact: true }).click()
+      await row.getByRole('button', { name: 'Make a password reset', exact: true }).click()
       // No school address for teachers is saved, so the link uses this browser's address (issue 979).
       const resetLink = await row.getByLabel(/Password reset link/).inputValue()
+      await expect(
+        row.getByRole('heading', { name: `Password reset for ${MANAGE_USER_RENAMED}` }),
+      ).toBeVisible()
+      await expect(
+        row.getByRole('heading', { name: '1. On a phone: scan this QR code' }),
+      ).toBeVisible()
+      await expect(
+        row.getByRole('heading', { name: '2. On a laptop: use this reset code' }),
+      ).toBeVisible()
+      await expect(row.getByRole('heading', { name: '3. Or send the reset link' })).toBeVisible()
+      await expect(row.getByText('Works for 60 minutes.').first()).toBeVisible()
+      await expect(row.getByText('Works for 15 minutes.')).toBeVisible()
       expect(resetLink.startsWith(`${new URL(BASE).origin}/reset-password?token=`), resetLink).toBe(
         true,
       )
@@ -1895,9 +1907,9 @@ test.describe('Manage page', () => {
       )
       expect(disablePrompt).toContain('Every live session will end immediately.')
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Sign-in disabled')
-      await expect(row.getByRole('button', { name: 'Reveal reset link', exact: true })).toHaveCount(
-        0,
-      )
+      await expect(
+        row.getByRole('button', { name: 'Make a password reset', exact: true }),
+      ).toHaveCount(0)
 
       await acceptConfirmation(page, () =>
         row.getByRole('button', { name: 'Enable sign-in', exact: true }).click(),
@@ -2006,7 +2018,7 @@ test.describe('Manage page', () => {
           await expect(save).toBeHidden()
           await expect(row.getByText(COMPUTER_NOTE, { exact: true })).toBeVisible()
           const actions = row.getByRole('button', {
-            name: /^(Reveal reset link|Disable sign-in|Delete account)$/,
+            name: /^(Make a password reset|Disable sign-in|Delete account)$/,
           })
           await expect(actions).toHaveCount(3)
           // Payload animates the button margin when the phone breakpoint takes effect.
