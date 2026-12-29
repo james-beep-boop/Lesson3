@@ -40,6 +40,7 @@ vi.mock('../../src/lib/systemFlags', async (original) => ({
 vi.mock('../../src/lib/classroomContent', () => ({
   readClassroomUnits: async () => mocks.units,
   readClassroomDecks: async () => mocks.decks,
+  readOfficialDecks: async () => mocks.decks,
 }))
 vi.mock('../../src/decks/renderVersion', () => ({
   storedDeckInputs: async () => ({ spec: mocks.spec }),
@@ -112,6 +113,7 @@ type World = {
   /** When the lesson plan's Official version last changed. */
   officialChangedAt: string | null
   planVersions: Record<number, object>
+  exactDeck?: object
   readable: boolean
   account: object | null
   createFails?: Error
@@ -147,7 +149,7 @@ function fake(state: World) {
     },
     create,
     count: async () => ({ totalDocs: state.waiting }),
-    findByID: async ({ collection, overrideAccess }: Record<string, unknown>) => {
+    findByID: async ({ collection, id, overrideAccess, select }: Record<string, unknown>) => {
       if (collection === 'users') {
         mocks.steps.push('read the caller')
         return state.account
@@ -155,7 +157,13 @@ function fake(state: World) {
       if (collection === 'lesson-plans' || collection === 'decks') {
         return { round: state.round, officialChangedAt: state.officialChangedAt }
       }
-      if (!overrideAccess) return state.readable ? { id: 1 } : null
+      if (!overrideAccess) {
+        if (!state.readable) return null
+        if (select && 'replacedAt' in (select as object)) {
+          return collection === 'deck-versions' ? state.exactDeck : state.planVersions[Number(id)]
+        }
+        return { id: 1 }
+      }
       return planVersion(true)
     },
     db: {
@@ -202,7 +210,7 @@ beforeEach(() => {
     lessons: [{ lessonId: LESSON, number: 1 }],
   }
   mocks.units = [unit]
-  mocks.decks = [{ unit, deck: { id: 5, lessonNumber: 1 } }]
+  mocks.decks = [{ unit, deck: { id: 5, lessonNumber: 1, lessonKey: `ares:${LESSON}` } }]
 })
 
 describe('PowerPoint slide numbers', () => {
@@ -327,6 +335,62 @@ describe('the lesson plan the PowerPoint was built with', () => {
     mocks.everOfficial = [OLDER, PLAN_VERSION]
     const planVersions = { [PLAN_VERSION]: planVersion(true), [OLDER]: { lessons: [] } }
     expect((await send(slide7, { ...changed, planVersions })).status).toBe(201)
+  })
+})
+
+describe('an exact slide reference', () => {
+  const note = {
+    ...slideNote,
+    presentationVersionId: DECK_VERSION,
+    lessonPlanVersionId: PLAN_VERSION,
+  }
+  const gone = { status: 409, body: { error: 'version_gone' } }
+  const shown = () => ({
+    id: DECK_VERSION,
+    deck: 5,
+    semver: note.presentationVersion,
+    spec: mocks.spec,
+  })
+  const exactPlan = planVersion(false, { lessonPlan: 3 })
+
+  it('takes resources from the named plan even when Official layouts disagree', async () => {
+    mocks.everOfficial = [PLAN_VERSION, PLAN_VERSION + 1]
+    const answer = await send(note, {
+      exactDeck: shown(),
+      officialChangedAt: daysAgo(2),
+      planVersions: {
+        [PLAN_VERSION]: exactPlan,
+        [PLAN_VERSION + 1]: planVersion(true),
+      },
+    })
+    expect(answer.status).toBe(201)
+    expect(answer.create.mock.calls[0]![0].data).toMatchObject({
+      refDeckVersion: DECK_VERSION,
+      refSlide: 3,
+    })
+  })
+
+  it('refuses a layout from another plan or one without the presentation’s lesson', async () => {
+    for (const plan of [
+      planVersion(false, { lessonPlan: 4 }),
+      { ...exactPlan, lessons: [{ number: 1, lessonId: 'ARES-L-00000002' }] },
+    ]) {
+      const answer = await send(note, {
+        exactDeck: shown(),
+        planVersions: { [PLAN_VERSION]: plan },
+      })
+      expect(answer).toMatchObject(gone)
+      expect(answer.create).not.toHaveBeenCalled()
+    }
+  })
+
+  it('refuses a presentation whose stored slide layout cannot be read', async () => {
+    const answer = await send(note, {
+      exactDeck: { ...shown(), spec: {} },
+      planVersions: { [PLAN_VERSION]: exactPlan },
+    })
+    expect(answer).toMatchObject(gone)
+    expect(answer.create).not.toHaveBeenCalled()
   })
 })
 

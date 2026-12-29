@@ -77,6 +77,35 @@ const slideNote = (extra: Record<string, unknown> = {}) => ({
 const lessonNote = (extra: Record<string, unknown> = {}) =>
   slideNote({ about: 'lesson', presentationVersion: undefined, slide: undefined, ...extra })
 
+const exactSlide = (extra: Record<string, unknown> = {}) =>
+  slideNote({ presentationVersionId: deck.newer, lessonPlanVersionId: plan.newer, ...extra })
+
+type CatalogueVersion = { version: string; versionId: number; tag: string }
+
+async function currentVersions() {
+  const res = await fetch(url('/api/v1/classroom/current'), { headers: cookie('teacher') })
+  expect(res.status, await res.clone().text()).toBe(200)
+  const { units } = (await res.json()) as {
+    units: {
+      unitId: string
+      lessonPlan: CatalogueVersion
+      lessons: { lessonId: string; presentation: CatalogueVersion | null }[]
+    }[]
+  }
+  const unit = units.find(({ unitId }) => unitId === raw.META.unitId)!
+  const presentation = unit.lessons.find((row) => row.lessonId === lessonId)!.presentation!
+  return { presentation, lessonPlan: unit.lessonPlan }
+}
+
+function cachedSlide({ presentation, lessonPlan }: Awaited<ReturnType<typeof currentVersions>>) {
+  return slideNote({
+    presentationVersion: presentation.version,
+    presentationVersionId: presentation.versionId,
+    lessonPlanVersionId: lessonPlan.versionId,
+    writtenAt: new Date().toISOString(),
+  })
+}
+
 async function send(
   body: unknown,
   { as = 'teacher', lesson = lessonId, headers = {} }: SendOptions = {},
@@ -161,6 +190,7 @@ async function planVersion(
   round: number,
   at: string,
   semver = '2.0.0',
+  parentId = fx.plan.id,
 ) {
   const { id } = await fx.payload.create({
     collection: 'lesson-bundle-versions',
@@ -170,7 +200,7 @@ async function planVersion(
         META: { ...raw.META, titleDoc: `${MARK}Classroom plan` },
         LESSONS: lessons,
       }),
-      lessonPlan: fx.plan.id,
+      lessonPlan: parentId,
       subjectGrade: fx.subjectGrade.id,
       semver,
       round,
@@ -439,6 +469,164 @@ describe('what is wrong with a note', () => {
         FROM generate_series(1, 200) n`)
     expect(await send(slideNote())).toEqual(refused(409, 'too_many_notes'))
     expect(await countOf()).toBe(200)
+  })
+})
+
+describe('notes with exact version IDs', () => {
+  const gone = refused(409, 'version_gone')
+
+  it('keeps the IDs of the cached file when a new release replaces its 1.0.0', async () => {
+    const cached = await currentVersions()
+    expect(cached.presentation).toMatchObject({ version: '1.0.0', versionId: deck.newer })
+    const replacement = await deckVersion(3, new Date().toISOString())
+    const db = drizzleOf(fx.payload)
+    const stamp = (at: string | null) =>
+      db.execute(
+        sql`UPDATE deck_versions SET replaced_at = ${at}::timestamptz WHERE id = ${deck.newer}`,
+      )
+    try {
+      // Same series and label, with a new Official and a stamped previous release, as on Replace.
+      await makeOfficial('decks', deckId, replacement)
+      await stamp(new Date().toISOString())
+      const fresh = await currentVersions()
+      expect(fresh.presentation).toMatchObject({ version: '1.0.0', versionId: replacement })
+      expect(fresh.presentation.tag).not.toBe(cached.presentation.tag)
+      expect(fresh.lessonPlan).toEqual(cached.lessonPlan)
+
+      // The teacher wrote the note while the old file was still open, after the replacement.
+      const queued = cachedSlide(cached)
+      for (const as of ['teacher', 'siteAdmin'] as const) {
+        expect(await send(queued, { as })).toEqual(gone)
+        expect(await countOf(fx.users[as])).toBe(0)
+      }
+      expect(await saved(cachedSlide(fresh))).toMatchObject({
+        refDeckVersion: replacement,
+        refSlide: 2,
+      })
+    } finally {
+      await stamp(null)
+      await makeOfficial('decks', deckId, deck.newer)
+      await deleteVersion('deck-versions', replacement)
+      await discardHoldOf(fx.payload, 'deck-versions', replacement)
+    }
+  })
+
+  it.each(['adds', 'removes'])(
+    'uses the cached layout when the Official plan %s resources',
+    async (change) => {
+      const lessons = structuredClone(raw.LESSONS)
+      for (const phase of Object.values(lessons[0]!.resourceLinks)) {
+        Object.assign(phase, { video: null, reading: null })
+      }
+      const bare = await planVersion(lessons, 2, daysAgo(7), '2.0.5')
+      const [first, second] = change === 'adds' ? [bare, plan.newer] : [plan.newer, bare]
+      try {
+        await makeOfficial('lesson-plans', fx.plan.id, first)
+        const cached = await currentVersions()
+        const queued = cachedSlide(cached)
+        expect(cached.lessonPlan.versionId).toBe(first)
+        expect(cached.presentation.versionId).toBe(deck.newer)
+        await makeOfficial('lesson-plans', fx.plan.id, second)
+        const fresh = await currentVersions()
+        expect(fresh.lessonPlan.versionId).toBe(second)
+        expect(fresh.presentation.versionId).toBe(deck.newer)
+        expect(fresh.presentation.tag).not.toBe(cached.presentation.tag)
+
+        expect(await saved(queued, 'editor')).toMatchObject({
+          refDeckVersion: deck.newer,
+          refSlide: change === 'adds' ? 3 : 2,
+        })
+        expect(await send(queued)).toEqual(gone)
+        expect(await countOf()).toBe(0)
+        expect(
+          await saved(
+            lessonNote({
+              originalPresentationVersion: queued.presentationVersion,
+              originalSlide: queued.slide,
+              writtenAt: queued.writtenAt,
+            }),
+          ),
+        ).toMatchObject({
+          refVersion: second,
+          refDeckVersion: null,
+          refSlide: null,
+          originalVersionLabel: queued.presentationVersion,
+          originalSlide: queued.slide,
+        })
+      } finally {
+        await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+        await deleteVersion('lesson-bundle-versions', bare)
+        await discardHoldOf(fx.payload, 'lesson-bundle-versions', bare)
+        await forgetOfficial(bare)
+      }
+    },
+  )
+
+  it('refuses missing versions and versions the signed-in teacher cannot read', async () => {
+    const missing = 2_147_483_647
+    for (const note of [
+      exactSlide({ presentationVersionId: missing }),
+      exactSlide({ lessonPlanVersionId: missing }),
+      exactSlide({ presentationVersionId: deck.older }),
+      exactSlide({ lessonPlanVersionId: plan.older }),
+      lessonNote({ lessonPlanVersionId: missing }),
+      lessonNote({ lessonPlanVersionId: plan.older }),
+    ]) {
+      expect(await send(note)).toEqual(gone)
+    }
+    expect(await countOf()).toBe(0)
+  })
+
+  it('requires the pair for a slide and checks the ID types and version labels', async () => {
+    for (const [field, extra] of [
+      ['presentationVersionId', { presentationVersionId: undefined }],
+      ['presentationVersionId', { presentationVersionId: String(deck.newer) }],
+      ['lessonPlanVersionId', { lessonPlanVersionId: undefined }],
+      ['lessonPlanVersionId', { lessonPlanVersionId: null }],
+      ['lessonPlanVersionId', { lessonPlanVersionId: 2_147_483_648 }],
+      ['lessonPlanVersionId', { lessonPlanVersionId: 1.5 }],
+      ['presentationVersion', { presentationVersion: '9.9.9' }],
+    ] as const) {
+      expect(await send(exactSlide(extra))).toEqual(invalid(field))
+    }
+    expect(
+      await send(lessonNote({ lessonPlanVersionId: plan.newer, lessonPlanVersion: '9.9.9' })),
+    ).toEqual(invalid('lessonPlanVersion'))
+    expect(await countOf()).toBe(0)
+  })
+
+  it('scopes exact lookups to the requested lesson and preserves sign-in refusals', async () => {
+    const note = exactSlide()
+    expect(await send(note, { lesson: withoutDeck })).toEqual(gone)
+    expect(await send(note, { lesson: 'gone' })).toEqual(refused(404, 'not_found'))
+    expect(await send(note, { as: null })).toEqual(refused(401, 'not_signed_in'))
+    expect(await send(note, { as: 'mustChoose' })).toEqual(refused(401, 'not_signed_in'))
+    await setForumEnabled(fx.payload, false)
+    expect(await send(note)).toEqual(refused(403, 'notes_off'))
+    expect(await countOf()).toBe(0)
+  })
+
+  it('refuses a plan ID from another unit even if the version contains the requested lesson ID', async () => {
+    const other = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Another plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    const foreign = await planVersion(raw.LESSONS, 1, NEWER, '2.0.0', other.id)
+    const as = 'siteAdmin'
+    expect(await send(exactSlide({ lessonPlanVersionId: foreign }), { as })).toEqual(gone)
+    expect(await send(lessonNote({ lessonPlanVersionId: foreign }), { as })).toEqual(gone)
+    expect(await send(exactSlide({ lessonPlanVersionId: fx.version.id }), { as })).toEqual(gone)
+    expect(await countOf(fx.users.siteAdmin)).toBe(0)
+  })
+
+  it('uses the supplied plan ID and the lesson number in that version for a whole-lesson note', async () => {
+    expect(await saved(lessonNote({ lessonPlanVersionId: plan.older }), 'editor')).toMatchObject({
+      refVersion: plan.older,
+      refLesson: 2,
+      refDeckVersion: null,
+      refSlide: null,
+    })
+    expect(await saved(lessonNote())).toMatchObject({ refVersion: plan.newer, refLesson: 1 })
   })
 })
 

@@ -4,7 +4,7 @@
  * notes through `createFeedbackNote`, so it follows the same rules as one made in Content Manager.
  *
  * ⚑ PAYLOAD GAP: Payload's create takes our row ids and answers with its own errors. The contract names a
- * lesson by its permanent ID and a version by its number, and fixes every answer.
+ * lesson by its permanent ARES ID, resolves past versions, and fixes every answer.
  *
  * ⚑ A REPEAT IS ANSWERED FIRST. Everything about the lesson and version is looked up inside
  * `createFeedbackNote`, after it has looked for the `noteId` (`findAbout`).
@@ -13,10 +13,16 @@ import { APIError, ValidationError, type Endpoint, type PayloadRequest } from 'p
 
 import { staffUser } from '../access'
 import { storedDeckInputs } from '../decks/renderVersion'
+import { readDeckSpec } from '../decks/storage'
+import { isObject } from '../ingest/resourceLinks'
 import { CLASSROOM_FEEDBACK_NOTES_PATH } from '../lib/classroomManager'
-import { readClassroomDecks, readClassroomUnits } from '../lib/classroomContent'
+import { readClassroomDecks, readClassroomUnits, readOfficialDecks } from '../lib/classroomContent'
 import { deletedItemsCutoff, heldVersions } from '../lib/deletedItems'
-import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
+import {
+  deckOnPlanVersion,
+  lessonAttachmentSelect,
+  noAssessment,
+} from '../lib/derivedLessonEffects'
 import { FieldError } from '../lib/discussions'
 import { MAX_NOTE_LENGTH } from '../lib/discussionText'
 import { createFeedbackNote, NoteRefusal, type NoteAbout } from '../lib/feedbackNotes'
@@ -45,6 +51,13 @@ function versionNumber(body: Body, field: string): string {
   const value = body[field]
   if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) throw invalid(field)
   return value
+}
+
+function versionId(body: Body, field: string): number {
+  const value = body[field]
+  const id = typeof value === 'number' ? relId(value) : null
+  if (id === null) throw invalid(field)
+  return id
 }
 
 function slideNumber(body: Body, field: string): number {
@@ -211,8 +224,8 @@ export function slidesBeforeOwn(spec: Record<string, unknown>, hasResources: boo
 /**
  * Whether the PowerPoint the teacher saw had the resources slide, or `version_gone` if that is not certain.
  *
- * ⚑ THE FILE IS BUILT FROM TWO VERSIONS: the presentation's, which the note names, and the lesson plan that
- * was Official when it was built, which it does not. A new plan can add or remove a lesson's resources
+ * ⚑ THE FILE IS BUILT FROM TWO VERSIONS: the presentation's and the lesson plan that was Official when it
+ * was built. A legacy note names only the presentation version. A new plan can add or remove resources
  * without a new presentation version, and every slide after them then has another number. So every plan
  * version the file can have been built with must agree: the Official one if it has not changed since the
  * presentation version was made, else each that was ever Official, deleted ones too. Today's alone is not
@@ -274,6 +287,95 @@ async function sawResourcesSlide(
   return answer
 }
 
+const exactRead = (req: PayloadRequest) =>
+  ({ depth: 0, overrideAccess: false, disableErrors: true, req }) as const
+
+async function readExactPlan(req: PayloadRequest, id: number, parentId: number) {
+  const version = await req.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id,
+    select: {
+      ...lessonAttachmentSelect,
+      ...noAssessment,
+      lessons: { ...lessonAttachmentSelect.lessons, resourceLinks: true },
+      meta: { substrand_id: true },
+      lessonPlan: true,
+      semver: true,
+      replacedAt: true,
+    },
+    ...exactRead(req),
+  })
+  if (!version || version.replacedAt || relId(version.lessonPlan) !== parentId) throw versionGone()
+  return version
+}
+
+type SlideVersions = { presentation: number; plan: number }
+
+async function exactSlideLayout(
+  req: PayloadRequest,
+  units: Unit[],
+  lessonId: string,
+  semver: string,
+  versions: SlideVersions,
+) {
+  if (!units.some(({ lessons }) => lessons.some((lesson) => lesson.lessonId === lessonId))) {
+    throw notFound()
+  }
+  const shown = await req.payload.findByID({
+    collection: 'deck-versions',
+    id: versions.presentation,
+    select: {
+      deck: true,
+      semver: true,
+      replacedAt: true,
+      spec: { safety: { rules: true }, slides: { title: true } },
+      aids: {},
+    },
+    ...exactRead(req),
+  })
+  if (!shown || shown.replacedAt) throw versionGone()
+  const entry = (await readOfficialDecks(req, units, lessonId)).find(
+    ({ deck }) => deck.id === relId(shown.deck),
+  )
+  if (!entry) throw versionGone()
+  if (shown.semver !== semver) throw invalid('presentationVersion')
+
+  // The same presentation can be rendered with either plan. Use the lesson and resources from
+  // the supplied plan, and check the deck's attachment there too (including legacy number keys).
+  const layout = await readExactPlan(req, versions.plan, entry.unit.plan.id)
+  const deckLesson = deckOnPlanVersion(entry.deck, layout)
+  const lesson = layout.lessons?.find(({ number }) => number === deckLesson?.lessonNumber)
+  const resources = hasResourcesSlide(layout, lessonId)
+  const spec = readDeckSpec(shown.spec)
+  if (
+    !deckLesson ||
+    lesson?.lessonId !== lessonId ||
+    resources === null ||
+    !isObject(spec) ||
+    !Array.isArray(spec.slides) ||
+    spec.slides.length === 0
+  ) {
+    throw versionGone()
+  }
+  return { refDeckVersion: shown.id, spec, resources }
+}
+
+async function legacySlideLayout(
+  req: PayloadRequest,
+  units: Unit[],
+  lessonId: string,
+  semver: string,
+  writtenAt: string,
+) {
+  const [entry] = await readClassroomDecks(req, units, lessonId)
+  if (!entry) throw notFound()
+  const { deck, unit } = entry
+  const shown = await versionShown(req, deckSeries, deck.id, unit, semver, writtenAt)
+  const { spec } = await storedDeckInputs(req, shown.id)
+  const resources = await sawResourcesSlide(req, unit, lessonId, shown.createdAt, writtenAt)
+  return { refDeckVersion: shown.id, spec, resources }
+}
+
 /**
  * ⚑ TWO WAYS TO COUNT SLIDES. The contract's `slide` is the PowerPoint slide number. `refSlide`, like every
  * slide number in Content Manager, counts only the presentation's own slides (SPEC, "What a post is
@@ -287,15 +389,12 @@ async function aboutSlide(
   semver: string,
   slide: number,
   writtenAt: string,
+  versions: SlideVersions | null,
 ): Promise<NoteAbout> {
-  const [entry] = await readClassroomDecks(req, await readUnits(req, lessonId), lessonId)
-  if (!entry) throw notFound()
-  const { deck, unit } = entry
-  const shown = await versionShown(req, deckSeries, deck.id, unit, semver, writtenAt)
-  const refDeckVersion = shown.id
-  const { spec } = await storedDeckInputs(req, refDeckVersion)
-  const resources = await sawResourcesSlide(req, unit, lessonId, shown.createdAt, writtenAt)
-
+  const units = await readUnits(req, lessonId)
+  const { refDeckVersion, spec, resources } = versions
+    ? await exactSlideLayout(req, units, lessonId, semver, versions)
+    : await legacySlideLayout(req, units, lessonId, semver, writtenAt)
   const own = Array.isArray(spec.slides) ? spec.slides.length : 0
   const refSlide = slide - slidesBeforeOwn(spec, resources)
   if (refSlide > own + 1) throw invalid('slide')
@@ -314,10 +413,19 @@ async function aboutLesson(
   semver: string | null,
   original: NoteAbout['original'],
   writtenAt: string,
+  versionId: number | null,
 ): Promise<NoteAbout> {
   const units = await readUnits(req, lessonId)
   const unit = units.find(({ lessons }) => lessons.some((each) => each.lessonId === lessonId))
   if (!unit) throw notFound()
+  if (versionId !== null) {
+    const version = await readExactPlan(req, versionId, unit.plan.id)
+    if (semver !== null && version.semver !== semver) throw invalid('lessonPlanVersion')
+    const lesson = version.lessons?.find((each) => each.lessonId === lessonId)
+    if (lesson?.number == null) throw versionGone()
+    return { reference: { refVersion: version.id, refLesson: lesson.number }, original }
+  }
+
   const { id: refVersion } =
     semver === null
       ? unit.version
@@ -348,14 +456,23 @@ async function findAbout(req: PayloadRequest, body: Body, writtenAt: string): Pr
   if (body.about === 'slide') {
     const semver = versionNumber(body, 'presentationVersion')
     const slide = slideNumber(body, 'slide')
-    find = () => aboutSlide(req, lessonId, semver, slide, writtenAt)
+    const versions =
+      body.presentationVersionId !== undefined || body.lessonPlanVersionId !== undefined
+        ? {
+            presentation: versionId(body, 'presentationVersionId'),
+            plan: versionId(body, 'lessonPlanVersionId'),
+          }
+        : null
+    find = () => aboutSlide(req, lessonId, semver, slide, writtenAt, versions)
   } else if (body.about === 'lesson') {
     const semver = optional(versionNumber, 'lessonPlanVersion')
+    const id =
+      body.lessonPlanVersionId === undefined ? null : versionId(body, 'lessonPlanVersionId')
     const original = {
       originalVersionLabel: optional(versionNumber, 'originalPresentationVersion'),
       originalSlide: optional(slideNumber, 'originalSlide'),
     }
-    find = () => aboutLesson(req, lessonId, semver, original, writtenAt)
+    find = () => aboutLesson(req, lessonId, semver, original, writtenAt, id)
   } else throw invalid('about')
 
   await lockTarget(req, lessonId, body.about === 'slide')
