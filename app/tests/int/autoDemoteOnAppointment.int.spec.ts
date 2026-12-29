@@ -27,12 +27,12 @@ type AssignmentRow = { subjectGrade: number; role: 'subjectAdmin' | 'editor' }
 const admin = (subjectGrade: number): AssignmentRow => ({ subjectGrade, role: 'subjectAdmin' })
 const editor = (subjectGrade: number): AssignmentRow => ({ subjectGrade, role: 'editor' })
 
-/** Stored rows as `subjectGrade:role` strings, sorted so the order of the array does not matter. */
+/** Stored rows as `subjectGrade:role` strings, sorted numerically so row order does not matter. */
 const rowsOf = async (id: number) => {
   const doc = await fx.payload.findByID({ collection: 'users', id, depth: 0, overrideAccess: true })
   return ((doc.assignments ?? []) as { subjectGrade: number; role: string }[])
+    .sort((a, b) => a.subjectGrade - b.subjectGrade || a.role.localeCompare(b.role))
     .map((a) => `${a.subjectGrade}:${a.role}`)
-    .sort()
 }
 
 /** A fresh subject-grade per case, so no case sees another's holders. Grades are 1–12. */
