@@ -118,6 +118,52 @@ it('refuses a path, extra fields or a bad time before reaching the host', async 
   }
 })
 
+it.each(['setupTeachingMaterials', 'aresUpload'] as const)(
+  'blocks backup setup while %s is queued or running',
+  async (taskSlug) => {
+    const { payload } = fx
+    const task = await payload.create({
+      collection: 'payload-jobs',
+      data: { taskSlug, waitUntil: '2099-01-01T00:00:00.000Z' },
+    })
+    try {
+      const before = (await recent(admin)).jobs
+      const setup = { job: 'setup', drive, password: words, typed: words }
+      for (const processing of [false, true]) {
+        await payload.update({ collection: 'payload-jobs', id: task.id, data: { processing } })
+        expect((await recent(admin)).teachingMaterialsBusy).toBe(true)
+        for (const body of [setup, { ...setup, drive: 'resume', sheet: true }]) {
+          const response = await run(body, admin)
+          expect(response.status).toBe(409)
+          expect(await response.json()).toMatchObject({
+            errors: [
+              {
+                message:
+                  'Teaching materials are being installed. Wait until that is finished, then set up backups. This page will let you go on then.',
+              },
+            ],
+          })
+        }
+        expect((await recent(admin)).jobs).toEqual(before)
+      }
+
+      const terminal =
+        taskSlug === 'setupTeachingMaterials'
+          ? { completedAt: new Date().toISOString() }
+          : { hasError: true }
+      await payload.update({
+        collection: 'payload-jobs',
+        id: task.id,
+        data: { processing: false, ...terminal },
+      })
+      expect((await recent(admin)).teachingMaterialsBusy).toBe(false)
+      expect((await run({ job: 'setup-start' }, admin)).status).toBe(200)
+    } finally {
+      await payload.delete({ collection: 'payload-jobs', id: task.id })
+    }
+  },
+)
+
 it('runs the whole setup through the host socket and records no password', async () => {
   const start = await run({ job: 'setup-start' }, admin)
   expect(start.status).toBe(200)

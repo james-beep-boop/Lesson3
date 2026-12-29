@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { APIError, PayloadRequest } from 'payload'
+import { formatErrors, type APIError, type PayloadRequest } from 'payload'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { backupJobsEndpoints } from '@/endpoints/backupJobs'
 import * as host from '@/lib/backupJobs'
@@ -16,12 +16,15 @@ const { BackupJobsPanel } = await import('@/components/Manage/BackupJobsPanel')
 
 const words = 'cactus-hazard-tumble-ninth'
 const busyLine = 'A backup job is already running'
+const materialsLine =
+  'Teaching materials are being installed. Wait until that is finished, then set up backups. This page will let you go on then.'
 
-// The page talks to the real endpoints. Only the host is faked: one job at a time holds it, and setup
-// keeps holding it after its result, until it has restarted the app.
+// The page talks to the real endpoints with fake storage and a fake host. Setup keeps holding the
+// host after its result, until it has restarted the app.
 let held: boolean
 let finished: boolean
 let nextId: number
+let teachingMaterialsBusy: boolean
 let jobs: { id: number; job: string; result: string }[]
 
 const ran = vi.spyOn(host, 'runHostBackupJob').mockImplementation((async ({
@@ -44,7 +47,10 @@ const payload = {
   logger: { error: () => {} },
   findByID: async () => ({ roles: ['siteAdmin'], _verified: true }),
   findGlobal: async () => ({ features: {} }),
-  find: async () => ({ docs: [...jobs].reverse() }),
+  find: async ({ collection }: { collection: string }) => {
+    if (collection === 'payload-jobs') return { docs: teachingMaterialsBusy ? [{ id: 1 }] : [] }
+    return { docs: [...jobs].reverse() }
+  },
   create: async ({ data }: { data: { job: string; result: string } }) => {
     const row = { ...data, createdAt: '2026-12-28T08:00:00Z', id: nextId++ }
     jobs.push(row)
@@ -76,7 +82,7 @@ async function serve(url: string, init?: RequestInit) {
       payload,
     } as unknown as PayloadRequest)
   } catch (error) {
-    return new Response(null, { status: (error as APIError).status })
+    return Response.json(formatErrors(error as APIError), { status: (error as APIError).status })
   }
 }
 
@@ -102,7 +108,7 @@ const press = async (name: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-  held = finished = false
+  held = finished = teachingMaterialsBusy = false
   nextId = 1
   ran.mockClear()
   jobs = []
@@ -125,12 +131,45 @@ async function openSetup() {
       <BackupJobsPanel usb={false} />
     </>,
   )
+  await until(() =>
+    expect(screen.getByRole('button', { name: 'Set up backups' })).toHaveProperty(
+      'disabled',
+      false,
+    ),
+  )
   await press('Set up backups')
   await press('Continue')
   await press('I have written it down')
   const typed = await until(() => screen.getByLabelText('Type the backup password from your paper'))
   fireEvent.change(typed, { target: { value: words } })
 }
+
+it('shows why backup setup is off and enables it when the import ends', async () => {
+  teachingMaterialsBusy = true
+  render(<BackupSetup school="Test School" installation={null} />)
+  const setup = screen.getByRole('button', { name: 'Set up backups' })
+  expect(setup).toHaveProperty('disabled', true)
+  await until(() => screen.getByText(materialsLine))
+  expect(setup).toHaveProperty('disabled', true)
+
+  teachingMaterialsBusy = false
+  await until(() => expect(setup).toHaveProperty('disabled', false))
+  expect(screen.queryByText(materialsLine)).toBeNull()
+})
+
+it('shows the same message if an import starts just before backup setup is submitted', async () => {
+  await openSetup()
+  teachingMaterialsBusy = true
+  await press('Set up backups')
+  await until(() => screen.getByText(materialsLine))
+  const setup = screen.getByRole('button', { name: 'Set up backups' })
+  expect(setup).toHaveProperty('disabled', true)
+  expect(ran.mock.calls.map(([{ job }]) => job)).not.toContain('setup')
+
+  teachingMaterialsBusy = false
+  await until(() => expect(setup).toHaveProperty('disabled', false))
+  expect(screen.queryByText(materialsLine)).toBeNull()
+})
 
 /** The panel reads Recent backup jobs when it opens, so open it again to see every line. */
 async function recentJobs() {

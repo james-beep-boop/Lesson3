@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,7 +49,8 @@ beforeEach(() => {
   answers['sheet-shown'] = { result: 'set-up' }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, init: RequestInit) => {
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/recent')) return Response.json({ jobs: [], teachingMaterialsBusy: false })
       const job = (JSON.parse(String(init.body)) as { job: string }).job
       jobs.push(job)
       return { ok: true, status: 200, json: async () => answers[job] }
@@ -74,7 +75,9 @@ afterEach(() => {
  *  waits until the recovery sheet is on screen. Nothing has been painted yet at that point. */
 async function openSheet() {
   render(<BackupSetup school="Test School" installation="12345678-1234-4123-8123-123456789abc" />)
-  fireEvent.click(screen.getByRole('button', { name: 'Set up backups' }))
+  const setup = screen.getByRole('button', { name: 'Set up backups' })
+  await waitFor(() => expect(setup).toHaveProperty('disabled', false))
+  fireEvent.click(setup)
   const typed = await screen.findByLabelText('Type the backup password from your paper')
   fireEvent.change(typed, { target: { value: words } })
   // Seeing the dialog in the DOM does not guarantee its effect has queued the first frame yet.
@@ -84,14 +87,16 @@ async function openSheet() {
   expect(screen.getByRole('dialog', { name: 'Recovery sheet' })).toBeTruthy()
 }
 
-it('enables the setup button after the browser hydrates it', () => {
+it('enables the setup button after hydration and the first check for an import', async () => {
   const setup = <BackupSetup school="Test School" installation={null} />
   const server = document.createElement('div')
   server.innerHTML = renderToString(setup)
   expect(server.querySelector('button')).toHaveProperty('disabled', true)
 
   const { getByRole } = render(setup, { container: server, hydrate: true })
-  expect(getByRole('button', { name: 'Set up backups' })).toHaveProperty('disabled', false)
+  await waitFor(() =>
+    expect(getByRole('button', { name: 'Set up backups' })).toHaveProperty('disabled', false),
+  )
 })
 
 describe('recovery sheet acknowledgement', () => {

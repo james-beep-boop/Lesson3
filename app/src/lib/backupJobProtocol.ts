@@ -83,9 +83,13 @@ export const offsiteJobResults = [
 export type OffsiteJobResult = (typeof offsiteJobResults)[number]
 export type OffsiteTransfer = { bytes: number; sent: number; bytesPerSecond: number }
 
+export const teachingMaterialsBusyMessage =
+  'Teaching materials are being installed. Wait until that is finished, then set up backups. This page will let you go on then.'
+
 /** What `/api/backup-control/recent` answers. The endpoint builds it; the Backups screens read it. */
 export type BackupRecentResponse = {
   jobs: BackupJob[]
+  teachingMaterialsBusy: boolean
   active?: {
     id?: number
     restoreId?: string

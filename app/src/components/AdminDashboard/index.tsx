@@ -41,7 +41,7 @@ import { newestMaterialsDate } from '../../ingest/schoolSetup/installed'
 import { readSetupProgress } from '../../ingest/schoolSetup/status'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
-import { BackupSetup } from '../Manage/BackupSetup'
+import { ManageBackupSetup } from '../Manage/BackupSetup'
 import { ManageOffsiteBackup } from '../Manage/OffsiteBackup'
 import { collectSystemFacts } from '../../lib/systemFacts'
 import { readEmailOutcome } from '../../lib/emailOutcome'
@@ -1077,7 +1077,7 @@ export default async function AdminDashboard({
             <AccordionPanel id="system.backups" title="Backups" help="manage.backups">
               {backupBrowserEnabled() ? (
                 <>
-                  <BackupSetup school={schoolName} installation={installationId} />
+                  <ManageBackupSetup school={schoolName} installation={installationId} />
                   {systemSettings?.features?.onlineSchool === true && <ManageOffsiteBackup />}
                   <BackupJobsPanel usb={backupUsbConfigured()} />
                 </>

@@ -75,6 +75,7 @@ for (const width of [360, 1280]) {
       await route.fulfill({
         json: {
           jobs: [],
+          teachingMaterialsBusy: false,
           restore: {
             running,
             journal: state

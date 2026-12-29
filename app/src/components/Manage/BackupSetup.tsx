@@ -1,8 +1,9 @@
 'use client'
 
 import { PRODUCT_NAME } from '@/lib/productName'
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { teachingMaterialsBusyMessage } from '../../lib/backupJobProtocol'
 import type {
   BackupJobRequest,
   BackupJobResult,
@@ -14,13 +15,14 @@ import type {
 import { recoveryCommands } from '../../lib/recoverySheet'
 import { holdScreenOn } from '../../lib/screenWakeLock'
 import Modal from '../Modal'
+import { usePanelOpen } from './Accordion'
 import { readRecent, runBackupJob } from './backupControlClient'
 import { backupResultClass, backupResultText } from './backupJobText'
 import styles from './backupSetup.module.css'
+import { useRecentBackups } from './useRecentBackups'
 
 const button = 'btn'
 const primary = 'btn btn--primary'
-const NEVER_CHANGES = () => () => {}
 
 const setupSteps: Partial<Record<BackupProgress, string>> = {
   key: 'Making the school recovery key…',
@@ -46,10 +48,14 @@ const setupResults: Partial<Record<BackupJobResult, string>> = {
   incomplete: 'The server could not confirm the result. Open setup again to carry on.',
 }
 
-const message = (result: BackupJobResult) => setupResults[result] ?? backupResultText[result]
+type SetupResult = BackupJobResult | 'teaching-materials-busy'
+const message = (result: SetupResult) =>
+  result === 'teaching-materials-busy'
+    ? teachingMaterialsBusyMessage
+    : (setupResults[result] ?? backupResultText[result])
 
 // The sheet step runs right after setup, while the server restarts the app for the new settings.
-const sheetRetry: BackupJobResult[] = ['busy', 'unavailable', 'incomplete']
+const sheetRetry: SetupResult[] = ['busy', 'unavailable', 'incomplete', 'teaching-materials-busy']
 const sheetDeadlineMs = 5 * 60 * 1000
 const leaveQuestion =
   'Leave this page? Backup setup is running or the recovery sheet is open. The sheet cannot be shown again here.'
@@ -71,11 +77,12 @@ const wait = (ms: number, signal: AbortSignal) =>
     })
   })
 
-type Outcome = { result: BackupJobResult; drives?: UsbDrive[]; setup?: SetupStatus; id?: number }
+type Outcome = { result: SetupResult; drives?: UsbDrive[]; setup?: SetupStatus; id?: number }
 
 async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<Outcome> {
   const reply = await runBackupJob<Outcome>(request, signal)
   if (reply.ok) return reply.body
+  if (reply.teachingMaterialsBusy) return { result: 'teaching-materials-busy' }
   return { result: reply.refusal === 'busy' ? 'busy' : 'unavailable' }
 }
 
@@ -87,6 +94,13 @@ type Phase =
   | { name: 'running' }
   | { name: 'sheet' }
   | { name: 'done' }
+
+type BackupSetupProps = { school: string | null; installation: string | null; startLabel?: string }
+
+export function ManageBackupSetup(props: BackupSetupProps) {
+  const open = usePanelOpen('system.backups')
+  return <BackupSetup {...props} open={open} />
+}
 
 /**
  * Sets up a school's backups through the host's backup-job socket (#829). The server suggests the
@@ -100,22 +114,14 @@ export function BackupSetup({
   school,
   installation,
   startLabel = 'Set up backups',
-}: {
-  school: string | null
-  installation: string | null
-  startLabel?: string
-}) {
+  open = true,
+}: BackupSetupProps & { open?: boolean }) {
   const router = useRouter()
-  // A click on the server-rendered button can be lost before the setup handler is attached.
-  const hydrated = useSyncExternalStore(
-    NEVER_CHANGES,
-    () => true,
-    () => false,
-  )
   const driveName = useId()
   const typedId = useId()
   const timeId = useId()
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
+  const [materialsBusy, setMaterialsBusy] = useState<boolean>()
   const [status, setStatus] = useState<SetupStatus>()
   const [notice, setNotice] = useState('')
   const [drive, setDrive] = useState('none')
@@ -128,6 +134,11 @@ export function BackupSetup({
   const [password, setPassword] = useState('')
   // Where the backups go besides the disk: the chosen USB drive, the online place, or none.
   const [external, setExternal] = useState<BackupPlace | null>(null)
+  const offeringSetup = phase.name !== 'running' && phase.name !== 'sheet' && phase.name !== 'done'
+  useRecentBackups(open && offeringSetup, 5000, (reply) => {
+    if (reply.ok) setMaterialsBusy(reply.data.teachingMaterialsBusy === true)
+    else setMaterialsBusy((current) => current ?? false)
+  })
   const stopped = useRef<AbortController | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -208,16 +219,13 @@ export function BackupSetup({
     }
   }
 
-  async function runSetupJob(
-    request: BackupJobRequest,
-    signal: AbortSignal,
-  ): Promise<BackupJobResult> {
+  async function runSetupJob(request: BackupJobRequest, signal: AbortSignal): Promise<SetupResult> {
     const outcome = await runJob(request, signal)
     return outcome.id === undefined ? outcome.result : follow(outcome.id, signal)
   }
 
   /** The server checks the paper password against the saved key and records the sheet as shown. */
-  async function sheetStep(secret: string, signal: AbortSignal): Promise<BackupJobResult> {
+  async function sheetStep(secret: string, signal: AbortSignal): Promise<SetupResult> {
     const deadline = Date.now() + sheetDeadlineMs
     for (;;) {
       const { result } = await runJob(
@@ -225,14 +233,18 @@ export function BackupSetup({
         signal,
       )
       if (!sheetRetry.includes(result) || signal.aborted || Date.now() > deadline) return result
-      setProgress('Preparing the recovery sheet. Keep this page open…')
+      setProgress(
+        result === 'teaching-materials-busy'
+          ? teachingMaterialsBusyMessage
+          : 'Preparing the recovery sheet. Keep this page open…',
+      )
       await wait(5000, signal)
     }
   }
 
   async function setUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!status || !stopped.current) return
+    if (materialsBusy !== false || !status || !stopped.current) return
     const signal = stopped.current.signal
     const typed = String(new FormData(event.currentTarget).get('typed') ?? '')
     const suggested = status.state === 'new' ? status.password! : typed
@@ -245,7 +257,7 @@ export function BackupSetup({
     setNotice('')
     setPhase({ name: 'running' })
     const releaseScreen = holdScreenOn()
-    let result: BackupJobResult
+    let result: SetupResult
     try {
       if (status.state === 'sheet') {
         setProgress('Checking the password…')
@@ -272,6 +284,11 @@ export function BackupSetup({
     }
     if (signal.aborted) return
     setProgress('')
+    if (result === 'teaching-materials-busy') {
+      setMaterialsBusy(true)
+      setPhase({ name: 'password' })
+      return
+    }
     if (result === 'set-up') {
       setPassword(suggested)
       setPhase({ name: 'sheet' })
@@ -367,11 +384,17 @@ export function BackupSetup({
   const commands = recoveryCommands(
     external?.kind === 'usb' ? external.place : disk || '/var/lib/lesson3-backups',
   )
+  const waitingForMaterials = offeringSetup && materialsBusy === true
 
   return (
     <div className={styles.setup}>
       {phase.name === 'idle' && (
-        <button type="button" className={primary} disabled={!hydrated} onClick={() => void start()}>
+        <button
+          type="button"
+          className={primary}
+          disabled={materialsBusy !== false}
+          onClick={() => void start()}
+        >
           {startLabel}
         </button>
       )}
@@ -472,7 +495,7 @@ export function BackupSetup({
                 className={styles.field}
               />
               <div className={styles.actions}>
-                <button type="submit" className={primary}>
+                <button type="submit" className={primary} disabled={materialsBusy !== false}>
                   {status.state === 'sheet'
                     ? 'Show recovery sheet'
                     : status.state === 'resume'
@@ -592,8 +615,11 @@ export function BackupSetup({
         </>
       )}
 
-      <p className={progress ? undefined : backupResultClass(notice)} role="status">
-        {progress || notice}
+      <p
+        className={progress || waitingForMaterials ? undefined : backupResultClass(notice)}
+        role="status"
+      >
+        {progress || (waitingForMaterials ? teachingMaterialsBusyMessage : notice)}
       </p>
     </div>
   )
