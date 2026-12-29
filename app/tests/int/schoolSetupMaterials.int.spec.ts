@@ -17,10 +17,10 @@ import {
   jobPhone,
   runSetupImport,
   SETUP_MATERIALS_TASK,
-  setupZip,
   type SetupImport,
 } from '../../src/ingest/schoolSetup/run'
 import { incomingSources } from '../../src/ingest/schoolSetup/sources'
+import { setupZip } from '../../src/ingest/schoolSetup/zipSnapshot'
 import { setupStatus } from '../../src/ingest/schoolSetup/status'
 import { signSetup } from '../../src/ingest/aresUpload/tokens'
 import type { DeckVersion } from '../../src/payload-types'

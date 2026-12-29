@@ -171,7 +171,8 @@ const steps: Endpoint = {
       if (token !== checked.report.checkToken || !selected?.length)
         throw new APIError(staleUpload, 409)
       if (checked.summary.requiresPassword) await reauthenticateUpload(req, password)
-      const ticket = randomUUID()
+      // The job's name is also the name of the checked copy on disk.
+      const ticket = phone?.source.snapshot ?? randomUUID()
       return changeSetup(req, async () => {
         if (activeOnlineDownload()) throw new APIError(downloadBusy, 409)
         const incoming = await incomingSources()
