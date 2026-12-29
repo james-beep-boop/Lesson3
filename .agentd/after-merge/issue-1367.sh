@@ -56,7 +56,7 @@ JS
 
 # Runs inside the benchmark, just after its background preparation starts.
 cat >"$work/during.sh" <<'SH'
-docker exec -i -e BENCH_PASSWORD="$admin_password" "$app" \
+docker exec -i -w /tmp -e BENCH_PASSWORD="$admin_password" "$app" \
   node --input-type=module - <"$PROBE" >"$PROBE_OUT"
 probe_left="$(pending)"
 (( probe_left > 0 )) || die "preparation ended before the page timing did; use more lessons"
