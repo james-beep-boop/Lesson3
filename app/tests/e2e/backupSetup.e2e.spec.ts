@@ -228,7 +228,9 @@ test('a page closed while setup finished shows the sheet after the paper passwor
   const typed = panel.getByLabel('Type the backup password from your paper')
   await typed.fill('another-paper-password')
   await panel.getByRole('button', { name: 'Show recovery sheet' }).click()
-  await expect(panel.getByText(/does not open the school key/)).toBeVisible()
+  await expect(
+    panel.getByRole('status').filter({ hasText: /does not open the school key/ }),
+  ).toBeVisible()
   await expect(later.getByRole('dialog', { name: 'Recovery sheet' })).toHaveCount(0)
 
   await panel.getByRole('button', { name: 'Set up backups' }).click()
