@@ -1,40 +1,60 @@
 import { useEffect, useState } from 'react'
 import type { FormState } from 'payload'
 
-import { minutesTotalCheck } from '../../decks/buildMessages'
-import { isWholeMinutes, minutesRefusal } from '../../decks/fieldLabels'
+import {
+  isWholeMinutes,
+  minutesRefusal,
+  minutesTotalRefusal,
+  minutesTotalText,
+} from '../../decks/fieldLabels'
 import { slideCount, SLIDES } from './model'
 import { storedFormState } from './storedFormState'
 
+/** How long to wait before asking for the lesson's length again. */
+const ASK_AGAIN_MS = 10_000
+
 /**
- * How long the lesson is, or null while that is not known. The save checks a presentation with the
- * same lesson plan version. No answer means no running total, never a broken editor: the save still
- * checks.
+ * The lesson's length a save would check the slides' minutes against: null when it would not check them,
+ * undefined while that is not known. Asked again when the total changes, and every few seconds while
+ * there is no answer or while the total differs from the plan's Official version, which a save without
+ * `planVersion` uses and which can change while the editor is open.
  */
 export function useLessonMinutes(
   /** The presentation version, or null not to ask. */
   id: string | number | null | undefined,
   planVersion: number | null,
-): number | null {
+  total: number,
+): number | null | undefined {
   const url =
     id == null
       ? null
       : `/api/deck-versions/${id}/lesson-minutes${planVersion == null ? '' : `?planVersion=${planVersion}`}`
-  const [answer, setAnswer] = useState<{ url: string; minutes: number } | null>(null)
+  const [answer, setAnswer] = useState<{ url: string; minutes: number | null } | null>(null)
   useEffect(() => {
     if (!url) return
     let cancelled = false
-    fetch(url, { credentials: 'same-origin' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((out: { minutes?: unknown } | null) => {
-        if (!cancelled && typeof out?.minutes === 'number') setAnswer({ url, minutes: out.minutes })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = async () => {
+      const out = (await fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(30_000),
       })
-      .catch(() => {})
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null)) as { minutes?: number | null } | null
+      if (cancelled) return
+      const minutes = out?.minutes
+      if (minutes !== undefined) setAnswer({ url, minutes })
+      const mayChange = planVersion === null && minutes !== null && minutes !== total
+      if (minutes === undefined || mayChange) timer = setTimeout(() => void ask(), ASK_AGAIN_MS)
+    }
+    void ask()
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [url])
-  return answer && answer.url === url ? answer.minutes : null
+  }, [url, planVersion, total])
+  return answer && answer.url === url ? answer.minutes : undefined
 }
 
 /**
@@ -60,15 +80,19 @@ export function slidesTotal(fields: FormState, prefix = 'spec'): number {
 /** The running total: "Slides: 81 of 80 minutes", and what is wrong with it. */
 export type MinutesTotal = { text: string; message: string | null }
 
+/** Why a changed total cannot be saved yet. */
+const CHECKING = "The minutes changed. Checking them against the lesson's length. Please wait."
+
 /**
- * The running total to show (null while the lesson's length is not known), and why the server would
- * refuse to save the form's minutes. As there, minutes the saved version already had are not refused:
- * a teacher who may not change them can still save words.
+ * The running total to show (null while there is no length to compare it with), and why the server would
+ * refuse to save the form's minutes. As there, minutes the saved version already had are not refused: a
+ * teacher who may not change them can still save words. So an unchanged total never waits for `lesson`.
  */
 export function checkMinutes(
   fields: FormState,
   savedSpec: unknown,
-  lesson: number | null,
+  /** The answer of {@link useLessonMinutes}. */
+  lesson: number | null | undefined,
   prefix = 'spec',
 ): { total: MinutesTotal | null; refusal: string | null } {
   const saved = storedFormState((savedSpec ?? {}) as Record<string, unknown>)
@@ -86,6 +110,13 @@ export function checkMinutes(
   const refusal = invalid ? minutesRefusal(at(invalid)) : null
   if (lesson === null) return { total: null, refusal }
   const sum = slidesTotal(fields, prefix)
-  const { text, message, refusal: wrongTotal } = minutesTotalCheck(sum, slidesTotal(saved), lesson)
-  return { total: { text, message }, refusal: refusal ?? wrongTotal }
+  const savedSum = slidesTotal(saved)
+  if (lesson === undefined) {
+    return { total: null, refusal: refusal ?? (sum === savedSum ? null : CHECKING) }
+  }
+  const message = sum === lesson ? null : minutesTotalRefusal(sum, lesson)
+  return {
+    total: { text: minutesTotalText(sum, lesson), message },
+    refusal: refusal ?? (savedSum === lesson ? message : null),
+  }
 }

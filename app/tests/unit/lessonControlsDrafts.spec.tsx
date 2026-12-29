@@ -128,6 +128,7 @@ vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
 }))
 vi.mock('@/components/LessonControls/EditJumpNav', () => ({ default: () => null }))
 
+import { storedFormState } from '@/components/DeckEditor/storedFormState'
 import LessonControls from '@/components/LessonControls'
 
 beforeEach(() => {
@@ -426,6 +427,31 @@ it('saves the restored wording through the usual save handler', async () => {
   const body = save?.body as FormData
   expect(JSON.parse(String(body.get('data'))).lessons[0].overview).toBe('drafted wording')
   expect(body.get('recoveryExpectedRevision')).toBe(String(kept.token.revision))
+})
+
+it('does not open the save box for a restored presentation whose total is still being checked', async () => {
+  mocks.keepForLater.mockResolvedValue(kept)
+  mocks.validateForm.mockResolvedValue(true)
+  mocks.fields = storedFormState({ slides: [{ minutes: 41 }] })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      url.includes('/lesson-minutes')
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(Response.json({ officialVersion: 1 })),
+    ),
+  )
+  render(<LessonControls collection="deck-versions" deckPlanId={2} />)
+  fireEvent.click(keepButton())
+  await screen.findByRole('button', { name: 'Continue editing' })
+  mocks.entry = offeredDraft
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as new version' }))
+
+  await screen.findByText(/^The minutes changed\. Checking them/)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(mocks.reset).toHaveBeenCalled()
+  expect(mocks.validateForm).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog', { name: 'Save as new version' })).toBeNull()
 })
 
 it.each(['generation', 'revision'] as const)(

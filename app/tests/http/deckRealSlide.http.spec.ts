@@ -270,6 +270,12 @@ it('checks a save with the lesson plan version the editor shows, not an Official
       unsaved,
     )
     expect(missingLesson.status).toBe(404)
+    // The editor's lookup follows the save: no length for the current Official version, whose missing
+    // lesson leaves a save unchecked, and the same refusal for a named one.
+    const length = (query: string) =>
+      wire(`deck-versions/${official.id}/lesson-minutes${query}`, 'editor')
+    expect(await body(await length(''))).toEqual({ minutes: null })
+    expect((await length(`?planVersion=${dropped.id}`)).status).toBe(404)
   } finally {
     await fx.payload.update({
       collection: 'lesson-plans',

@@ -244,6 +244,119 @@ describe('save snapshot lifecycle', () => {
     expect(screen.queryByText(/add up to/)).toBeNull()
   })
 
+  describe('a presentation’s total while the lesson’s length is not settled', () => {
+    const checking = "The minutes changed. Checking them against the lesson's length. Please wait."
+    const wrong = (sum: number, lesson: number) =>
+      `The slides' minutes add up to ${sum}, but the lesson is ${lesson} minutes. Make them match.`
+    const save = () =>
+      screen.getByRole('button', { name: 'Save as new version' }) as HTMLButtonElement
+
+    /** The controls of an 80-minute presentation; `lookup` answers each question for the length. */
+    async function open(lookup: () => Promise<Response>, search = 'edit=1') {
+      vi.useFakeTimers()
+      mocks.search = search
+      mocks.spec = { slides: [{ minutes: 40 }, { minutes: 40 }] }
+      mocks.fields = storedFormState(mocks.spec as Record<string, unknown>)
+      const asked = vi.fn(lookup)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url.includes('/lesson-minutes') ? asked() : Promise.resolve(Response.json({})),
+        ),
+      )
+      const view = render(<LessonControls collection="deck-versions" deckPlanId={2} />)
+      await act(async () => {})
+      const edit = async (first: number, second: number) => {
+        mocks.fields = storedFormState({ slides: [{ minutes: first }, { minutes: second }] })
+        view.rerender(<LessonControls collection="deck-versions" deckPlanId={2} />)
+        await act(async () => {})
+      }
+      return { asked, edit }
+    }
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms))
+
+    it('holds a changed total until the answer comes, and never an unchanged one', async () => {
+      const answer = deferred<void>()
+      const { edit } = await open(async () => {
+        await answer.promise
+        return Response.json({ minutes: 80 })
+      })
+      expect(save().disabled).toBe(false)
+      await edit(41, 40)
+      expect(save().disabled).toBe(true)
+      expect(screen.getByText(checking)).toBeTruthy()
+      fireEvent.click(save())
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await edit(41, 39)
+      expect(save().disabled).toBe(false)
+      await edit(41, 40)
+      await act(async () => answer.resolve())
+      expect(save().disabled).toBe(true)
+      expect(screen.getByText(wrong(81, 80))).toBeTruthy()
+    })
+
+    it.each<[string, () => Promise<Response>]>([
+      ['the server cannot answer', async () => Response.json({}, { status: 500 })],
+      ['the network is down', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['the answer cannot be read', async () => new Response('<html>')],
+    ])('keeps holding it and asks again when %s', async (_why, fail) => {
+      let down = true
+      const { asked, edit } = await open(async () =>
+        down ? fail() : Response.json({ minutes: 80 }),
+      )
+      await edit(41, 40)
+      await wait(10_000)
+      expect(save().disabled).toBe(true)
+      expect(screen.getByText(checking)).toBeTruthy()
+      down = false
+      await wait(10_000)
+      expect(screen.getByText(wrong(81, 80))).toBeTruthy()
+      const times = asked.mock.calls.length
+      await edit(40, 40)
+      expect(save().disabled).toBe(false)
+      await wait(60_000)
+      expect(asked.mock.calls.length).toBe(times + 1)
+    })
+
+    it('leaves a changed total to a save that would not check it', async () => {
+      const { edit } = await open(async () => Response.json({ minutes: null }))
+      await edit(41, 40)
+      expect(save().disabled).toBe(false)
+    })
+
+    it('follows a plan version made Official before the minutes are changed', async () => {
+      let minutes = 80
+      const { edit } = await open(async () => Response.json({ minutes }))
+      minutes = 40
+      await edit(20, 20)
+      expect(save().disabled).toBe(false)
+      expect(screen.queryByText(/add up to/)).toBeNull()
+    })
+
+    it('follows a plan version made Official after the minutes are changed', async () => {
+      let minutes = 80
+      const { edit } = await open(async () => Response.json({ minutes }))
+      await edit(20, 20)
+      expect(screen.getByText(wrong(40, 80))).toBeTruthy()
+      minutes = 40
+      await wait(10_000)
+      expect(save().disabled).toBe(false)
+      expect(screen.queryByText(/add up to/)).toBeNull()
+    })
+
+    it('does not keep asking about a named plan version, which cannot change', async () => {
+      const { asked, edit } = await open(
+        async () => Response.json({ minutes: 80 }),
+        'edit=1&planVersion=7',
+      )
+      await edit(41, 40)
+      const times = asked.mock.calls.length
+      await wait(60_000)
+      expect(asked.mock.calls.length).toBe(times)
+      expect(screen.getByText(wrong(81, 80))).toBeTruthy()
+    })
+  })
+
   it.each(['lesson-bundle-versions', 'deck-versions'] as const)(
     'confirms the number on the newly saved version in %s once',
     async (collection) => {

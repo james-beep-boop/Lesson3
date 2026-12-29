@@ -141,31 +141,21 @@ export async function buildDeckWithReport(
 // Upstream exports this rule with its builder, so it is run as the builds are: in a process of its own.
 const LESSON_LENGTH =
   "require('./src/decks/vendor/generators/presentations/build_deck.js').lessonLength(JSON.parse(process.argv[1]))"
-const lengths = new Map<string, Promise<number | null>>()
 
 /**
- * The minutes the builder checks a lesson's slides against, or null when it reads no length from the
- * lesson, which it then refuses to build. Kept by what the rule reads, as each answer costs a process.
+ * The minutes the builder checks a lesson's slides against. It throws when the builder reads no length
+ * from the lesson, which it then refuses to build.
  */
-export function lessonMinutes(data: AresDataObject, lessonNumber: number): Promise<number | null> {
-  const lesson = (
-    data.LESSONS as { number?: unknown; lessonId?: unknown; duration?: unknown }[]
-  ).find(({ number }) => number === lessonNumber)
-  if (!lesson) return Promise.resolve(null)
-  const key = JSON.stringify({ lessonId: lesson.lessonId, duration: lesson.duration })
-  const known = lengths.get(key)
-  if (known) return known
-  const length = runBuilder('-p', [LESSON_LENGTH, key], process.cwd(), { timeout: 30_000 }).then(
-    ({ stdout }) => Number(stdout),
-    (error: ExecFileException) => {
-      // It ended by itself: the rule threw because it found no length.
-      if (error.code === 1) return null
-      lengths.delete(key)
-      throw error
-    },
-  )
-  lengths.set(key, length)
-  return length
+export async function lessonMinutes(data: AresDataObject, lessonNumber: number): Promise<number> {
+  const lesson = data.LESSONS.find(
+    (row) => (row as { number?: unknown } | null)?.number === lessonNumber,
+  ) as { lessonId?: unknown; duration?: unknown } | undefined
+  // Only what the rule reads: a whole lesson can be too long for a command line.
+  const read = { number: lessonNumber, lessonId: lesson?.lessonId, duration: lesson?.duration }
+  const { stdout } = await runBuilder('-p', [LESSON_LENGTH, JSON.stringify(read)], process.cwd(), {
+    timeout: 30_000,
+  })
+  return Number(stdout)
 }
 
 /** The report of a build that stopped before the builder wrote a file. */

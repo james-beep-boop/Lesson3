@@ -9,7 +9,7 @@
  */
 import { isObject } from '../ingest/resourceLinks'
 import { escapeRegExp } from '../lib/escapeRegExp'
-import { phases } from './fieldLabels'
+import { minutesTotalRefusal, phases } from './fieldLabels'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
@@ -191,7 +191,7 @@ const RULES: Rule[] = [
   [
     /^slide minutes add up to (\d+), lesson is (\d+) minutes$/,
     ([, sum, lesson]) => ({
-      text: `The slides' minutes add up to ${sum}, but the lesson is ${lesson} minutes. Make them match.`,
+      text: minutesTotalRefusal(sum!, lesson!),
       problem: 'minutes',
     }),
   ],
@@ -397,34 +397,6 @@ export function newBuilderErrors(edited: Build, before: Build): BuilderNote[] {
       return false
     })
     .map(note(edited.spec))
-}
-
-/**
- * What the builder says of slides whose minutes add up to `total` in a lesson of `lesson` minutes, for
- * the editor to show before a save (issue 1422): the running total as `text`, and `message`, null when
- * they match. `refusal` is why a save would be refused: null too when the saved version's `savedTotal` was already wrong, as then the
- * save is not ({@link newBuilderErrors}).
- */
-export function minutesTotalCheck(
-  total: number,
-  savedTotal: number,
-  lesson: number,
-): { text: string; message: string | null; refusal: string | null } {
-  const build = (sum: number): Build => ({
-    // As build_deck.js writes it. `tests/unit/deckMinutes.spec.ts` compares the two.
-    report: {
-      errors: sum === lesson ? [] : [`slide minutes add up to ${sum}, lesson is ${lesson} minutes`],
-      slides: [],
-      errorPages: [],
-    },
-    spec: null,
-  })
-  const edited = build(total)
-  return {
-    text: `Slides: ${total} of ${lesson} minutes`,
-    message: edited.report.errors.map((error) => plainBuilderMessage(error, null))[0] ?? null,
-    refusal: newBuilderErrors(edited, build(savedTotal))[0]?.text ?? null,
-  }
 }
 
 /**

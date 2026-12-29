@@ -842,7 +842,10 @@ test('bad minutes and a wrong total disable Save as new version until they are f
   const reason = page.locator('.lesson-controls').getByRole('status')
   const save = page.getByRole('button', { name: 'Save as new version' })
   const minutes = page.locator('#field-spec__slides__0__minutes')
-  await expect(editor.getByText('Slides: 80 of 80 minutes', { exact: true })).toBeVisible()
+  // The first answer waits for a build of the saved version.
+  await expect(editor.getByText('Slides: 80 of 80 minutes', { exact: true })).toBeVisible({
+    timeout: 60_000,
+  })
 
   for (const bad of ['-2', '2.5']) {
     await minutes.fill(bad)

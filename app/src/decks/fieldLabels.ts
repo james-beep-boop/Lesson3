@@ -164,3 +164,11 @@ export function minutesRefusal(path: string): string {
     : plainWords(path.replace(/[._]minutes$/, ''))
   return `${place}: Minutes must be a whole number, 0 or more.`
 }
+
+/** The editor's running total of the slides' minutes (the slides inside a presentation). */
+export const minutesTotalText = (sum: number, lesson: number): string =>
+  `Slides: ${sum} of ${lesson} minutes`
+
+/** Why slides whose minutes add up to `sum` are refused for a lesson of `lesson` minutes. */
+export const minutesTotalRefusal = (sum: number | string, lesson: number | string): string =>
+  `The slides' minutes add up to ${sum}, but the lesson is ${lesson} minutes. Make them match.`

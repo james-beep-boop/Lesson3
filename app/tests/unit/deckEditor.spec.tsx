@@ -718,6 +718,38 @@ it('names the boxes of two ordered notes with one label apart, under the label i
   }
 })
 
+it.each<[string, [string, string[]][]]>([
+  ['only one', [['SAY', []]]],
+  [
+    'one among others',
+    [
+      ['SAY', ['First']],
+      ['DO', []],
+    ],
+  ],
+])('shows an ordered note with a heading and no lines: %s', async (_name, ordered) => {
+  const ninth = structuredClone(pilotV2[9].spec)
+  ninth.slides[6]!.notes.ordered = ordered
+  form.state = deckFormState(storeDeckSpec(ninth)) as FormState
+  stubFetch(async () => Response.json({}), false, 40)
+  editor()
+  await act(async () => {})
+  fireEvent.click(list().getAllByRole('button')[7]!)
+  const headings = [...document.querySelectorAll('.slide-editor__field .field-label')]
+  expect(headings.map((heading) => heading.textContent)).toEqual(ordered.map(([label]) => label))
+  // The slides' total is by the minutes, not among the notes.
+  expect(screen.queryByText(/^Slides: /)).toBeNull()
+})
+
+it('does not ask for the lesson’s length while the presentation is only shown', async () => {
+  form.disabled = true
+  const fetcher = vi.fn(async (_url: string) => Response.json({}))
+  vi.stubGlobal('fetch', fetcher)
+  editor()
+  await act(async () => {})
+  expect(fetcher.mock.calls.some(([url]) => url.includes('lesson-minutes'))).toBe(false)
+})
+
 it('says so in one line when a tab has nothing in it', () => {
   form.state = Object.fromEntries(
     Object.entries(form.state).filter(([path]) => !path.startsWith('spec.slides.0.notes.')),

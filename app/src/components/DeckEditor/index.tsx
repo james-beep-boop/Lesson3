@@ -45,7 +45,7 @@ import {
   type DeckTabSection,
   type SlidePreview,
 } from './model'
-import { checkMinutes, useLessonMinutes, type MinutesTotal } from './minutes'
+import { checkMinutes, slidesTotal, useLessonMinutes, type MinutesTotal } from './minutes'
 import SlideDrawing from './SlideDrawing'
 import { usePictures, type Pictures } from './usePictures'
 
@@ -226,7 +226,8 @@ function FieldGroup({
             )}
           </React.Fragment>
         ))}
-      {total && first!.numeric && (
+      {/* An ordered note may have a heading and no lines, so a group can be empty. */}
+      {total && first?.numeric && (
         <>
           <p className="slide-editor__hint">{total.text}</p>
           {total.message && <p className="slide-editor__error">{total.message}</p>}
@@ -606,8 +607,13 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const editor = isEditorFor(user as User | null, subjectGrade)
   const planVersion = relId(useSearchParams().get('planVersion'))
   const pictures = usePictures(savedDocumentData?.deck, planVersion)
-  const lessonLength = useLessonMinutes(editor ? id : null, planVersion)
   const lockedForm = readOnly || initializing || disabled || !editor
+  // Asked only while editing: the first answer for a version costs a build.
+  const lessonLength = useLessonMinutes(
+    lockedForm ? null : id,
+    planVersion,
+    slidesTotal(fields, path),
+  )
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
   const [previewFields, setPreviewFields] = useState(fields)

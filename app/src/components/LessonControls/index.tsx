@@ -97,7 +97,7 @@ import {
   openActiveLinkTarget,
   subscribeToActiveLinkTarget,
 } from '../LinkedTextarea/activeTarget'
-import { checkMinutes, useLessonMinutes } from '../DeckEditor/minutes'
+import { checkMinutes, slidesTotal, useLessonMinutes } from '../DeckEditor/minutes'
 import EditJumpNav from './EditJumpNav'
 import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
@@ -416,7 +416,11 @@ export default function LessonControls({
     [editing, canEditStructure, modified, savedDocumentData, fields, collection, draftFieldLabels],
   )
   // A presentation's minutes the server would refuse, said before the save instead of after it (issue 1422).
-  const lessonLength = useLessonMinutes(isDeck && editing ? id : null, deckContext)
+  const lessonLength = useLessonMinutes(
+    isDeck && editing ? id : null,
+    deckContext,
+    isDeck ? slidesTotal(fields) : 0,
+  )
   const minutesRefusal = useMemo(
     () =>
       isDeck && editing && modified
@@ -1028,6 +1032,8 @@ export default function LessonControls({
    */
   const onSaveAsNew = async () => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
+    // A restored draft comes here without the button. The bar already says why.
+    if (minutesRefusal !== null) return
     flushSync(() => {
       for (const update of phaseValidationUpdates(fields)) dispatchFields(update)
     })
