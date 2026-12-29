@@ -1831,6 +1831,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Go to Manage</strong>.
                     </li>
                   </ol>
+                  <p>At any step, choose Back at the top to return to Manage.</p>
                   <p>
                     You can use the site while the server works. As a Site Administrator, look at
                     the top of <strong>Manage</strong> to see whether teaching materials are being
