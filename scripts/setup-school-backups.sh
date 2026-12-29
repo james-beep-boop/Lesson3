@@ -214,7 +214,7 @@ if [[ "$MODE" == shown ]]; then
   exit 0
 fi
 
-for tool in docker age age-keygen script flock rclone findmnt sync; do need "$tool"; done
+for tool in docker age age-keygen script flock rclone findmnt sync sha256sum; do need "$tool"; done
 [[ -f .env ]] || die 'no .env; run this from an installed Content Manager bundle'
 # Checked before anything is made, so a missing ARES key leaves no partial setup.
 [[ -n "$(env_get BACKUP_AGE_RECIPIENT)" ]] || fail recipient-missing 'configure ARES’s BACKUP_AGE_RECIPIENT first'
@@ -440,7 +440,11 @@ else
   echo 'setup-school-backups: key-staged complete'
 fi
 [[ ! -L "$KEY_FILE" ]] || die 'the recovery key must not be a symlink'
-with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
+# Unlock and fingerprint the same ciphertext, then check it still matches the disk copy at publication.
+CHECKED_KEY="$TMP/school-recovery-key.age"
+cp -- "$KEY_FILE" "$CHECKED_KEY" || die 'could not read the saved school key'
+KEY_SHA256="$(sha256_file "$CHECKED_KEY")" || die 'could not fingerprint the saved school key'
+with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$CHECKED_KEY" \
   || fail "$UNLOCK_FAILURE" 'that password did not unlock the saved school key; no key was replaced'
 RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || die 'could not read the school public key'
 [[ -n "$RECIPIENT" ]] || die 'could not read the school public key'
@@ -577,12 +581,13 @@ if [[ "$MODE" == browser && ! -f "$STATE_DIR/sheet-pending" ]]; then
   remember sheet-pending yes
 fi
 CREATED_AT="$(cat "$STATE_DIR/key-created-at")"
+cmp -s -- "$CHECKED_KEY" "$CANONICAL_KEY" || die 'the locked school key changed during setup'
 # Read-only public receipt for Manage. No password or private key, even encrypted, enters out/ops.
 # It switches the school timer on, so it is published before setup counts as finished: a power cut
 # in between leaves setup to resume, never "set up" with the timer off.
 RECEIPT_TMP="$(mktemp "$REPO_DIR/out/ops/.backup-setup.XXXXXX")"
-printf '{"version":1,"installationId":"%s","recipient":"%s","keyCreatedAt":"%s","completedAt":"%s"}\n' \
-  "$INSTALLATION_ID" "$RECIPIENT" "$CREATED_AT" "$(cat "$STATE_DIR/completed-at")" >"$RECEIPT_TMP"
+printf '{"version":1,"installationId":"%s","recipient":"%s","keyCreatedAt":"%s","completedAt":"%s","keySha256":"%s"}\n' \
+  "$INSTALLATION_ID" "$RECIPIENT" "$CREATED_AT" "$(cat "$STATE_DIR/completed-at")" "$KEY_SHA256" >"$RECEIPT_TMP"
 chmod 0644 "$RECEIPT_TMP"; sync -f "$RECEIPT_TMP"
 mv -fT "$RECEIPT_TMP" "$RECEIPT" || { rm -f "$RECEIPT_TMP"; die 'could not publish the backup setup receipt'; }
 sync -f "$REPO_DIR/out/ops"

@@ -594,6 +594,7 @@ expect [ "$(grep -c '^progress' "$tmp/output")" == 1 ] && expect has "progress"$
 expect [ "$(grep -v '^compose exec' "$TEST_CALLS")" == 'compose up -d --no-deps --no-build --pull never --wait app' ]
 expect grep -qE '^BACKUP_AGE_RECIPIENT_SCHOOL=age1[0-9a-f]{58}$' "$school/.env"
 expect [ -f "$receipt" ] && expect [ -f "$state/completed" ] && expect [ -f "$usb_folder/.lesson3-backup-volume" ]
+expect grep -Fq "\"keySha256\":\"${locked%% *}\"" "$receipt"
 expect [ "$(stat -c %a "$school/.env")" == 600 ]
 expect [ "$(managed)" == '0 2 * * *|10 2 * * 0|20 2 1 * *' ]
 expect [ "$(head -n "$others_lines" "$TEST_CRONTAB")" == "$others" ]
@@ -636,7 +637,7 @@ no_password 'another paper password'
 rm "$receipt"
 status_is resume
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
-expect [ -f "$receipt" ]
+expect grep -Fq "\"keySha256\":\"${locked%% *}\"" "$receipt"
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 status_is sheet
 job set-up 'sheet-shown\n'
