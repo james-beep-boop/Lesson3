@@ -110,6 +110,30 @@ it('says so when the words are the same, and what is not compared', async () => 
   expect(screen.queryByRole('button', { name: 'Changes only' })).toBeNull()
 })
 
+it('shows the pickers and a message without reading the diff for the same version', async () => {
+  const { container } = await show({ from: '12', to: '12' })
+  expect(screen.getByText('These are the same version.')).toBeTruthy()
+  expect(screen.getAllByRole('combobox')).toHaveLength(2)
+  expect(screen.queryByRole('button', { name: 'Changes only' })).toBeNull()
+  expect(screen.queryByRole('navigation', { name: 'Changed areas' })).toBeNull()
+  expect(container.querySelector('.compare-grid')).toBeNull()
+  expect(state.diff).not.toHaveBeenCalled()
+})
+
+it('uses deletion and insertion semantics for changed words', async () => {
+  state.diff.mockResolvedValue([
+    {
+      ...group(1, true),
+      presence: 'both',
+      oldHtml: '<p>Give each pair a <span data-match-type="delete">ruler</span>.</p>',
+      newHtml: '<p>Give each pair a <span data-match-type="create">lens</span>.</p>',
+    },
+  ])
+  await show()
+  expect(screen.getByText('ruler').tagName).toBe('DEL')
+  expect(screen.getByText('lens').tagName).toBe('INS')
+})
+
 it('states a version that is gone and compares nothing', async () => {
   await show({ from: '10', to: '12' })
   expect(screen.getByText('A version in this comparison is no longer available.')).toBeTruthy()

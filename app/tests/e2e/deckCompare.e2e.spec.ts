@@ -94,24 +94,40 @@ test('a changed teacher note shows red and green in its slide’s row', async ({
   const row = compare.locator('#cmp-presentation-slide-3')
   await expect(row.getByRole('heading', { name, exact: true })).toBeVisible()
   const [before, after] = [row.locator('.compare-pane').nth(0), row.locator('.compare-pane').nth(1)]
-  await expect(before.locator('[data-match-type="delete"]').first()).toBeVisible()
+  await expect(before.locator('del[data-match-type="delete"]').first()).toBeVisible()
   await expect(before).not.toContainText('hand lens')
   await expect(after).toContainText(NEW_NOTE)
-  await expect(after.locator('[data-match-type="create"]').first()).toBeVisible()
+  await expect(after.locator('ins[data-match-type="create"]').first()).toBeVisible()
 
-  // "Changes only" is on at first and hides the other slides.
+  // "Changes only" hides other slides and the unchanged fields in this slide.
+  for (const pane of [before, after]) {
+    await expect(pane.getByRole('heading', { level: 6 })).toHaveText(['Say'])
+  }
   const unchanged = compare.locator('#cmp-presentation-slide-1')
   await expect(unchanged).toBeHidden()
   await compare.getByRole('button', { name: 'Changes only' }).click()
   await expect(unchanged).toBeVisible()
   await expect(compare.locator('.compare-group')).toHaveCount(spec.slides.length + 1)
+  for (const pane of [before, after]) {
+    await expect(pane.getByRole('heading', { name: 'Title', exact: true })).toBeVisible()
+    await expect(pane.getByRole('heading', { name: 'Look for', exact: true })).toBeVisible()
+  }
 
   // Another choice in the pickers stays on this presentation's page.
   await compare
     .getByRole('combobox', { name: 'Compare from version' })
     .selectOption(String(savedId))
   await expect(compare).toHaveURL(`${BASE}/decks/${deckId}/compare?from=${savedId}&to=${savedId}`)
-  await expect(compare.locator('.compare-summary')).toContainText('are the same')
+  await expect(compare.locator('.compare-summary')).toHaveText('These are the same version.')
+  await expect(compare.getByRole('combobox', { name: 'Compare from version' })).toHaveValue(
+    String(savedId),
+  )
+  await expect(compare.getByRole('combobox', { name: 'Compare to version' })).toHaveValue(
+    String(savedId),
+  )
+  await expect(compare.getByRole('button', { name: 'Changes only' })).toHaveCount(0)
+  await expect(compare.getByRole('navigation', { name: 'Changed areas' })).toHaveCount(0)
+  await expect(compare.locator('.compare-grid')).toHaveCount(0)
 
   // The lesson page now offers it too.
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)

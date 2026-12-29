@@ -23,6 +23,7 @@ import {
 } from '../../src/decks/compareVersions'
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { CompareGroup } from '../../src/generator/htmlDiffCache'
+import { window } from '../../src/lib/domWindow'
 import type { DeckVersion } from '../../src/payload-types'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2 } from '../helpers/pilotV2Fixture'
@@ -49,13 +50,13 @@ describe("a slide's text", () => {
       notes: { say: [{ value: 'Welcome.' }], look_for: [{ value: 'Two ideas.' }] },
     })
     expect(html).toBe(
-      '<h5>Words on the slide</h5>' +
-        '<h6>Title</h6><p>Cells</p>' +
-        '<h6>Subtitle</h6><p>Look closely.</p>' +
-        '<h6>Block 1 · Text</h6><p>What do you see?</p>' +
-        '<h5>Teacher notes</h5>' +
-        '<h6>Say</h6><p>Welcome.</p>' +
-        '<h6>Look for</h6><p>Two ideas.</p>',
+      '<div data-compare-tab=""><h5>Words on the slide</h5>' +
+        '<div data-compare-field="spec.slides.0.title"><h6>Title</h6><p>Cells</p></div>' +
+        '<div data-compare-field="spec.slides.0.subtitle"><h6>Subtitle</h6><p>Look closely.</p></div>' +
+        '<div data-compare-field="spec.slides.0.blocks.0.text"><h6>Block 1 · Text</h6><p>What do you see?</p></div>' +
+        '</div><div data-compare-tab=""><h5>Teacher notes</h5>' +
+        '<div data-compare-field="spec.slides.0.notes.say"><h6>Say</h6><p>Welcome.</p></div>' +
+        '<div data-compare-field="spec.slides.0.notes.look_for"><h6>Look for</h6><p>Two ideas.</p></div></div>',
     )
   })
 
@@ -191,6 +192,35 @@ describe('comparing two versions', () => {
     expect(row.oldHtml).toContain('data-match-type="delete"')
     expect(row.oldHtml).not.toContain('neighbour')
     expect(row.newHtml).toMatch(/data-match-type="create">[^<]*neighbour/)
+  })
+
+  it.each([
+    ['Read the scale.', 'Read the label.'],
+    ['Read the scale.', ''],
+    ['', 'Read the scale.'],
+    ['Read the scale.', 'Read\nthe scale.'],
+  ])('keeps the full slide and flags only the differing field (%j → %j)', async (was, now) => {
+    const withNote = (value: string) =>
+      ({
+        slides: [slide({ notes: { say: [{ value }], look_for: [{ value: 'Two ideas.' }] } })],
+      }) as Spec
+    const row = (await diff(withNote(was), withNote(now)))[1]!
+    if (!row.changed) throw new Error('the slide is unchanged')
+    for (const [html, note] of [
+      [row.oldHtml, was],
+      [row.newHtml, now],
+    ] as const) {
+      const pane = window.document.createElement('template')
+      pane.innerHTML = html
+      const headings = (tag: string) =>
+        [...pane.content.querySelectorAll(tag)].map((heading) => heading.textContent)
+      expect(headings('h6')).toEqual(note ? ['Title', 'Say', 'Look for'] : ['Title', 'Look for'])
+
+      // Apply the same filter markers as CompareFilter's stylesheet.
+      pane.content.querySelectorAll('[data-changed="false"]').forEach((node) => node.remove())
+      expect(headings('h5')).toEqual(note ? ['Teacher notes'] : [])
+      expect(headings('h6')).toEqual(note ? ['Say'] : [])
+    }
   })
 
   it.each([
