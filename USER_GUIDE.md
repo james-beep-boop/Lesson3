@@ -750,8 +750,9 @@ server, the sign-in page shows **Set up this school**.
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
 4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Add people**, choose **Skip teachers**.
-5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
-   option is available. Choose **Finish setup**.
+5. **Backups.** Check where the server keeps its backups. Wait for any teaching materials install
+   or upload to finish before setting up the school’s USB backup. Choose **Finish setup** when
+   you are ready.
 6. **Done.** Check the school details and choose **Go to Manage**.
 
 You can use the site while the server works. As a Site Administrator, look at the top of **Manage**
@@ -1166,6 +1167,9 @@ lessons for the period you chose.
 Being a Site administrator in Content Manager does not give you a server login or a recovery key. On
 the school Wi-Fi, open **Manage → Backups**. If the technician has enabled backup jobs, you can
 make and check a backup here.
+
+To set up backups, wait for any teaching materials install or upload to finish. The **Set up
+backups** button becomes available when you can go on.
 
 **Make a backup**
 

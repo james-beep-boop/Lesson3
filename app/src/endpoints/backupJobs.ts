@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payload'
 
+import { ARES_UPLOAD_TASK } from '../ingest/aresUpload/backgroundJobs'
+import { SETUP_MATERIALS_TASK } from '../ingest/schoolSetup/run'
 import {
   backupDate,
   type BackupRecentResponse,
@@ -12,6 +14,7 @@ import {
   type OffsiteJobResult,
   type RestoreJobResult,
   type StandardBackupJobRequest,
+  teachingMaterialsBusyMessage,
 } from '../lib/backupJobProtocol'
 import {
   backupBrowserEnabled,
@@ -100,6 +103,24 @@ async function readJob(req: PayloadRequest) {
 const isSheetStep = (request: StandardBackupJobRequest) =>
   request.job === 'setup' && request.sheet === true
 
+async function teachingMaterialsBusy(payload: Payload): Promise<boolean> {
+  const { docs } = await payload.find({
+    collection: 'payload-jobs',
+    overrideAccess: true,
+    depth: 0,
+    limit: 1,
+    pagination: false,
+    select: { taskSlug: true },
+    // Include queued imports, which can start before backup setup restarts the app.
+    where: {
+      taskSlug: { in: [SETUP_MATERIALS_TASK, ARES_UPLOAD_TASK] },
+      completedAt: { exists: false },
+      hasError: { not_equals: true },
+    },
+  })
+  return docs.length > 0
+}
+
 type Lease = NonNullable<ReturnType<typeof backupJobSlot.acquire>>
 
 // A connection can fail before the host can write a receipt. Keep that answer for the page that
@@ -161,7 +182,7 @@ export const backupJobsEndpoints: Endpoint[] = [
     async handler(req) {
       authorize(req)
       const active = backupJobSlot.active
-      const [{ docs }, restore, offsite] = await Promise.all([
+      const [{ docs }, restore, offsite, materialsBusy] = await Promise.all([
         req.payload.find({
           collection: 'backup-jobs',
           overrideAccess: true,
@@ -175,9 +196,11 @@ export const backupJobsEndpoints: Endpoint[] = [
         systemFlagsFor(req).then(({ onlineSchool }) =>
           onlineSchool ? readOffsiteBackupStatus(req.payload) : undefined,
         ),
+        teachingMaterialsBusy(req.payload),
       ])
       const answer: BackupRecentResponse = {
         jobs: docs,
+        teachingMaterialsBusy: materialsBusy,
         active,
         restore,
         restoreReply,
@@ -252,6 +275,10 @@ export const backupJobsEndpoints: Endpoint[] = [
             })
             .finally(lease.release)
           return json({ id: runId }, 202, noStore)
+        }
+        // The sheet request uses the same host command and can also reach unfinished setup.
+        if (request.job === 'setup' && (await teachingMaterialsBusy(req.payload))) {
+          throw new APIError(teachingMaterialsBusyMessage, 409, { teachingMaterialsBusy: true })
         }
         const record = await req.payload.create({
           collection: 'backup-jobs',
