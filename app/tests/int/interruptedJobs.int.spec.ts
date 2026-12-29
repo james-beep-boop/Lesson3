@@ -388,3 +388,41 @@ it('runs safe interrupted jobs again, fails the others, and leaves the rest alon
     )
   }
 }, 60_000)
+
+it('keeps the ZIP of a waiting setup job at start-up and removes those whose job is gone', async () => {
+  const { payload } = fx
+  const dir = await mkdtemp(join(tmpdir(), 'setup-kept-zips-int-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', dir)
+  const jobs: number[] = []
+  const keep = async (queued: boolean) => {
+    const ticket = randomUUID()
+    if (queued) {
+      const job = await payload.jobs.queue({
+        task: 'setupTeachingMaterials',
+        input: { selection: { ticket }, signature: 'none' },
+      })
+      jobs.push(Number(job.id))
+    }
+    await mkdir(dirname(setupZip(ticket)), { recursive: true })
+    await writeFile(setupZip(ticket), 'zip')
+    return ticket
+  }
+  try {
+    const waiting = await keep(true)
+    await keep(true)
+    await payload.db.updateJobs({
+      data: { hasError: true },
+      returning: false,
+      where: { id: { equals: jobs[1] } },
+    })
+    await keep(false)
+
+    await recoverInterruptedJobs(payload)
+
+    expect(await readdir(dirname(setupZip(waiting)))).toEqual([waiting])
+  } finally {
+    vi.unstubAllEnvs()
+    await payload.db.deleteMany({ collection: 'payload-jobs', where: { id: { in: jobs } } })
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 60_000)

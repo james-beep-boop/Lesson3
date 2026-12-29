@@ -1,4 +1,5 @@
-import { mkdtemp, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import * as fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,9 +21,10 @@ import {
 import { signSetup } from '../../src/ingest/aresUpload/tokens'
 import type { PlanDestination, UploadContext } from '../../src/ingest/aresUpload/types'
 import * as zipFile from '../../src/ingest/aresUpload/zipFile'
-import { runSetupImport } from '../../src/ingest/schoolSetup/run'
+import { runSetupImport, setupZip } from '../../src/ingest/schoolSetup/run'
 import { incomingSources } from '../../src/ingest/schoolSetup/sources'
 import { setupZipSnapshot } from '../../src/ingest/schoolSetup/zipSnapshot'
+import { recoverInterruptedJobs } from '../../src/jobs/interruptedJobs'
 import { setupTeachingMaterialsTask } from '../../src/jobs/setupTeachingMaterials'
 import type { SystemSetting } from '../../src/payload-types'
 import { aresProperties, pdfDocument } from '../helpers/aresDocument'
@@ -88,7 +90,7 @@ function setup(changeOnLock = false) {
       commitTransaction: vi.fn(),
       rollbackTransaction: vi.fn(),
     },
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn(), warn: vi.fn() },
   } as unknown as PayloadRequest['payload']
 
   const plan: PlanDestination = {
@@ -148,6 +150,7 @@ function setup(changeOnLock = false) {
     writes,
     lockedChecks,
     tx,
+    execute,
     post,
     queued: () => input!,
     clearConflict: () => {
@@ -191,6 +194,26 @@ async function review(post: ReturnType<typeof setup>['post'], phone: string) {
   expect(response.status).toBe(200)
   const { token } = await response.json()
   return { action: 'use', ...choice, token }
+}
+
+const keptZips = () => readdir(join(directory, 'school-setup'))
+
+/** What a stopped process loses: its registries, its open files and the sent ZIP. */
+async function restart(phone: string) {
+  const uploads = Reflect.get(globalThis, Symbol.for('lesson3.aresUploads'))
+  const snapshots = Reflect.get(globalThis, Symbol.for('lesson3.setupZipSnapshots'))
+  const upload = uploadById(phone)!
+  await upload.setupSnapshot!.close()
+  await rm(upload.directory, { recursive: true })
+  uploads.clear()
+  snapshots.clear()
+}
+
+/** Send a ZIP, review it and accept it. The job waits. */
+async function accept(post: ReturnType<typeof setup>['post']) {
+  const phone = await stage(await releaseZip())
+  expect((await post(await review(post, phone))).status).toBe(202)
+  return phone
 }
 
 function observeZips() {
@@ -276,7 +299,7 @@ it('uses one verified index through the endpoint and the locked worker check and
     const { selection } = queued()
     for (const wrong of [
       { ...selection, owner: owner + 1 },
-      { ...selection, ticket: 'other-run' },
+      { ...selection, ticket: randomUUID() },
       { ...selection, phone: { ...selection.phone!, snapshot: 'other-snapshot' } },
     ]) {
       await expect(
@@ -303,6 +326,7 @@ it('uses one verified index through the endpoint and the locked worker check and
     expect(read).toHaveBeenCalledTimes(reads)
     expect(close).toHaveBeenCalledOnce()
     await expect(stat(staged)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await keptZips()).toEqual([])
     await expect(post(use)).rejects.toMatchObject({ status: 409 })
   } finally {
     await cancelAresUpload(owner, phone).catch(() => {})
@@ -393,6 +417,7 @@ it.each(['a live conflict', 'a write error'])(
       expect(writes).toHaveBeenCalledTimes(conflict ? 0 : 1)
       expect(digest).toHaveBeenCalledOnce()
       expect(close).toHaveBeenCalledOnce()
+      expect(await keptZips()).toEqual([])
       expect(stagedZipStatus(owner, null, file)).toMatchObject({ id: phone, received: file.size })
       clearConflict()
       const next = await review(post, phone)
@@ -419,6 +444,7 @@ it('keeps the reviewed snapshot available to retry if queueing fails', async () 
     await expect(post(use)).rejects.toThrow('Could not queue import')
     expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
     expect(close).not.toHaveBeenCalled()
+    expect(await keptZips()).toEqual([])
     expect((await post(use)).status).toBe(202)
     await run()
     expect(digest).toHaveBeenCalledOnce()
@@ -453,4 +479,72 @@ it('closes a cancelled snapshot and refuses its token for an identical upload in
   } finally {
     await cancelAresUpload(owner, phone).catch(() => {})
   }
+})
+
+it('installs from the kept copy when the app restarts before the job starts', async () => {
+  const { post, queued, run, writes, lockedChecks } = setup()
+  const phone = await accept(post)
+  const { ticket } = queued().selection
+  expect(await keptZips()).toEqual([ticket])
+  await restart(phone)
+  const { digest, close } = observeZips()
+  let duringInstall: string[] = []
+  writes.mockImplementationOnce(async () => {
+    duringInstall = await keptZips()
+  })
+  await run()
+  expect(writes).toHaveBeenCalledOnce()
+  expect(duringInstall).toEqual([ticket])
+  // The new process checks the copy once, also for the check under the locks.
+  expect(lockedChecks).toHaveBeenCalledOnce()
+  expect(digest).toHaveBeenCalledOnce()
+  expect(close).toHaveBeenCalledOnce()
+  expect(await keptZips()).toEqual([])
+})
+
+it.each(['changed', 'missing', 'unreadable'])(
+  'refuses a kept copy that is %s after a restart',
+  async (state) => {
+    const { post, queued, run, writes } = setup()
+    const phone = await accept(post)
+    const kept = setupZip(queued().selection.ticket)
+    await restart(phone)
+    if (state === 'missing') await rm(kept)
+    else {
+      const other = structuredClone(setupReleaseFixture().plan)
+      other.META.titleDoc = 'Another plan'
+      await writeFile(kept, state === 'changed' ? await releaseZip(other) : 'cut off')
+    }
+    await expect(run()).rejects.toMatchObject({ status: 409 })
+    expect(writes).not.toHaveBeenCalled()
+    expect(await keptZips()).toEqual([])
+  },
+)
+
+it('removes the kept copy when the install fails after a restart', async () => {
+  const { post, run, writes } = setup()
+  await restart(await accept(post))
+  writes.mockRejectedValueOnce(new Error('Write failed'))
+  await expect(run()).rejects.toThrow('Write failed')
+  expect(await keptZips()).toEqual([])
+})
+
+it('removes only the kept copies without a waiting job at start-up', async () => {
+  const { post, payload, queued, run, writes, execute } = setup()
+  const phone = await accept(post)
+  const { ticket } = queued().selection
+  await restart(phone)
+  await writeFile(setupZip(randomUUID()), 'its job is gone')
+  // The online downloads are in the same folder.
+  await mkdir(join(directory, 'school-setup', 'incoming'))
+  const rows = (...found: object[]) => ({ rows: found }) as Awaited<ReturnType<typeof execute>>
+  execute
+    .mockResolvedValueOnce(rows())
+    .mockResolvedValueOnce(rows())
+    .mockResolvedValueOnce(rows({ ticket }))
+  await recoverInterruptedJobs(payload)
+  expect((await keptZips()).sort()).toEqual([ticket, 'incoming'].sort())
+  await run()
+  expect(writes).toHaveBeenCalledOnce()
+  expect(await keptZips()).toEqual(['incoming'])
 })

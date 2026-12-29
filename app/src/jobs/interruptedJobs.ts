@@ -13,12 +13,11 @@
  * this outside the Next server: `payload run` scripts also run `onInit`, while the app is live. A
  * second app container would need a lease on each job instead.
  */
-import { rm } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload, TaskType } from 'payload'
 
 import { removeAbandonedFiles } from '../ingest/importSupportingFiles'
-import { setupZip, type SetupImport } from '../ingest/schoolSetup/run'
+import { removeOtherSetupZips, SETUP_MATERIALS_TASK } from '../ingest/schoolSetup/run'
 import { poolDb, rowsOf } from '../lib/txDb'
 
 /** What to do with each task's interrupted job. The type makes a new task choose. */
@@ -75,7 +74,7 @@ export async function recoverInterruptedJobs(payload: Payload): Promise<void> {
       WHERE ${interrupted}
         AND (("task_slug" IN (${sql.join(failTasks, sql`, `)}) AND "id" <> ${committedImport})
           OR COALESCE("total_tried", 0) + 1 >= ${MAX_TRIES})
-      RETURNING "id", "task_slug" AS "task", "input",
+      RETURNING "id", "task_slug" AS "task",
         extract(epoch FROM "created_at") * 1000 AS "queuedAt"
     `),
   )
@@ -87,19 +86,30 @@ export async function recoverInterruptedJobs(payload: Payload): Promise<void> {
       RETURNING "id", "task_slug" AS "task"
     `),
   )
+  // A ZIP sent from a phone stays on disk until its import ends. A dead import never reached its own
+  // clean-up, and the ZIP can fill the disk before the next one.
+  try {
+    const waiting = rowsOf(
+      await db.execute(sql`
+        SELECT "input" -> 'selection' ->> 'ticket' AS "ticket" FROM "payload_jobs"
+        WHERE "task_slug" = ${SETUP_MATERIALS_TASK}
+          AND "completed_at" IS NULL AND "has_error" IS NOT TRUE
+      `),
+    )
+    await removeOtherSetupZips(new Set(waiting.map(({ ticket }) => ticket)))
+  } catch (err) {
+    payload.logger.error({ err }, 'Could not remove old school setup ZIPs')
+  }
   if (!failed.length && !released.length) return
   payload.logger.warn(
     { failed: failed.map(({ id, task }) => ({ id, task })), released },
     'Recovered jobs interrupted when the server stopped',
   )
-  // A dead import never reached its own clean-up. Its files can fill the disk before the next import:
-  // the documents and pictures it stored, and the ZIP sent from a phone.
-  for (const { task, input, queuedAt } of failed) {
+  // The same goes for the documents and pictures a dead import stored.
+  for (const { task, queuedAt } of failed) {
     if (task !== 'setupTeachingMaterials' && task !== 'aresUpload') continue
     try {
       await removeAbandonedFiles(payload, Number(queuedAt))
-      if (task === 'setupTeachingMaterials')
-        await rm(setupZip((input as { selection: SetupImport }).selection.ticket), { force: true })
     } catch (err) {
       payload.logger.error({ err, task }, 'Could not remove the files of an interrupted import')
     }

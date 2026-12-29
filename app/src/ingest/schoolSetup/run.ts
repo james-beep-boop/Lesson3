@@ -1,3 +1,4 @@
+import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError, type PayloadRequest } from 'payload'
 
@@ -28,9 +29,22 @@ type SetupPersistence = {
   save: (preparation: SetupPreparation | { installed: true }, req?: PayloadRequest) => Promise<void>
 }
 
+const ticketPattern = /^[a-f0-9-]{36}$/
+const setupZips = () => join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup')
+
 export function setupZip(ticket: string) {
-  if (!/^[a-f0-9-]{36}$/.test(ticket)) throw new Error('Invalid school setup ticket')
-  return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
+  if (!ticketPattern.test(ticket)) throw new Error('Invalid school setup ticket')
+  return join(setupZips(), ticket)
+}
+
+/** Remove the ZIPs kept for jobs that no longer wait. The folder also holds the online downloads. */
+export async function removeOtherSetupZips(waiting: Set<unknown>) {
+  const names = await readdir(setupZips()).catch((error: NodeJS.ErrnoException): string[] => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  for (const name of names)
+    if (ticketPattern.test(name) && !waiting.has(name)) await rm(setupZip(name), { force: true })
 }
 
 /** After the import has committed, queue the exports staff can open and return what to wait for. */
