@@ -628,6 +628,51 @@ describe('notes with exact version IDs', () => {
     })
     expect(await saved(lessonNote())).toMatchObject({ refVersion: plan.newer, refLesson: 1 })
   })
+
+  it('refuses exact versions created after the note was written', async () => {
+    const writtenAt = daysAgo(2)
+    const createdAt = new Date().toISOString()
+    try {
+      // Keep the current Official versions readable and move their timestamps past this note.
+      await dated('deck_versions', deck.newer, createdAt)
+      await dated('lesson_bundle_versions', plan.newer, createdAt)
+      expect(
+        await send(
+          exactSlide({
+            presentationVersionId: deck.newer,
+            lessonPlanVersionId: plan.newer,
+            writtenAt,
+          }),
+        ),
+      ).toEqual(gone)
+      expect(await send(lessonNote({ lessonPlanVersionId: plan.newer, writtenAt }))).toEqual(gone)
+      // Each exact lookup rejects independently, even when the other version is old enough.
+      await dated('lesson_bundle_versions', plan.newer, NEWER)
+      expect(
+        await send(
+          exactSlide({
+            presentationVersionId: deck.newer,
+            lessonPlanVersionId: plan.newer,
+            writtenAt,
+          }),
+        ),
+      ).toEqual(gone)
+      await dated('deck_versions', deck.newer, NEWER)
+      expect(await saved(exactSlide({ writtenAt: AFTER }))).toMatchObject({
+        refDeckVersion: deck.newer,
+        refSlide: 2,
+      })
+      expect(
+        await saved(lessonNote({ lessonPlanVersionId: plan.newer, writtenAt: AFTER })),
+      ).toMatchObject({
+        refVersion: plan.newer,
+        refLesson: 1,
+      })
+    } finally {
+      await dated('deck_versions', deck.newer, NEWER)
+      await dated('lesson_bundle_versions', plan.newer, NEWER)
+    }
+  })
 })
 
 describe('the version the teacher saw', () => {
