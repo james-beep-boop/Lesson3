@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
+import postcss from 'postcss'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
 
 import { StatusTable, type StatusRow } from '@/components/Manage/StatusTable'
@@ -103,5 +107,28 @@ describe('StatusTable markup', () => {
     expect(source, 'the table must render on the server, with no client bundle').not.toMatch(
       /['"]use client['"]/,
     )
+  })
+})
+
+/**
+ * Issue 1381: at 1100px the status column was squeezed to a few words wide and split them ("Succeede d").
+ * `overflow-wrap: anywhere` lowers a cell's minimum width to one character, which lets a table squeeze
+ * its columns that far; `break-word` keeps the minimum at the longest word. Pinned on the compiled CSS.
+ */
+describe('StatusTable wrapping', () => {
+  it('wraps its cells with overflow-wrap: break-word, never anywhere', () => {
+    const app = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/app')
+    const css = postcss.parse(sass.compile(resolve(app, 'app-manage.scss')).css)
+    const values: string[] = []
+    css.walkRules((rule) => {
+      const cells = rule.selectors.some((selector) =>
+        ['.status-table th', '.status-table td'].includes(selector.replace(/\s+/g, ' ').trim()),
+      )
+      if (!cells) return
+      rule.walkDecls('overflow-wrap', (decl) => {
+        values.push(decl.value)
+      })
+    })
+    expect(values, 'the status table cells must wrap at spaces first').toEqual(['break-word'])
   })
 })
