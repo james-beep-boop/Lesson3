@@ -222,17 +222,38 @@ describe('each block type', () => {
     expect(within(box).getByText('Picture')).toBeTruthy()
   })
 
-  it('illustration: its text is the alt text, not printed under the picture (issue 1383)', () => {
-    // Mark's longest one (Physics 4.1 L01, slide 8): printed, it ran off the bottom of the slide.
-    const text =
-      "The Sun, space, the greenhouse gases in the air and Earth's surface. Step 1 goes from the Sun to the surface, step 2 from the surface to the air and step 3 from the air to the surface. Each arrow has a question mark."
-    const pictures = new Map([['physc_energy_trace', '/api/supporting-files/file/8.png']])
-    const box = drawBlock({ type: 'illustration', text, items: ['physc_energy_trace'] }, pictures)
-    expect(box.textContent).not.toContain('Step 1')
-    show()
-    expect(box.querySelector('img')!.getAttribute('alt')).toBe(text)
-    expect(box.textContent).not.toContain('Step 1')
-  })
+  it.each([
+    [
+      'Physics, Greenhouse Effect and Climate Change, slide 8',
+      'physc_energy_trace',
+      "The Sun, space, the greenhouse gases in the air and Earth's surface. Step 1 goes from the Sun to the surface, step 2 from the surface to the air and step 3 from the air to the surface. Each arrow has a question mark.",
+    ],
+    [
+      'Mathematics, Reflection and Congruence, slide 1',
+      'nairobi_thika_matatu_lorry_mirror',
+      "A drawing in two views: from above, a lorry following a matatu on the left side of the road while the conductor holds a mirror; and the front of the lorry with two headlamps and an orange lamp on the driver's right.",
+    ],
+    [
+      'Physics, Moments of Equilibrium, slide 6',
+      'physc_beam_balance',
+      'Two drawings of a ruler on a pencil pivot. First trials: 50 g at 5 cm on the left and 50 g at 10 cm on the right. Balance trial: 100 g at 6 cm on the left; the place of the 50 g mass on the right is to be found.',
+    ],
+    [
+      'Physics, Properties of Waves, slide 1',
+      'physc_four_places',
+      "Four places with the distance to the reflecting surface: A, a cliff at Hell's Gate, 85 m; B, a valley at Ngong Hills, 170 m; C, a school hall in Kisumu, 12 m; D, the school grounds in Nairobi, 300 m.",
+    ],
+  ])(
+    'illustration description on %s is alt text, not a caption (issue 1383)',
+    (_case, artId, text) => {
+      const pictures = new Map([[artId, '/api/supporting-files/file/8.png']])
+      const box = drawBlock({ type: 'illustration', text, items: [artId] }, pictures)
+      expect(box.textContent).not.toContain(text)
+      show()
+      expect(box.querySelector('img')!.getAttribute('alt')).toBe(text)
+      expect(box.textContent).not.toContain(text)
+    },
+  )
 
   it('illustration: a changed picture shows after the old one could not be read', () => {
     const slide = {
