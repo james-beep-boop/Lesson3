@@ -12,10 +12,9 @@ import {
   prepareSetupFiles,
   runSetupImport,
   SETUP_MATERIALS_TASK,
-  setupZip,
   type SetupImport,
 } from '../ingest/schoolSetup/run'
-import { takeSetupSnapshot } from '../ingest/schoolSetup/zipSnapshot'
+import { setupZip, takeSetupSnapshot } from '../ingest/schoolSetup/zipSnapshot'
 import { poolDb } from '../lib/txDb'
 
 // The list of older copies to move was in the stopped process's memory. (Older pictures left behind do
@@ -63,9 +62,7 @@ export const setupTeachingMaterialsTask: TaskConfig<{
     }
     const setup = { jobId, save }
     const { phone, owner, ticket } = selection
-    const snapshot = phone?.snapshot
-      ? takeSetupSnapshot(ticket, owner, phone.id, phone.snapshot)
-      : undefined
+    const snapshot = phone?.snapshot ? takeSetupSnapshot(ticket, owner, phone) : undefined
     let installed = false
     try {
       const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })

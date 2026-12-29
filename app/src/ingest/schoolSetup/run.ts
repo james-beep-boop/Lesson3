@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { APIError, type PayloadRequest } from 'payload'
 
 import { reassertSiteAdmin } from '../../endpoints/respond'
@@ -11,6 +10,7 @@ import { reviewTeachingMaterials } from './review'
 import { chooseSources, incomingSources, readSetupZip, type SetupSource } from './sources'
 import { preparationJobs, type SetupPreparation } from './preparation'
 import { readPreparationTargets } from './preparedItems'
+import { setupZip } from './zipSnapshot'
 
 export const SETUP_MATERIALS_TASK = 'setupTeachingMaterials' as const
 
@@ -26,11 +26,6 @@ export type SetupImport = {
 type SetupPersistence = {
   jobId: number
   save: (preparation: SetupPreparation | { installed: true }, req?: PayloadRequest) => Promise<void>
-}
-
-export function setupZip(ticket: string) {
-  if (!/^[a-f0-9-]{36}$/.test(ticket)) throw new Error('Invalid school setup ticket')
-  return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
 }
 
 /** After the import has committed, queue the exports staff can open and return what to wait for. */
