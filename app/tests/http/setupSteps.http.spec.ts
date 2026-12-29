@@ -11,7 +11,13 @@ import { TEACHING_MATERIALS_URL } from '../../src/ingest/schoolSetup/onlineRelea
 import type { DeckVersion } from '../../src/payload-types'
 import config from '../../src/payload.config'
 import { aresProperties, pdfDocument } from '../helpers/aresDocument'
-import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import {
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+  type RoleKey,
+} from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
@@ -95,34 +101,60 @@ it('finishes tracking this setup’s jobs and counts items missing from the cach
   const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
   const startedAt = new Date().toISOString()
   const waitUntil = new Date(Date.now() + 60 * 60_000).toISOString()
-  const versionId = fx.version.id
-  const deck = await payload.create({
-    collection: 'decks',
-    data: {
-      title: `${MARK}Setup presentation`,
-      lessonPlan: fx.plan.id,
-      subjectGrade: fx.subjectGrade.id,
-      substrandId: fx.version.meta!.substrand_id!,
-      lessonNumber: 1,
-      importFingerprint: `${MARK}Setup presentation`,
-    },
-  })
-  const { id: deckVersionId } = await payload.create({
-    collection: 'deck-versions',
-    data: {
-      deck: deck.id,
-      subjectGrade: fx.subjectGrade.id,
-      semver: '1.0.0',
-      spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
-    },
-  })
-  await payload.update({
-    collection: 'decks',
-    id: deck.id,
-    data: { officialVersion: deckVersionId },
-  })
   const jobs: number[] = []
+  let planId: number | undefined
+  let versionId: number | undefined
+  let deckId: number | undefined
   try {
+    // The fixture version is shared by other specs and may already have DOCX/PDF cache entries.
+    // A fresh version ID gives this test cache keys no other test can populate.
+    const plan = await payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Setup readiness plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    planId = plan.id
+    const version = await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+        title: `${MARK}Setup readiness plan v1.0.0`,
+        ...minimalBundleContent(),
+      } as never,
+    })
+    versionId = version.id
+    await payload.update({
+      collection: 'lesson-plans',
+      id: plan.id,
+      data: { officialVersion: version.id },
+    })
+    const deck = await payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Setup presentation`,
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: version.meta!.substrand_id!,
+        lessonNumber: 1,
+        importFingerprint: `${MARK}Setup presentation`,
+      },
+    })
+    deckId = deck.id
+    const { id: deckVersionId } = await payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+      },
+    })
+    await payload.update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: deckVersionId },
+    })
     const failed = await payload.create({
       collection: 'payload-jobs',
       data: {
@@ -135,7 +167,12 @@ it('finishes tracking this setup’s jobs and counts items missing from the cach
     jobs.push(failed.id)
     const pending = await payload.create({
       collection: 'payload-jobs',
-      data: { taskSlug: 'prewarmDeckArtifacts', input: { deckVersionId }, waitUntil },
+      data: {
+        taskSlug: 'prewarmDeckArtifacts',
+        input: { deckVersionId },
+        waitUntil,
+        processing: true,
+      },
     })
     jobs.push(pending.id)
     await payload.updateGlobal({
@@ -158,7 +195,12 @@ it('finishes tracking this setup’s jobs and counts items missing from the cach
     expect(await status()).toMatchObject({ state: 'preparing', done: 0, total: 2, failedCount: 1 })
     const laterExport = await payload.create({
       collection: 'payload-jobs',
-      data: { taskSlug: 'generateVersionArtifact', input: { versionId, kind: 'pdf' }, waitUntil },
+      data: {
+        taskSlug: 'generateVersionArtifact',
+        input: { versionId, kind: 'docx' },
+        waitUntil,
+        processing: true,
+      },
     })
     jobs.push(laterExport.id)
     await payload.update({
@@ -185,6 +227,17 @@ it('finishes tracking this setup’s jobs and counts items missing from the cach
       },
     })
     for (const id of jobs) await payload.delete({ collection: 'payload-jobs', id })
+    if (deckId !== undefined) await payload.delete({ collection: 'decks', id: deckId })
+    if (planId !== undefined) {
+      await payload.update({
+        collection: 'lesson-plans',
+        id: planId,
+        data: { officialVersion: null },
+      })
+      if (versionId !== undefined)
+        await payload.delete({ collection: 'lesson-bundle-versions', id: versionId })
+      await payload.delete({ collection: 'lesson-plans', id: planId })
+    }
   }
 })
 
