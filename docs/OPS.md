@@ -446,13 +446,23 @@ To restore one of these backups, use the terminal steps for a backup file and gi
 It needs the password or the ARES key that was in use when it was made. The old folder still takes up space,
 and nothing removes it.
 
+Before moving anything, the server checks the school key on disk against its saved fingerprint. Setup saves
+the fingerprint after unlocking the key with the backup password. For an older setup, the backup job saves
+the fingerprint the first time it finds a key that passes basic file checks. The backup job also checks for
+damage, and **Manage → Backups** tells you if you need to run backup setup again.
+
+The move puts the old files in the dated folder and clears the old backup records, including the Classroom
+Navigator record. It moves the installation marker last, so a backup can use the folder only after the records
+are clear. If the move stops just after the marker has moved, pressing the button again finishes the move.
+Any backup made since then keeps its records.
+
 If the move does not work, no backup is lost. The page says what to do:
 
 | The page says | What to do |
 | --- | --- |
 | "The move stopped before it finished." | Press the button again. It carries on in the same folder. |
 | "The backups there now are not the ones this page is about." | Another drive was plugged in, or the folder changed. Nothing was moved. Plug in the right drive, make a backup, and look at the page again. |
-| "The school's backup key file is missing from the server disk." | Copy this school's own `school-recovery-key.age` back into the disk backup folder from this school's USB drive. Do not use the file from another server. Then press the button again. |
+| "The school's backup key file is missing from the server disk." | Copy this school's own `school-recovery-key.age` back into the disk backup folder from a known good copy. Run backup setup again if Manage reports that the key is damaged. Then press the button again. |
 | "The server cannot move these backups by itself." | The backup folder is not on a disk in this server or a USB drive, or the server may not make a folder beside it. If it is the server disk, run the command below once and press the button again. If that does not help, do it by hand as described below. |
 
 ```bash

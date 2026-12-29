@@ -362,6 +362,7 @@ interface BackupSettings {
   keyHeldBy?: string
   schoolRecipient?: string
   keyLockedAt?: string
+  schoolKeyDamaged?: boolean
 }
 
 /**
@@ -772,34 +773,42 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
     ? [`Recorded as kept in: ${settings.keyHeldBy}`]
     : ['Where the private key is kept is not recorded.']
   statements.push(
-    settings.schoolRecipient
+    settings.schoolKeyDamaged
       ? {
           key: 'recoveryKey',
           label: 'School recovery key',
-          state: settings.keyLockedAt || settings.keyHeldBy ? 'ok' : 'attention',
-          value: settings.keyLockedAt
-            ? ['Password-locked (set up ', { at: settings.keyLockedAt, dayOnly: true }, ')']
-            : ['School recovery key configured'],
-          detail: [
-            ...(settings.keyLockedAt
-              ? [
-                  'Recovery needs the encrypted backup, school-recovery-key.age and the backup password. Keep the recovery sheet away from the server.',
-                ]
-              : heldBy),
-            " Backups are encrypted to this school's key as well as ARES's. Backups written " +
-              'before this key was configured need the earlier school key or ARES.',
-          ],
+          state: 'failed',
+          value: ['The school key beside the backups is damaged.'],
+          detail: ['Run backup setup again.'],
         }
-      : {
-          key: 'recoveryKey',
-          label: 'School recovery key',
-          state: 'attention',
-          value: ['Recovery needs ARES'],
-          detail: [
-            ...heldBy,
-            ' Only ARES holds a key that opens these backups, so a recovery needs ARES.',
-          ],
-        },
+      : settings.schoolRecipient
+        ? {
+            key: 'recoveryKey',
+            label: 'School recovery key',
+            state: settings.keyLockedAt || settings.keyHeldBy ? 'ok' : 'attention',
+            value: settings.keyLockedAt
+              ? ['Password-locked (set up ', { at: settings.keyLockedAt, dayOnly: true }, ')']
+              : ['School recovery key configured'],
+            detail: [
+              ...(settings.keyLockedAt
+                ? [
+                    'Recovery needs the encrypted backup, school-recovery-key.age and the backup password. Keep the recovery sheet away from the server.',
+                  ]
+                : heldBy),
+              " Backups are encrypted to this school's key as well as ARES's. Backups written " +
+                'before this key was configured need the earlier school key or ARES.',
+            ],
+          }
+        : {
+            key: 'recoveryKey',
+            label: 'School recovery key',
+            state: 'attention',
+            value: ['Recovery needs ARES'],
+            detail: [
+              ...heldBy,
+              ' Only ARES holds a key that opens these backups, so a recovery needs ARES.',
+            ],
+          },
   )
 
   const recentRoutineSuccessAt =
@@ -1027,21 +1036,25 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T | null> {
  * never slurped; the second check exists because a reported size is not a promise — a pipe or a
  * synthetic file can stat as 0 and still stream.
  */
-async function readJson<T>(path: string, guard: (v: unknown) => v is T): Promise<T | null> {
+async function readJson<T>(path: string, guard: (v: unknown) => v is T) {
   const file = await open(path, 'r')
   try {
     const metadata = await file.stat()
     if (!metadata.isFile() || metadata.size > MAX_RECORD_BYTES) return null
     const bytes = await file.readFile()
     if (bytes.byteLength > MAX_RECORD_BYTES) return null
-    return decodeCachedJson(bytes, guard)
+    const value = decodeCachedJson(bytes, guard)
+    return value === null ? null : { value, mtimeMs: metadata.mtimeMs }
   } finally {
     await file.close()
   }
 }
 
-const read = <T>(path: string, guard: (v: unknown) => v is T) =>
+const readStamped = <T>(path: string, guard: (v: unknown) => v is T) =>
   withDeadline(readJson(path, guard), READ_TIMEOUT_MS)
+
+const read = async <T>(path: string, guard: (v: unknown) => v is T) =>
+  (await readStamped(path, guard))?.value ?? null
 
 export const readOpsRecord = read
 export async function readRestoreJournal() {
@@ -1063,7 +1076,7 @@ interface DestinationEvidence {
 
 /** Old files are relocated once by backup-db.sh. The app reads one directory layout only. */
 export async function collectBackupEvidence(settings: BackupSettings) {
-  const [destinations, journal, setup] = await Promise.all([
+  const [destinations, journal, setup, schoolKey] = await Promise.all([
     Promise.all(
       BACKUP_DESTINATIONS.map(async (kind) => {
         const [files, legacy, navigator] = await Promise.all([
@@ -1090,7 +1103,8 @@ export async function collectBackupEvidence(settings: BackupSettings) {
       }),
     ),
     readRestoreJournal(),
-    read(join(OPS_DIR, 'backup-setup.json'), isSetupReceipt),
+    readStamped(join(OPS_DIR, 'backup-setup.json'), isSetupReceipt),
+    readStamped(join(BACKUP_RECORD_DIR, 'school-key.json'), isSchoolKeyRecord),
   ])
   return {
     grouped: destinations.filter((d) =>
@@ -1102,7 +1116,9 @@ export async function collectBackupEvidence(settings: BackupSettings) {
           (settings.destination && !isRemovableDestination(settings.destination)),
     ),
     journal,
-    setup,
+    setup: setup?.value ?? null,
+    // A new setup checks the key with the password and supersedes an older check by the backup job.
+    schoolKey: setup && schoolKey && schoolKey.mtimeMs >= setup.mtimeMs ? schoolKey.value : null,
   }
 }
 
@@ -1112,7 +1128,11 @@ interface SetupReceipt {
   recipient: string
   keyCreatedAt: string
   completedAt: string
+  keySha256?: string
 }
+const isSha256 = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+
 const isSetupReceipt = (value: unknown): value is SetupReceipt =>
   isObject(value) &&
   value.version === 1 &&
@@ -1121,7 +1141,19 @@ const isSetupReceipt = (value: unknown): value is SetupReceipt =>
   isBounded(value.recipient, 128) &&
   /^age1[a-z0-9]+$/.test(value.recipient) &&
   isIsoUtcSeconds(value.keyCreatedAt) &&
-  isIsoUtcSeconds(value.completedAt)
+  isIsoUtcSeconds(value.completedAt) &&
+  (value.keySha256 === undefined || isSha256(value.keySha256))
+
+interface SchoolKeyRecord {
+  recipient: string
+  keySha256: string | null
+  observedSha256: string | null
+}
+const isSchoolKeyRecord = (value: unknown): value is SchoolKeyRecord =>
+  isObject(value) &&
+  isBounded(value.recipient, 128) &&
+  (value.keySha256 === null || isSha256(value.keySha256)) &&
+  (value.observedSha256 === null || isSha256(value.observedSha256))
 
 const PER_DESTINATION = new Set<BackupStatement['key']>(['freshness', 'routine', 'lastAttempt'])
 
@@ -1372,7 +1404,13 @@ function deriveDestinationBackupStatus(
 export async function collectBackupStatus(now = new Date()): Promise<BackupStatus> {
   const settings = backupSettingsFromEnv()
   const evidence = await collectBackupEvidence(settings)
-  if (evidence.setup && evidence.setup.recipient === settings.schoolRecipient)
+  if (evidence.setup && evidence.setup.recipient === settings.schoolRecipient) {
     settings.keyLockedAt = evidence.setup.keyCreatedAt
+    const check = evidence.schoolKey
+    if (check && check.recipient === settings.schoolRecipient) {
+      const expected = evidence.setup.keySha256 ?? check.keySha256
+      settings.schoolKeyDamaged = expected === null || expected !== check.observedSha256
+    }
+  }
   return deriveDestinationBackupStatus(evidence.grouped, settings, evidence.journal, now)
 }

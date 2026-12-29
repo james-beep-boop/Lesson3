@@ -23,6 +23,8 @@ HEALTHCHECK_BACKUP_URL="$(env_get HEALTHCHECK_BACKUP_URL)"
 DB_NAME="$(env_get BACKUP_DB_NAME)"; DB_NAME="${DB_NAME:-lesson3}"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
 BACKUP_RECORD_DIR="$REPO_DIR/out/ops/backup"
+SCHOOL_SETUP_RECEIPT="$REPO_DIR/out/ops/backup-setup.json"
+SCHOOL_KEY_RECORD="$BACKUP_RECORD_DIR/school-key.json"
 COPIED_SCHOOL=0
 BROWSER=0
 BROWSER_USB=0
@@ -342,6 +344,63 @@ migrate_records() {
     upgrade_record "$file"
   done
 }
+
+school_is_setup() {
+  [[ "$BACKUP_AGE_RECIPIENT_SCHOOL" =~ ^age1[a-z0-9]+$ ]] &&
+    grep -qsF "\"recipient\":\"$BACKUP_AGE_RECIPIENT_SCHOOL\"" "$SCHOOL_SETUP_RECEIPT"
+}
+
+expected_school_key_hash() {
+  local source="$SCHOOL_SETUP_RECEIPT"
+  if ! grep -qsF '"keySha256"' "$source"; then
+    source="$SCHOOL_KEY_RECORD"
+    grep -qsF "\"recipient\":\"$BACKUP_AGE_RECIPIENT_SCHOOL\"" "$source" || return 0
+  fi
+  sed -nE 's/.*"keySha256":"([0-9a-f]{64})".*/\1/p' "$source"
+}
+
+school_key_hash() {
+  local size
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  size="$(stat -c %s -- "$1")" || return 1
+  [[ "$size" -ge 100 && "$size" -le 8192 ]] || return 1
+  sha256_file "$1"
+}
+
+# For setup receipts that predate fingerprints. Age armor wraps base64 in BEGIN and END lines.
+# The decoded payload needs at least a 16-byte nonce and a 16-byte authentication tag.
+legacy_key_format() {
+  [[ "$(head -n1 -- "$1")" == '-----BEGIN AGE ENCRYPTED FILE-----' &&
+     "$(tail -n1 -- "$1")" == '-----END AGE ENCRYPTED FILE-----' ]] || return 1
+  sed '1d;$d' "$1" | tr -d '\n' | base64 -d 2>/dev/null | perl -e '
+    local $/;
+    my $data = <STDIN> // "";
+    exit($data =~ m{\Aage-encryption\.org/v1\n-> scrypt } && $data =~ /^--- [^\n]+\n.{32}/ms ? 0 : 1);
+  '
+}
+
+# Manage can read these records, but cannot open the key on the host disk.
+record_school_key() {
+  school_is_setup || return 0
+  local key="$DISK_DIR/school-recovery-key.age" expected observed enrolled=0
+  local RECORD_FILE="$SCHOOL_KEY_RECORD" STREAM=school-key
+  expected="$(expected_school_key_hash)"
+  observed=''
+  if [[ -n "$DISK_DIR" ]]; then observed="$(school_key_hash "$key")" || observed=''; fi
+  if [[ -z "$expected" && -n "$observed" ]] && ! grep -qsF '"keySha256"' "$SCHOOL_SETUP_RECEIPT" &&
+    legacy_key_format "$key" && [[ "$(school_key_hash "$key")" == "$observed" ]]; then
+    expected="$observed"
+    enrolled=1
+  fi
+  # An untrusted legacy key has no recorded fingerprint.
+  [[ -n "$expected" ]] || observed=''
+  expected="${expected:+\"$expected\"}"
+  observed="${observed:+\"$observed\"}"
+  publish_record "$(printf '{"recipient":"%s","keySha256":%s,"observedSha256":%s}' \
+    "$BACKUP_AGE_RECIPIENT_SCHOOL" "${expected:-null}" "${observed:-null}")"
+  if [[ "$enrolled" == 1 ]]; then sync -f "$BACKUP_RECORD_DIR"; fi
+}
+
 if [[ "$OFFSITE" == 1 ]]; then
   # Resolve the live school setting under the same lock as other backups, before any network I/O.
   if ! offsite_activate; then
@@ -353,6 +412,10 @@ if [[ "$OFFSITE" == 1 ]]; then
   offsite_receipt "$OFFSITE_ID" || die 'cannot record off-site backup setup'
 else
   migrate_records
+  if [[ -z "$MOVE_OLD" && "$DUE_CHILD" == 0 ]]; then
+    isolated record_school_key
+    [[ "$RESULT" == 0 ]] || echo 'backup-db: WARN could not record the school key check' >&2
+  fi
 fi
 if [[ "$IF_DUE" == 1 ]]; then
   # Compare calendar dates in the server's time zone. UTC arithmetic on those date strings keeps
@@ -923,22 +986,16 @@ copy_checked() { # from to
   return 1
 }
 
-# Check the school's locked key before moving its backups or clearing the refusal.
+# Only the fingerprint trusted at setup (or recorded by the first backup for an older receipt) passes.
 locked_key() {
-  [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" -ge 100 && "$(stat -c %s -- "$1")" -le 8192 ]] || return 1
-  # Age armor wraps base64 in BEGIN and END lines. Check the decoded header through its closing MAC
-  # line and require payload bytes after it, so an armored but truncated header cannot pass.
-  [[ "$(head -n1 -- "$1")" == '-----BEGIN AGE ENCRYPTED FILE-----' &&
-     "$(tail -n1 -- "$1")" == '-----END AGE ENCRYPTED FILE-----' ]] || return 1
-  sed '1d;$d' "$1" | tr -d '\n' | base64 -d 2>/dev/null | perl -e '
-    local $/;
-    my $data = <STDIN> // "";
-    exit($data =~ m{\Aage-encryption\.org/v1\n-> scrypt } && $data =~ /^--- [^\n]+\n./ms ? 0 : 1);
-  '
+  local expected
+  expected="$(expected_school_key_hash)" || return 1
+  [[ "$expected" =~ $POOL_HASH_RE && "$(school_key_hash "$1")" == "$expected" ]]
 }
 
 # Finds the dated folder in $holder that belongs to this request, by the marker copy named $1 in it:
-# .lesson3-moving while a move is under way, .lesson3-installation once it is complete. Sets $archive.
+# .lesson3-moving before the marker moves, .lesson3-installation after. Sets $archive.
+# With a second argument, the moved marker must still have a matching .lesson3-moving flag.
 find_archive() {
   local path id
   for path in "$holder/$prefix"[0-9]*; do
@@ -946,6 +1003,7 @@ find_archive() {
     [[ "$1" == .lesson3-installation || ( ! -e "$path/.lesson3-installation" && ! -L "$path/.lesson3-installation" ) ]] || continue
     id="$(marker_id "$path/$1")" || continue
     [[ "$(refusal_code "$DEST_ROOT" "$id" "$volume")" == "$MOVE_CODE" ]] || continue
+    [[ -z "${2:-}" || "$(marker_id "$path/.lesson3-moving")" == "$id" ]] || continue
     archive="$path"
     return 0
   done
@@ -971,13 +1029,14 @@ move_old() {
   [[ "$KIND" == usb || -d "$DEST_ROOT" ]] || exit 14
   open_local
   local marker="$WRITE_ROOT/.lesson3-installation" key="$DISK_DIR/school-recovery-key.age"
-  local stored='' holder prefix archive='' dated number=1 name have_key=0 volume=''
+  local stored='' holder prefix archive='' dated number=1 name have_key=0 volume='' own_marker=0
   local -a kept=() skip=() entries=()
   local_storage "$DEST_ROOT" || by_hand "the backup folder $DEST_ROOT is $STORAGE_PROBLEM."
   if [[ "$KIND" == usb ]]; then volume="$(usb_volume_id "$DEST_ROOT")" || exit 14; fi
   if [[ -e "$marker" || -L "$marker" ]]; then
     stored="$(marker_id "$marker")" || exit 14
-    [[ "${stored,,}" != "${INSTALLATION_ID,,}" && "$(refusal_code "$DEST_ROOT" "$stored" "$volume")" == "$MOVE_CODE" ]] || exit 14
+    if [[ "${stored,,}" == "${INSTALLATION_ID,,}" ]]; then own_marker=1
+    else [[ "$(refusal_code "$DEST_ROOT" "$stored" "$volume")" == "$MOVE_CODE" ]] || exit 14; fi
   fi
   # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there the backup service
   # keeps /var/lib/lesson3-backups-old for it (StateDirectory in lesson3-backup-jobs@.service).
@@ -986,22 +1045,26 @@ move_old() {
   if [[ ! -w "$holder" ]] || ! same_disk "$holder"; then
     holder="$WRITE_ROOT/../$name-old"; prefix=''
     if [[ ! -d "$holder" || -L "$holder" || ! -w "$holder" ]] || ! same_disk "$holder"; then
-      [[ -n "$stored" ]] || exit 14
+      [[ -n "$stored" && "$own_marker" == 0 ]] || exit 14
       by_hand "this login needs the folder $DEST_ROOT-old, on the same disk, to move the old backups into."
     fi
   fi
-  if [[ -z "$stored" ]]; then
-    # The marker has gone: either there is nothing to move, or an earlier try stopped just after moving it.
-    find_archive .lesson3-installation || exit 14
-    finish_move
+  if [[ -z "$stored" || "$own_marker" == 1 ]]; then
+    # A backup can already have claimed the place. Finish only the matching unfinished move.
+    if find_archive .lesson3-installation moving; then
+      finish_move
+    else
+      [[ -z "$stored" ]] && find_archive .lesson3-installation || exit 14
+    fi
+    echo "backup-db: already moved the old backups from $DEST_ROOT into $(readlink -f -- "$archive")"
     return
   fi
 
   # New backups are made for the school key in the settings. After setup its locked copy must lie beside them, or
   # the school cannot open them with its password. Check before anything moves.
-  if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
+  if school_is_setup; then
     if [[ -n "$DISK_DIR" ]] && locked_key "$key"; then have_key=1
-    elif grep -qsF "\"recipient\":\"$BACKUP_AGE_RECIPIENT_SCHOOL\"" "$REPO_DIR/out/ops/backup-setup.json"; then
+    else
       echo "backup-db: ERROR: the school's locked key ($key) is missing or damaged, so nothing was moved" >&2
       exit 15
     fi
@@ -1052,17 +1115,18 @@ move_old() {
   [[ "$DEST_ROOT" -ef "$WRITE_ROOT" ]] || die 'the local backup directory changed during the move'
   [[ ! -e "$archive/.lesson3-installation" && ! -L "$archive/.lesson3-installation" ]] \
     || die 'the old backups already hold an installation marker; nothing was replaced'
+  isolated reset_records
+  [[ "$RESULT" == 0 ]] || die 'could not reset the backup records before moving the installation marker'
+  sync -f "$BACKUP_RECORD_DIR" || die 'could not sync the reset backup records'
   rename_only "$marker" "$archive/.lesson3-installation" || die 'could not move the installation marker'
   finish_move
+  echo "backup-db: the old backups from $DEST_ROOT are in the folder $(readlink -f -- "$archive")"
 }
 
-# From here the place is free. Safe to repeat: a try that stopped in here is finished by the next one.
+# The place is free and a backup may have run. Only clean up the archive flag.
 finish_move() {
   sync -f "$WRITE_ROOT" || die 'could not sync the moved installation marker'
   rm -f -- "$archive/.lesson3-moving" || die 'could not finish the folder of the old backups'
-  isolated reset_records
-  [[ "$RESULT" == 0 ]] || die 'the old backups were moved, but the backup records could not be reset'
-  echo "backup-db: the old backups from $DEST_ROOT are in the folder $(readlink -f -- "$archive")"
 }
 
 # The records describe backups that are no longer in this place, so Manage must not go on calling it up to date.
@@ -1076,7 +1140,7 @@ reset_records() {
     publish_record "$(printf '{\n  "version": 2,\n  "stream": "%s",\n  "recordingSince": "%s",\n  "lastSuccess": null,\n  "lastAttempt": null,\n  "history": []\n}' \
       "$STREAM" "$now")"
   done
-  rm -f -- "$BACKUP_RECORD_DIR/$KIND/navigator.json"
+  rm -f -- "$BACKUP_RECORD_DIR/$KIND/"{navigator,backup-status}.json
 }
 if [[ -n "$MOVE_OLD" ]]; then move_old "$MOVE_OLD"; exit 0; fi
 
