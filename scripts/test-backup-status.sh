@@ -4,7 +4,8 @@
 # A2/Part 3a: `out/ops/backup/<destination>/<stream>.json` — last success with `coversUntil`, last failure with its stage,
 # the last 31 `coversUntil` values). The real backup
 # script runs with docker/age/rclone stubbed, in a throwaway repo, so no daemon, database or remote is
-# touched. This pins the two deployment shapes SPEC §11 permits:
+# touched. The backup-store CI job also runs the move-aside cases with a key made by real age.
+# This pins the two deployment shapes SPEC §11 permits:
 #   * configured rclone remote (today Google Drive) — no local sentinel;
 #   * absolute local path (rotated USB drive) — non-root mount + sentinel required BEFORE pg_dump.
 set -uo pipefail
@@ -16,6 +17,9 @@ pass=0 fail=0
 # What the pg_dump stub prints (then DUMP_EXTRA filler bytes). Sizes in the cases are derived from its length.
 DUMP_PREFIX='PGDMP custom-format bytes'
 SANDBOX=""
+FOREIGN_ID=22222222-2222-2222-2222-222222222222
+THIS_ID=11111111-1111-1111-1111-111111111111
+printf -v ORPHAN '%064d' 7
 
 cleanup() { [[ -z "$SANDBOX" ]] || rm -rf "$SANDBOX"; }
 trap cleanup EXIT
@@ -471,7 +475,8 @@ own_success() { # destinations — our own daily backup is there and is the last
 
 # Used by the store CI job, which has Docker. $2 is an image with the real age. backup-db.sh encrypts
 # Classroom Navigator's file to a school key locked with a password, as setup locks it, and OPS.md's command
-# gets the same bytes back with that password only.
+# gets the same bytes back with that password only. Generate a real locked key for the move-aside
+# cases in the same container.
 if [[ "${1:-}" == --navigator-round-trip ]]; then
   set -e
   tools="$2"
@@ -490,7 +495,9 @@ if [[ "${1:-}" == --navigator-round-trip ]]; then
     for name in ares school; do age-keygen -o "$name" 2>/dev/null; age-keygen -y "$name" >"$name.pub"; done
     source /scripts/lib/backup-password.sh
     PASSWORD="$2"
-    with_backup_password age -p -a -o school-recovery-key.age school' _ "$SANDBOX/keys" "$password"
+    with_backup_password age -p -a -o school-recovery-key.age school
+    with_backup_password bash -o pipefail -c "age-keygen 2>/dev/null | age -p -a -o move-recovery-key.age"
+  ' _ "$SANDBOX/keys" "$password"
   cat >"$SANDBOX/home/bin/age-real" <<EOF
 #!/usr/bin/env bash
 if [[ " \$* " != *" -d "* && " \$* " != *" -o "* ]]; then
@@ -523,10 +530,9 @@ EOF
   cmp "$SANDBOX/navigator/$copy" "$SANDBOX/unlocked/$copy"
   in_tools age -d -i "$SANDBOX/keys/ares" "$SANDBOX/disk/navigator/$copy.age" | cmp - "$SANDBOX/navigator/$copy"
   echo "Classroom Navigator round trip passed."
+  BACKUP_SH="$BACKUP" bash "${BASH_SOURCE[0]}" --move-aside "$SANDBOX/keys/move-recovery-key.age"
   exit 0
 fi
-
-echo "backup-db.sh destination + status contract:"
 
 # Exercise the host socket command with the same archive and status checks as the ordinary script.
 # No receipt means the app must keep the school locked, including when an unplugged USB is normally
@@ -744,6 +750,10 @@ if [[ "${1:-}" == --offsite-store ]]; then
   echo 'Managed off-site backup passed.'
   exit 0
 fi
+
+# The default branch tests need no real age. The backup-store job supplies the key for --move-aside.
+if [[ "${1:-}" != --move-aside ]]; then
+echo "backup-db.sh destination + status contract:"
 
 prepare_case
 run_copied_school drive:lesson3-backups "$copied_school"
@@ -1147,7 +1157,6 @@ check 'the manifest still lists both names for shared bytes' 'expected both reco
 rm "$DEST/weekly/"*
 OLD_MONTHLY="$(find "$DEST/monthly" -name '*.dump.age' -print)"
 rm "$SANDBOX/upload-list"
-printf -v ORPHAN '%064d' 7
 printf 'unreferenced' >"$DEST/files/$ORPHAN.age"
 BACKUP_MONTHLY_KEEP=1 BACKUP_LONG_KEEP_DAYS=0 run_case "drive:lesson3-backups" 0 "" monthly
 check 'retention removes the expired archive and its metadata before pool pruning' 'expected all three expired files gone' \
@@ -1646,8 +1655,6 @@ check 'foreign cloud is never written or pruned' 'expected only disk copy' "$([[
 #
 # The refusal is unchanged (nonzero exit, no write, no prune). What changed is its text, which is also the
 # Manage status record's reason. These cases pin the whole text, so a shortened or truncated message fails.
-FOREIGN_ID=22222222-2222-2222-2222-222222222222
-THIS_ID=11111111-1111-1111-1111-111111111111
 prepare_case
 mkdir -p "$SANDBOX/cloud/backups"
 printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/cloud/backups/.lesson3-installation"
@@ -2799,6 +2806,7 @@ check "hourly, with an off-site copy due: Navigator's file reaches the disk and 
     compgen -G "$SANDBOX/cloud/store/daily/*.dump.age" >/dev/null && compgen -G "$SANDBOX/cloud/store/monthly/*.dump.age" >/dev/null &&
     ! grep '^rclone' "$SANDBOX/calls" | grep -qi navigator && echo 0 || echo 1)"
 
+else
 # ── Moving another installation's backups aside (issue 1384) ──────────────────────────────────────
 #
 # Manage's button. Every file must still be there afterwards, the place must be one the next backup can use, and
@@ -2837,8 +2845,9 @@ old_place() { # folder — another installation's backups, with a hidden file, a
   printf 'kept too' >"$1/a name with "$'\n'"a line break"
 }
 usb_place() { old_place "$USB"; : >"$USB/.lesson3-backup-volume"; }
-OUR_KEY=$'-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiAxOApzYWx0Cm5vbmNlCmNpcGhlcnRleHQ=\n=B/bN\n-----END AGE ENCRYPTED FILE-----'
-our_key() { mkdir -p "$DISK"; printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; }
+OUR_KEY="${2:-}"
+[[ -s "$OUR_KEY" ]] || { echo 'The move-aside tests need a password-locked key from age.' >&2; exit 1; }
+our_key() { mkdir -p "$DISK"; cp "$OUR_KEY" "$DISK/school-recovery-key.age"; }
 # Setup has made a password-locked key for the school recipient that run_backup_db configures.
 setup_receipt() {
   mkdir -p "$SANDBOX/repo/out/ops"
@@ -2888,15 +2897,16 @@ check 'move, USB: a different drive at the same path is refused' 'expected exit 
   "$([[ $EXIT == 14 && "$(tree "$USB")" == "$before_usb" ]] && echo 0 || echo 1)"
 echo 12345678-1234-1234-1234-123456789abc >"$SANDBOX/usb-uuid"
 run_backup_db --move-old usb "$reason_code"
-check 'move, USB: every file is in the dated folder beside it on the same drive' 'expected exit 0 and the same files' \
+check 'move, USB: a real school key lets every file move to the dated folder on the same drive' 'expected exit 0 and the same files' \
   "$([[ $EXIT == 0 && "$(tree "$USB-old-$TODAY")" == "$before_usb" && "$(top "$SANDBOX/usb")" == "lesson3-backups lesson3-backups-old-$TODAY" ]] && echo 0 || echo 1)"
 check "move, USB: the drive keeps its sentinel and gets this server's locked key" 'expected only those two' \
-  "$([[ "$(top "$USB")" == '.lesson3-backup-volume school-recovery-key.age' && "$(cat "$USB/school-recovery-key.age")" == "$OUR_KEY" ]] && echo 0 || echo 1)"
+  "$([[ "$(top "$USB")" == '.lesson3-backup-volume school-recovery-key.age' ]] && cmp -s "$OUR_KEY" "$USB/school-recovery-key.age" && echo 0 || echo 1)"
 check 'move, USB: the disk is not touched' 'expected the same disk' "$(ok test "$(tree "$DISK")" = "$before_disk")"
 run_move disk
-check 'move, disk: every file is in the dated folder beside it' 'expected exit 0 and the same files' \
+check 'move, disk: a real school key lets every file move to the dated folder beside it' 'expected exit 0 and the same files' \
   "$([[ $EXIT == 0 && "$(tree "$DISK-old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
-check "move, disk: the place is empty but for this server's locked key" 'expected only the key' "$(ok test "$(top "$DISK")" = school-recovery-key.age)"
+check "move, disk: the place is empty but for this server's locked key" 'expected only the key' \
+  "$([[ "$(top "$DISK")" == school-recovery-key.age ]] && cmp -s "$OUR_KEY" "$DISK/school-recovery-key.age" && echo 0 || echo 1)"
 check 'move: the records no longer speak of the moved backups or the refusal' 'expected empty records' "$(ok records_empty disk usb)"
 check 'move: nothing is dumped, copied or deleted by rclone' 'expected no such call' \
   "$([[ "$CALLS" != *pg_dump* && "$CALLS" != *'rclone copy'* && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
@@ -3019,19 +3029,31 @@ check 'move, USB: a disk in the server is not a USB drive' 'expected 16 and no c
   "$([[ $EXIT == 16 && "$(tree "$SANDBOX/usb")" == "$before" ]] && echo 0 || echo 1)"
 
 # The school's locked key. New USB backups are opened with the key beside them, so the other server's may not stay.
-for problem in missing link damaged corrupt; do
+truncate_locked_key() { # keep or drop the MAC line, then re-armor so the header check sees complete base64
+  printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----'
+  sed '1d;$d' "$OUR_KEY" | base64 -d | perl -0777 -pe "$1" | base64 -w 64 || return 1
+  printf '%s\n' '-----END AGE ENCRYPTED FILE-----'
+}
+for problem in missing link empty tiny non-armored no-end invalid-base64 inside-header after-mac; do
   for kind in usb disk; do
     prepare_move; usb_place; old_place "$DISK"; setup_receipt; run_backup_db
-    rm "$DISK/school-recovery-key.age"
+    key="$DISK/school-recovery-key.age"
+    rm "$key"
     case "$problem" in
-      link) printf '%s' "$OUR_KEY" >"$SANDBOX/key"; ln -s "$SANDBOX/key" "$DISK/school-recovery-key.age" ;;
-      damaged) printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$DISK/school-recovery-key.age" ;;
-      corrupt) printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; sed -i '2s/./A/100' "$DISK/school-recovery-key.age" ;;
+      link) cp "$OUR_KEY" "$SANDBOX/key"; ln -s "$SANDBOX/key" "$key" ;;
+      empty) : >"$key" ;;
+      tiny) printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$key" ;;
+      non-armored) sed '1d;$d' "$OUR_KEY" | base64 -d >"$key" || exit 1 ;;
+      no-end) sed '$d' "$OUR_KEY" >"$key" ;;
+      invalid-base64) sed '$i !' "$OUR_KEY" >"$key" ;;
+      inside-header) truncate_locked_key 's/^--- .*//ms' >"$key" || exit 1 ;;
+      after-mac) truncate_locked_key 's/(^--- [^\n]*\n).*/$1/ms' >"$key" || exit 1 ;;
     esac
     before="$(tree "$SANDBOX/usb"; tree "$DISK")"
     run_move "$kind"
     check "move, $kind: the school's locked key is $problem: nothing is moved" 'expected 15, no change and the refusal on record' \
-      "$([[ $EXIT == 15 && "$(tree "$SANDBOX/usb"; tree "$DISK")" == "$before" && "$(last_reason "$kind")" == *'belongs to another'* ]] && echo 0 || echo 1)"
+      "$([[ $EXIT == 15 && "$(tree "$SANDBOX/usb"; tree "$DISK")" == "$before" && "$(last_reason "$kind")" == *'belongs to another'* ]] &&
+        ! compgen -G "$DISK-old*" >/dev/null && ! compgen -G "$USB-old*" >/dev/null && echo 0 || echo 1)"
   done
 done
 # Without a password-locked key there is none to put on the drive, and the other server's still may not stay.
@@ -3098,7 +3120,7 @@ for fault in daily weekly .lesson3-installation find collision other-key; do
       rm "$planted/.staged" ;;
     other-key)
       check 'move stopped by other-key: neither key is replaced' 'expected both' \
-        "$([[ "$(cat "$planted/school-recovery-key.age")" == 'in the way' && "$(cat "$DISK/school-recovery-key.age")" == "$OUR_KEY" ]] && echo 0 || echo 1)"
+        "$([[ "$(cat "$planted/school-recovery-key.age")" == 'in the way' ]] && cmp -s "$OUR_KEY" "$DISK/school-recovery-key.age" && echo 0 || echo 1)"
       rm "$planted/school-recovery-key.age" ;;
   esac
   MOVE_REMOTE='' run_move disk
@@ -3125,7 +3147,7 @@ for cut in "$A/.lesson3-moving" "$A/.lesson3-backup-volume" "$A/daily" "$A/schoo
   run_move usb
   check "power cut after $cut: the next try finishes the same dated folder and resets the records" 'expected every file, one folder and empty records' \
     "$([[ $EXIT == 0 && "$(tree "$USB-old-$TODAY")" == "$before_usb" && "$(top "$SANDBOX/usb")" == "lesson3-backups lesson3-backups-old-$TODAY" &&
-      "$(top "$USB")" == '.lesson3-backup-volume school-recovery-key.age' && "$(cat "$USB/school-recovery-key.age")" == "$OUR_KEY" ]] && records_empty usb && echo 0 || echo 1)"
+      "$(top "$USB")" == '.lesson3-backup-volume school-recovery-key.age' ]] && cmp -s "$OUR_KEY" "$USB/school-recovery-key.age" && records_empty usb && echo 0 || echo 1)"
 done
 # The records cannot be written: say so, and let the next try do it.
 prepare_move; old_place "$DISK"; our_key; before_disk="$(tree "$DISK")"; MOVE_REMOTE='' run_backup_db
@@ -3141,6 +3163,7 @@ check 'move: records that cannot be reset are an error' 'expected a failure, wit
   "$([[ $EXIT == 1 && "$(tree "$DISK-old-$TODAY")" == "$before_disk" ]] && echo 0 || echo 1)"
 MOVE_REMOTE='' run_move disk
 check 'move: the next try resets them' 'expected exit 0 and empty records' "$([[ $EXIT == 0 ]] && records_empty disk && echo 0 || echo 1)"
+fi
 
 echo
 printf 'backup status: %d passed, %d failed\n' "$pass" "$fail"
