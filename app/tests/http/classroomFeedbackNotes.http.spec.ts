@@ -634,6 +634,9 @@ describe('notes with exact version IDs', () => {
     const futureDeck = await deckVersion(3, new Date().toISOString())
     const futurePlan = await planVersion(raw.LESSONS, 2, new Date().toISOString())
     try {
+      // Make the new IDs readable to a teacher, so the timestamp is the reason for refusal.
+      await makeOfficial('decks', deckId, futureDeck)
+      await makeOfficial('lesson-plans', fx.plan.id, futurePlan)
       expect(
         await send(
           exactSlide({
@@ -664,6 +667,8 @@ describe('notes with exact version IDs', () => {
         refLesson: 1,
       })
     } finally {
+      await makeOfficial('decks', deckId, deck.newer)
+      await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
       await deleteVersion('deck-versions', futureDeck)
       await discardHoldOf(fx.payload, 'deck-versions', futureDeck)
       await deleteVersion('lesson-bundle-versions', futurePlan)
