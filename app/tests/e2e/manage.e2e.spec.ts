@@ -2411,7 +2411,7 @@ test.describe('Manage page', () => {
      * where a squeeze splits words ("Succeede d"). The narrow check judges each word against its normal
      * cell width, so it fails on a table that squeezes words apart.
      */
-    test('the status tables keep whole words at 1100, 1280 and 768px', async ({ page }) => {
+    test('the status tables keep whole words at 1100, 1280 and 768px', async ({ page }, testInfo) => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
       await expect(page.locator('.status-table__value').first()).toBeVisible()
@@ -2421,6 +2421,23 @@ test.describe('Manage page', () => {
           d.open = true
         }),
       )
+
+      // Keep a visual before/after pair in the Playwright report. The first image recreates the old
+      // `anywhere` rule that let the status column split words; the second shows the shipped rule.
+      await page.setViewportSize({ width: 1100, height: 800 })
+      await page.locator('.status-table td').first().waitFor({ state: 'visible' })
+      const oldWrapping = await page.addStyleTag({
+        content: '.status-table th, .status-table td { overflow-wrap: anywhere !important; }',
+      })
+      await testInfo.attach('status-tables-before-1100px', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+      await oldWrapping.evaluate((style) => style.remove())
+      await testInfo.attach('status-tables-after-1100px', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
 
       for (const width of [1100, 1280, 768]) {
         await page.setViewportSize({ width, height: 800 })
