@@ -2411,7 +2411,9 @@ test.describe('Manage page', () => {
      * where a squeeze splits words ("Succeede d"). The narrow check judges each word against its normal
      * cell width, so it fails on a table that squeezes words apart.
      */
-    test('the status tables keep whole words at 1100, 1280 and 768px', async ({ page }, testInfo) => {
+    test('the status tables keep whole words at 1100, 1280 and 768px', async ({
+      page,
+    }, testInfo) => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
       await expect(page.locator('.status-table__value').first()).toBeVisible()
@@ -2433,7 +2435,7 @@ test.describe('Manage page', () => {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
-      await oldWrapping.evaluate((style) => style.remove())
+      await oldWrapping.evaluate((style) => style.parentNode?.removeChild(style))
       await testInfo.attach('status-tables-after-1100px', {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
