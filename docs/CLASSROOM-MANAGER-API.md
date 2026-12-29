@@ -10,9 +10,9 @@ Classroom Navigator and Content Manager (this repository, "Lesson3") run on the 
 Teachers sign in once, with their Content Manager account. Classroom Navigator keeps its own ARES
 lessons and reads eligible Official versions from Content Manager (section 5).
 
-Every address below starts with `/api/v1/classroom/` unless it says otherwise. `v1` is part of the
-contract: Lesson3 covers these addresses with tests and changes them only with notice to Classroom
-Navigator, by adding a `v2` beside `v1`.
+Every address below starts with `/api/v1/classroom/` unless it says otherwise. Lesson3 covers these
+addresses with tests. Additions to `v1` keep existing requests working. A breaking change needs
+notice to Classroom Navigator and a `v2` beside `v1`.
 
 ## 1. Who owns what
 
@@ -201,6 +201,7 @@ GET /api/v1/classroom/current
       "title": "Cell Structure",
       "lessonPlan": {
         "version": "2.0.0",
+        "versionId": 142,
         "tag": "\"lp-4f2a91c0\"",
         "matchesAresRelease": true,
         "approvedByCuration": false,
@@ -214,6 +215,7 @@ GET /api/v1/classroom/current
           "title": "Parts of a cell",
           "presentation": {
             "version": "1.0.0",
+            "versionId": 218,
             "tag": "\"pr-9b01de77\"",
             "matchesAresRelease": false,
             "approvedByCuration": true,
@@ -236,6 +238,9 @@ GET /api/v1/classroom/current
   Official version, a new picture, or a change in how Content Manager builds the files. **Compare
   tags for equality only.** If a tag differs from the one Classroom Navigator last used, its copy is
   out of date. Keep the quotation marks in the tag when comparing it with the `ETag` header.
+- `versionId` is Content Manager's permanent numeric ID for that version at this school. An ARES
+  replacement can reuse the `version` label and gets a new `versionId`. Each presentation tag
+  covers both its presentation version and the lesson plan version used to build the file.
 - `matchesAresRelease` is `true` when the Official version is the newest ARES import that has a
   release fingerprint and has not been replaced. It is `false` for a local edit, an Official version
   without a release fingerprint, or when a newer import is waiting. Content Manager only knows about
@@ -344,7 +349,8 @@ Cookie: payload-token=<value>
 
 **Status: proposed 2026-12-23 in markknit/cbe-coordination-system#369, revised the same day after
 Mark's review. Built in Content Manager (issue 1294).** Classroom Navigator's button is
-markknit/cbe-coordination-system#370.
+markknit/cbe-coordination-system#370. Exact version IDs for slide and lesson notes are C3 (issue
+1375), for the first update after the school image.
 
 During a lesson a teacher can tap **Note for later** in Classroom Navigator to jot a quick note
 about the slide on screen, or about the whole lesson. The note goes to that teacher's private
@@ -353,8 +359,10 @@ Nobody else sees a note until the teacher posts it, and notes that are never pos
 counted. The same notes can be made inside Content Manager. These are different from the speaker
 notes in section 6.
 
-Classroom Navigator adds this button only once it reads lessons from Content Manager (section 5),
-because it must send the Content Manager version that was on screen.
+Classroom Navigator sends slide notes once it can match the file on screen to a catalogue entry
+from Content Manager (section 5). Match the file's `ETag` to `presentation.tag` in that entry.
+Keep both version IDs from that answer with the cached file and any queued slide note. A later
+catalogue answer can list a different file with the same display version.
 
 ```
 POST /api/v1/classroom/lessons/{lessonId}/feedback-notes
@@ -366,8 +374,10 @@ Content-Type: application/json
 {
   "noteId": "9f2c4e1a7b3d48c6a0e5f17b2d9c3e84",
   "about": "slide",
-  "presentationVersion": "1.0.4",
-  "slide": 5,
+  "presentationVersion": "1.0.0",
+  "presentationVersionId": 218,
+  "lessonPlanVersionId": 142,
+  "slide": 8,
   "tags": ["unclear"],
   "text": "The arrows on this diagram point the wrong way.",
   "writtenAt": "2027-02-10T08:41:00Z"
@@ -383,17 +393,20 @@ Content-Type: application/json
 - `about`: `"slide"` or `"lesson"`.
   - `"slide"` needs `presentationVersion` (the version shown, from `presentation.version` in 5.2)
     and `slide` (the PowerPoint slide number, as in 5.2 `checks`, counting hidden slides).
-    ⚑ Slide numbers can change when a presentation is rebuilt, so Content Manager keeps the version
-    with every note and never treats slide 5 of one version as slide 5 of another.
-    Content Manager's own pages count only the presentation's own slides, without the title, teacher,
-    unit map, goals, safety and summary slides that are added to every PowerPoint. It turns the number
+    Send `presentationVersionId` and `lessonPlanVersionId` together, as numbers from
+    `presentation.versionId` and `lessonPlan.versionId` in the matching catalogue answer. Content
+    Manager uses that exact presentation and the layout from that plan, including its resources
+    slide. The teacher must still be able to read both versions. Older requests may omit both IDs and
+    use the label and time rules below. With only one ID, the missing field is `invalid`.
+    Content Manager's own pages count only the presentation's own slides. It turns the number
     sent into its own, so the note can show a lower number for the same slide. A note about one of the
     added slides is saved for the presentation and shows the number sent ("written for slide 1 of
-    version 1.0.4").
-  - `"lesson"` is about the whole lesson. Leave out `presentationVersion` and `slide`. Send
-    `lessonPlanVersion` (from `lessonPlan.version` in 5.2) if you have it: Content Manager attaches
-    the note to the lesson in that lesson plan version. Without it, or if that version has gone (see
-    `writtenAt`), Content Manager uses today's Official lesson plan.
+    version 1.0.0").
+  - `"lesson"` is about the whole lesson. Send `lessonPlanVersionId` to attach the note to the lesson
+    in that exact plan version. A supplied `lessonPlanVersion` label must agree with the ID. Older
+    requests can still send just `lessonPlanVersion` (from `lessonPlan.version` in 5.2). A request
+    without either plan field uses today's Official plan. Use the `original…` fields below to keep
+    a slide reference on a whole-lesson note.
   - A `"lesson"` note may also carry `originalPresentationVersion` and `originalSlide`: the slide it
     was first written about, when that presentation version had gone (`409 version_gone` below).
     Content Manager shows them with the note ("written for slide 5 of version 1.0.4") but never
@@ -402,12 +415,11 @@ Content-Type: application/json
 - `text`: plain text, up to 500 characters, counting spaces at the start and end. A note needs text or
   at least one tag. The note box should say: "Please don't write students' names or ID numbers."
 - `writtenAt`: **required**, when the teacher saved the note in Classroom Navigator. It is shown
-  with the note. ⚑ It also tells the version apart when a number comes back: a new ARES release can
-  start again at `1.0.0` ("Replace", section 2), so if the version with the number sent
-  (presentation for `"slide"`, lesson plan for `"lesson"`) was created **after** `writtenAt`, it is
-  not the version the teacher saw, and Content Manager answers `409 version_gone`. A `writtenAt` in
-  the future is not an error: the school server's clock may have been corrected while the note was
-  held. Content Manager then saves the note with the time it received it.
+  with the note. For a request that sends only a version label, Content Manager uses this time to tell
+  versions with the same number apart. A new ARES release can start again at `1.0.0` ("Replace",
+  section 2). If the version with the label sent was created **after** `writtenAt`, Content Manager
+  answers `409 version_gone`. When the time is in the future, Content Manager saves the note with the
+  time it received it.
 
 Answers:
 
@@ -415,12 +427,12 @@ Answers:
 | --- | --- | --- |
 | `201` | `{"noteId": "…", "savedAt": "…"}` | Saved. Forget the note. |
 | `200` | the same | Already saved by an earlier send. Forget the note. |
-| `400` | `{"error": "invalid", "field": "slide"}` | Something in the note is wrong (`field` says what), including a slide that version does not have. Don't resend. |
+| `400` | `{"error": "invalid", "field": "slide"}` | Something in the note is wrong (`field` says what), such as a slide beyond the end of the file or a label that disagrees with the given version ID. Don't resend. |
 | `401` | `{"error": "not_signed_in"}` | Keep the note. Send it the next time the same teacher is signed in. |
 | `403` | `{"error": "teacher_only"}` | The request carried the school key. Notes only go with a teacher's own sign-in. |
 | `403` | `{"error": "notes_off"}` | The school has turned the forum off, and notes with it. Keep the note and try again another day, or tell the teacher. |
-| `404` | `{"error": "not_found"}` | No such lesson, or (for `"slide"`) no presentation. Don't resend. |
-| `409` | `{"error": "version_gone"}` | The version sent was replaced or deleted since, or the version with that number is newer than `writtenAt`. For a `"slide"` note, resend it as `"about": "lesson"` with a new `noteId`, leaving out `presentationVersion` and `slide` and putting them in `originalPresentationVersion` and `originalSlide`. For a `"lesson"` note, resend it with a new `noteId` and without `lessonPlanVersion`. |
+| `404` | `{"error": "not_found"}` | No such lesson, or a slide note using the old label-only request for a lesson without a presentation. Don't resend. |
+| `409` | `{"error": "version_gone"}` | Content Manager could not use the requested version or establish the slide layout. Follow the fallback below. |
 | `409` | `{"error": "too_many_notes"}` | The teacher has 200 unposted notes waiting. Tell them to post or delete some in Content Manager, and keep the note. |
 
 A browser page on another website or port is refused, and nothing is saved: with
@@ -428,7 +440,15 @@ A browser page on another website or port is refused, and nothing is saved: with
 at a school with `SERVER_URL` set, and with `403 {"error": "forbidden"}` otherwise. A call from Classroom
 Navigator's server, which sends neither `Origin` nor `Sec-Fetch-Site`, is never refused for this reason.
 
-`409 version_gone` is also the answer when Content Manager cannot be sure what the teacher saw:
+`409 version_gone` covers a version that is missing, replaced, outside the lesson, or closed to
+the signed-in teacher. For a slide note, resend it as a whole-lesson note with a new `noteId`. Put
+the original label and slide number in `originalPresentationVersion` and `originalSlide` and omit
+the slide fields and exact version IDs so the note goes on today's Official lesson plan. For a
+whole-lesson note that got `version_gone`, resend with a new `noteId` and omit both
+`lessonPlanVersionId` and `lessonPlanVersion`.
+
+For older requests that send a version label without IDs, `409 version_gone` also covers cases
+where Content Manager cannot tell what the teacher saw:
 
 - For a `"slide"` note, when the lesson plan changed and the slide may have another number now. The
   PowerPoint is built from the presentation and from the Official lesson plan, whose ARES resources get a

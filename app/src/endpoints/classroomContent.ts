@@ -164,6 +164,7 @@ async function listUnits(
       entry.lessonId,
       {
         version: entry.version.semver,
+        versionId: entry.version.id,
         tag: entry.files.tag,
         matchesAresRelease: deckReleases.has(entry.version.id),
         ...classroomVersionProvenance(entry.version),
@@ -194,6 +195,7 @@ async function listUnits(
       title: version.title,
       lessonPlan: {
         version: version.semver,
+        versionId: version.id,
         tag: classroomPlanTag(planScopes.get(version.id)!),
         matchesAresRelease: planReleases.has(version.id),
         ...classroomVersionProvenance(version),
