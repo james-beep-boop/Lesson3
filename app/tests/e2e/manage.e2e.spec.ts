@@ -2417,6 +2417,8 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
       await expect(page.locator('.status-table__value').first()).toBeVisible()
+      await expect(page.getByRole('table', { name: 'Installation status' })).toHaveCount(1)
+      await expect(page.getByRole('table', { name: 'Backup statements' })).toHaveCount(1)
       // Open every "More", so its description and setting are laid out and measured too.
       await page.evaluate(() =>
         document.querySelectorAll<HTMLDetailsElement>('.status-table__more').forEach((d) => {
