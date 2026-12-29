@@ -21,11 +21,12 @@ import {
 import { signSetup } from '../../src/ingest/aresUpload/tokens'
 import type { PlanDestination, UploadContext } from '../../src/ingest/aresUpload/types'
 import * as zipFile from '../../src/ingest/aresUpload/zipFile'
-import { runSetupImport, setupZip } from '../../src/ingest/schoolSetup/run'
+import { runSetupImport } from '../../src/ingest/schoolSetup/run'
 import { incomingSources } from '../../src/ingest/schoolSetup/sources'
-import { setupZipSnapshot } from '../../src/ingest/schoolSetup/zipSnapshot'
+import { setupZip, setupZipSnapshot } from '../../src/ingest/schoolSetup/zipSnapshot'
 import { recoverInterruptedJobs } from '../../src/jobs/interruptedJobs'
 import { setupTeachingMaterialsTask } from '../../src/jobs/setupTeachingMaterials'
+import { syncDirectory } from '../../src/lib/supportingFileStorage'
 import type { SystemSetting } from '../../src/payload-types'
 import { aresProperties, pdfDocument } from '../helpers/aresDocument'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
@@ -34,6 +35,10 @@ vi.mock('../../src/ingest/aresUpload/check', () => ({ checkAresUpload: vi.fn() }
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fs>()
   return { ...actual, copyFile: vi.fn(actual.copyFile) }
+})
+vi.mock('../../src/lib/supportingFileStorage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/lib/supportingFileStorage')>()
+  return { ...actual, syncDirectory: vi.fn(actual.syncDirectory) }
 })
 
 const owner = 1
@@ -61,6 +66,7 @@ function setup(changeOnLock = false) {
   let settings: Partial<SystemSetting> = {}
   let input: JobInput | undefined
   let failed = false
+  let admin = true
   const writes = vi.fn()
   const lockedChecks = vi.fn()
   const execute = vi.fn(async () => ({ rows: [] }))
@@ -69,7 +75,7 @@ function setup(changeOnLock = false) {
     secret: 'setup-snapshot-test',
     config: { i18n: { fallbackLanguage: 'en', supportedLanguages: { en } } },
     findByID: async ({ collection }: { collection: string }) =>
-      collection === 'payload-jobs' ? { hasError: failed } : user,
+      collection === 'payload-jobs' ? { hasError: failed } : admin ? user : { ...user, roles: [] },
     find: async () => ({ docs: [] }),
     findGlobal: async () => settings,
     updateGlobal: async ({ data }: { data: Partial<SystemSetting> }) => {
@@ -153,6 +159,9 @@ function setup(changeOnLock = false) {
     execute,
     post,
     queued: () => input!,
+    revoke: () => {
+      admin = false
+    },
     clearConflict: () => {
       changeOnLock = false
     },
@@ -199,21 +208,31 @@ async function review(post: ReturnType<typeof setup>['post'], phone: string) {
 const keptZips = () => readdir(join(directory, 'school-setup'))
 
 /** What a stopped process loses: its registries, its open files and the sent ZIP. */
-async function restart(phone: string) {
-  const uploads = Reflect.get(globalThis, Symbol.for('lesson3.aresUploads'))
-  const snapshots = Reflect.get(globalThis, Symbol.for('lesson3.setupZipSnapshots'))
-  const upload = uploadById(phone)!
-  await upload.setupSnapshot!.close()
-  await rm(upload.directory, { recursive: true })
-  uploads.clear()
-  snapshots.clear()
+async function restart({ phone, zips }: Awaited<ReturnType<typeof accept>>) {
+  for (const zip of zips) await zip.close()
+  await rm(uploadById(phone)!.directory, { recursive: true })
+  for (const registry of ['lesson3.aresUploads', 'lesson3.setupZipSnapshots'])
+    Reflect.get(globalThis, Symbol.for(registry)).clear()
 }
 
 /** Send a ZIP, review it and accept it. The job waits. */
-async function accept(post: ReturnType<typeof setup>['post']) {
+async function accept(
+  post: ReturnType<typeof setup>['post'],
+  afterReview?: (sent: string) => Promise<unknown>,
+) {
   const phone = await stage(await releaseZip())
-  expect((await post(await review(post, phone))).status).toBe(202)
-  return phone
+  const open = zipFile.openZipFile
+  const zips: zipFile.ZipFile[] = []
+  const opened = vi.spyOn(zipFile, 'openZipFile').mockImplementation(async (...args) => {
+    const zip = await open(...args)
+    zips.push(zip)
+    return zip
+  })
+  const use = await review(post, phone)
+  await afterReview?.(join(uploadById(phone)!.directory, '0'))
+  expect((await post(use)).status).toBe(202)
+  opened.mockRestore()
+  return { phone, zips }
 }
 
 function observeZips() {
@@ -299,6 +318,7 @@ it('uses one verified index through the endpoint and the locked worker check and
     const { selection } = queued()
     for (const wrong of [
       { ...selection, owner: owner + 1 },
+      { ...selection, ticket: 'other-run' },
       { ...selection, ticket: randomUUID() },
       { ...selection, phone: { ...selection.phone!, snapshot: 'other-snapshot' } },
     ]) {
@@ -350,10 +370,12 @@ it('reads a document from the verified copy after the staged file has been repla
     const { inputs } = await snapshot.source.read()
     const document = inputs.find(({ document }) => document)?.document
     expect(document).toBeDefined()
-    expect(await readdir(directory)).toEqual(['phone.zip'])
     await rm(path)
     await writeFile(path, 'replacement')
     expect(await document!.read()).toEqual(original)
+    // The private copy stays on disk, so a change to it must be refused.
+    await writeFile(setupZip(snapshot.source.snapshot), 'changed')
+    await expect(document!.read()).rejects.toThrow('The ZIP changed while it was being read')
   } finally {
     await snapshot.close()
   }
@@ -444,7 +466,8 @@ it('keeps the reviewed snapshot available to retry if queueing fails', async () 
     await expect(post(use)).rejects.toThrow('Could not queue import')
     expect(payload.db.rollbackTransaction).toHaveBeenCalledOnce()
     expect(close).not.toHaveBeenCalled()
-    expect(await keptZips()).toEqual([])
+    // Both the retry and a restart after it need the copy.
+    expect(await keptZips()).toHaveLength(1)
     expect((await post(use)).status).toBe(202)
     await run()
     expect(digest).toHaveBeenCalledOnce()
@@ -464,6 +487,7 @@ it('closes a cancelled snapshot and refuses its token for an identical upload in
     const use = await review(post, phone)
     expect((await post({ action: 'skip-materials' })).status).toBe(200)
     expect(close).toHaveBeenCalledOnce()
+    expect(await keptZips()).toEqual([])
     await expect(stat(staged)).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(post(use)).rejects.toMatchObject({ status: 409 })
     const next = await stage(bytes)
@@ -499,6 +523,60 @@ it('installs from the kept copy when the app restarts before the job starts', as
   expect(lockedChecks).toHaveBeenCalledOnce()
   expect(digest).toHaveBeenCalledOnce()
   expect(close).toHaveBeenCalledOnce()
+  expect(await keptZips()).toEqual([])
+})
+
+it.each([
+  ['overwritten', (sent: string) => writeFile(sent, 'replacement')],
+  ['removed', (sent: string) => rm(sent)],
+  [
+    'replaced',
+    async (sent: string) => {
+      await writeFile(`${sent}.new`, await setupZipFixture([], '2026-12-01'))
+      await rename(`${sent}.new`, sent)
+    },
+  ],
+])('installs the reviewed ZIP after a restart when the sent file was %s', async (_, change) => {
+  const { post, run, writes } = setup()
+  await restart(await accept(post, change))
+  await run()
+  expect(writes).toHaveBeenCalledOnce()
+})
+
+it('copies and syncs the ZIP once, during the review and before any lock', async () => {
+  const { post, tx, payload } = setup()
+  vi.mocked(fs.copyFile).mockClear()
+  vi.mocked(syncDirectory).mockClear()
+  const phone = await stage(await releaseZip())
+  try {
+    const use = await review(post, phone)
+    const [kept] = await keptZips()
+    expect(fs.copyFile).toHaveBeenCalledOnce()
+    // The file, its name in the folder, and the folder's own name on a new installation.
+    const synced = [setupZip(kept), join(directory, 'school-setup'), directory]
+    expect(vi.mocked(syncDirectory).mock.calls.map(([path]) => path)).toEqual(synced)
+    expect(tx).not.toHaveBeenCalled()
+    expect((await post(use)).status).toBe(202)
+    expect(payload.jobs.queue).toHaveBeenCalledOnce()
+    expect(fs.copyFile).toHaveBeenCalledOnce()
+    expect(syncDirectory).toHaveBeenCalledTimes(synced.length)
+  } finally {
+    await rm(uploadById(phone)!.directory, { recursive: true, force: true })
+    Reflect.get(globalThis, Symbol.for('lesson3.aresUploads')).clear()
+  }
+})
+
+it('queues nothing for a caller who stopped being an administrator after the review', async () => {
+  const { post, payload, revoke } = setup()
+  const phone = await stage(await releaseZip())
+  try {
+    const use = await review(post, phone)
+    revoke()
+    await expect(post(use)).rejects.toMatchObject({ status: 403 })
+    expect(payload.jobs.queue).not.toHaveBeenCalled()
+  } finally {
+    await cancelAresUpload(owner, phone)
+  }
   expect(await keptZips()).toEqual([])
 })
 

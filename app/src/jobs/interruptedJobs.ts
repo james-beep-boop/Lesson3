@@ -17,7 +17,8 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload, TaskType } from 'payload'
 
 import { removeAbandonedFiles } from '../ingest/importSupportingFiles'
-import { removeOtherSetupZips, SETUP_MATERIALS_TASK } from '../ingest/schoolSetup/run'
+import { SETUP_MATERIALS_TASK } from '../ingest/schoolSetup/run'
+import { removeOtherSetupZips } from '../ingest/schoolSetup/zipSnapshot'
 import { poolDb, rowsOf } from '../lib/txDb'
 
 /** What to do with each task's interrupted job. The type makes a new task choose. */

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { rm } from 'node:fs/promises'
 import {
   APIError,
   commitTransaction,
@@ -25,7 +24,7 @@ import {
 import { INSTALLED } from '../ingest/schoolSetup/plan'
 import { signSetup } from '../ingest/aresUpload/tokens'
 import { reviewTeachingMaterials } from '../ingest/schoolSetup/review'
-import { SETUP_MATERIALS_TASK, setupZip, type SetupImport } from '../ingest/schoolSetup/run'
+import { SETUP_MATERIALS_TASK, type SetupImport } from '../ingest/schoolSetup/run'
 import { incomingSources } from '../ingest/schoolSetup/sources'
 import { setupStatus } from '../ingest/schoolSetup/status'
 import { takeAdvisoryLock } from '../lib/txDb'
@@ -172,61 +171,54 @@ const steps: Endpoint = {
       if (token !== checked.report.checkToken || !selected?.length)
         throw new APIError(staleUpload, 409)
       if (checked.summary.requiresPassword) await reauthenticateUpload(req, password)
-      const ticket = randomUUID()
-      try {
-        return await changeSetup(req, async () => {
-          if (activeOnlineDownload()) throw new APIError(downloadBusy, 409)
-          const incoming = await incomingSources()
-          if (
-            incoming.length !== incomingIds.length ||
-            incoming.some(({ id }, i) => id !== incomingIds[i])
-          )
-            throw new APIError(staleUpload, 409)
-          const settings = await settingsFor(req)
-          const current = await setupStatus(req.payload, settings)
-          if (current.state === 'importing' || current.state === 'preparing')
-            throw new APIError('The teaching materials are already being prepared.', 409)
-          if (phone) {
-            await phone.source.keep(setupZip(ticket))
-            phone.queue(ticket)
-          }
-          const selection: SetupImport = {
-            owner,
-            selected,
-            ticket,
-            review: checked.report.checkToken,
-            sources: available.map(({ id }) => id),
-            ...(phone
-              ? {
-                  phone: {
-                    id: phone.source.id,
-                    label: phone.source.label,
-                    snapshot: phone.source.snapshot,
-                  },
-                }
-              : {}),
-          }
-          const job = await req.payload.jobs.queue({
-            task: SETUP_MATERIALS_TASK,
-            input: { selection, signature: signSetup(req.payload, selection) },
-            req,
-          })
-          await req.payload.updateGlobal({
-            slug: 'system-settings',
-            data: {
-              setupMaterialsJobId: Number(job.id),
-              setupMaterialsSkipped: false,
-              setupPreparation: null,
-            },
-            req,
-            overrideAccess: true,
-          })
-          return json({}, 202, noStore)
+      // The job's name is also the name of the checked copy on disk.
+      const ticket = phone?.source.snapshot ?? randomUUID()
+      return changeSetup(req, async () => {
+        if (activeOnlineDownload()) throw new APIError(downloadBusy, 409)
+        const incoming = await incomingSources()
+        if (
+          incoming.length !== incomingIds.length ||
+          incoming.some(({ id }, i) => id !== incomingIds[i])
+        )
+          throw new APIError(staleUpload, 409)
+        const settings = await settingsFor(req)
+        const current = await setupStatus(req.payload, settings)
+        if (current.state === 'importing' || current.state === 'preparing')
+          throw new APIError('The teaching materials are already being prepared.', 409)
+        phone?.queue(ticket)
+        const selection: SetupImport = {
+          owner,
+          selected,
+          ticket,
+          review: checked.report.checkToken,
+          sources: available.map(({ id }) => id),
+          ...(phone
+            ? {
+                phone: {
+                  id: phone.source.id,
+                  label: phone.source.label,
+                  snapshot: phone.source.snapshot,
+                },
+              }
+            : {}),
+        }
+        const job = await req.payload.jobs.queue({
+          task: SETUP_MATERIALS_TASK,
+          input: { selection, signature: signSetup(req.payload, selection) },
+          req,
         })
-      } catch (error) {
-        if (phone) await rm(setupZip(ticket), { force: true })
-        throw error
-      }
+        await req.payload.updateGlobal({
+          slug: 'system-settings',
+          data: {
+            setupMaterialsJobId: Number(job.id),
+            setupMaterialsSkipped: false,
+            setupPreparation: null,
+          },
+          req,
+          overrideAccess: true,
+        })
+        return json({}, 202, noStore)
+      })
     }
     return phoneId ? withSetupZip(owner, phoneId, review) : review()
   },
