@@ -69,6 +69,16 @@ check_marker() {
     else
       detail="its marker is unreadable, this site's ID is $current"
     fi
+    if [[ "$KIND" == usb ]]; then
+      local device volume
+      device="$(findmnt -T "$DEST_ROOT" -rn --nofsroot -o SOURCE)" || device=''
+      volume=''
+      if [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]]; then
+        volume="$(lsblk -dnro UUID -- "$device" 2>/dev/null | head -n1)" || volume=''
+      fi
+      [[ "$volume" =~ ^[[:xdigit:]-]{8,64}$ ]] || die 'cannot identify the USB backup volume'
+      detail="$detail, USB volume $volume"
+    fi
     if [[ "${OFFSITE:-0}" == 1 ]]; then
       die "The Kenya Lessons backup folder belongs to another installation ($detail). Ask ARES to check the folder."
     fi

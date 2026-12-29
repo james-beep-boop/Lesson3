@@ -889,7 +889,19 @@ rename_only() { perl -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' "$1" 
 
 # The code Manage sends for a refused place. It stands for the folder and the installation ID the refusal named, so
 # a page about one drive can never move another. app/src/lib/backupStatus.ts makes it from the refusal's text.
-refusal_code() { printf '%s\n%s\n' "$1" "$2" | sha256sum | cut -d' ' -f1; } # folder installation-id
+refusal_code() {
+  if [[ -n "${3-}" ]]; then printf '%s\n%s\n%s\n' "$1" "$2" "$3"
+  else printf '%s\n%s\n' "$1" "$2"; fi | sha256sum | cut -d' ' -f1
+} # folder installation-id [USB-volume-id]
+
+usb_volume_id() {
+  local device id
+  device="$(findmnt -T "$1" -rn --nofsroot -o SOURCE)" || return 1
+  [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]] || return 1
+  id="$(lsblk -dnro UUID -- "$device" 2>/dev/null | head -n1)" || return 1
+  [[ "$id" =~ ^[[:xdigit:]-]{8,64}$ ]] || return 1
+  printf '%s' "${id,,}"
+}
 
 # The installation ID in a marker. Fails for a damaged one, which may be this installation's own.
 marker_id() {
@@ -911,10 +923,33 @@ copy_checked() { # from to
   return 1
 }
 
-# The same checks backup-job.sh makes before it opens a school key.
+# Check the school's locked key before moving its backups or clearing the refusal.
 locked_key() {
-  [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" -le 8192 ]] &&
-    head -c 40 -- "$1" | grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED FILE-----)'
+  local decoded="$TMP/checked-school-key.age" header checksum
+  [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" -ge 100 && "$(stat -c %s -- "$1")" -le 8192 ]] || return 1
+  # Age's armor base64-encodes its binary header. Decode the complete body and inspect that header before preserving
+  # the school's recovery key. Checking only the armor opening line lets a truncated key pass and makes future
+  # school backups unrecoverable.
+  [[ "$(head -n1 -- "$1")" == '-----BEGIN AGE ENCRYPTED FILE-----' &&
+     "$(tail -n1 -- "$1")" == '-----END AGE ENCRYPTED FILE-----' ]] || return 1
+  checksum="$(grep -a '^=[A-Za-z0-9+/]\{4\}$' "$1" | head -n1 | cut -c2-)"
+  [[ -n "$checksum" ]] || return 1
+  sed '1d;$d' "$1" | grep -av '^=' | tr -d '\n' | base64 -d >"$decoded" 2>/dev/null || return 1
+  perl -MMIME::Base64=encode_base64 -e '
+    my ($path, $expected) = @ARGV;
+    open my $fh, "<:raw", $path or exit 1;
+    local $/; my $data = <$fh>; close $fh;
+    my $crc = 0xB704CE;
+    for my $byte (unpack("C*", $data)) {
+      $crc ^= $byte << 16;
+      for (1..8) { $crc <<= 1; $crc ^= 0x1864CFB if $crc & 0x1000000; }
+    }
+    $crc &= 0xFFFFFF;
+    exit(encode_base64(pack("C3", ($crc >> 16) & 255, ($crc >> 8) & 255, $crc & 255), "") eq $expected ? 0 : 1);
+  ' "$decoded" "$checksum" || { rm -f -- "$decoded"; return 1; }
+  header="$(head -c 80 -- "$decoded")"
+  rm -f -- "$decoded"
+  [[ "$header" == age-encryption.org/v1$'\n'"-> scrypt "* ]]
 }
 
 # Finds the dated folder in $holder that belongs to this request, by the marker copy named $1 in it:
@@ -925,7 +960,7 @@ find_archive() {
     [[ "${path#"$holder/$prefix"}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$ && -d "$path" && ! -L "$path" ]] || continue
     [[ "$1" == .lesson3-installation || ( ! -e "$path/.lesson3-installation" && ! -L "$path/.lesson3-installation" ) ]] || continue
     id="$(marker_id "$path/$1")" || continue
-    [[ "$(refusal_code "$DEST_ROOT" "$id")" == "$MOVE_CODE" ]] || continue
+    [[ "$(refusal_code "$DEST_ROOT" "$id" "$volume")" == "$MOVE_CODE" ]] || continue
     archive="$path"
     return 0
   done
@@ -951,14 +986,14 @@ move_old() {
   [[ "$KIND" == usb || -d "$DEST_ROOT" ]] || exit 14
   open_local
   local marker="$WRITE_ROOT/.lesson3-installation" key="$DISK_DIR/school-recovery-key.age"
-  local stored='' holder prefix archive='' dated number=1 name have_key=0
+  local stored='' holder prefix archive='' dated number=1 name have_key=0 volume=''
   local -a kept=() skip=() entries=()
+  local_storage "$DEST_ROOT" || by_hand "the backup folder $DEST_ROOT is $STORAGE_PROBLEM."
+  if [[ "$KIND" == usb ]]; then volume="$(usb_volume_id "$DEST_ROOT")" || exit 14; fi
   if [[ -e "$marker" || -L "$marker" ]]; then
     stored="$(marker_id "$marker")" || exit 14
-    [[ "${stored,,}" != "${INSTALLATION_ID,,}" && "$(refusal_code "$DEST_ROOT" "$stored")" == "$MOVE_CODE" ]] || exit 14
+    [[ "${stored,,}" != "${INSTALLATION_ID,,}" && "$(refusal_code "$DEST_ROOT" "$stored" "$volume")" == "$MOVE_CODE" ]] || exit 14
   fi
-  local_storage "$DEST_ROOT" || by_hand "the backup folder $DEST_ROOT is $STORAGE_PROBLEM."
-
   # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there the backup service
   # keeps /var/lib/lesson3-backups-old for it (StateDirectory in lesson3-backup-jobs@.service).
   name="$(basename -- "$DEST_ROOT")"
