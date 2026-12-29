@@ -2108,9 +2108,8 @@ summary.strand-head::before,
 }
 /* THE FILTER. Hiding is by `data-changed`, written server-side per area AND per document, so an
    entirely untouched document collapses with its areas instead of leaving an empty heading.
-   ⚑ Both sides of a pair live in the same `[data-changed]` element, which is the point: the panes
-   cannot be filtered independently (HtmlDiff marks a deletion in the old pane only, so independent
-   filtering slides unrelated content side by side). */
+   Presentation fields and tabs use the same marker, derived from both versions before HtmlDiff
+   adds its one-sided annotations. */
 .compare-body--changes-only [data-changed='false'] {
   display: none;
 }
@@ -2179,6 +2178,7 @@ summary.strand-head::before,
 .compare-diff [data-match-type='create'] {
   background: var(--app-diff-create-bg);
   color: var(--app-diff-create-ink);
+  text-decoration: none;
   border-radius: var(--app-radius);
 }
 

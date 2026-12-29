@@ -33,6 +33,7 @@ import {
   type CompareGroup,
 } from '../generator/htmlDiffCache'
 import type { DocumentAreas } from '../lib/compareGroups'
+import { window } from '../lib/domWindow'
 import { escapeHtml } from '../lib/escapeHtml'
 import type { DeckVersion } from '../payload-types'
 import { ABOUT_ENTRY } from './fieldLabels'
@@ -41,7 +42,7 @@ import { ABOUT_ENTRY } from './fieldLabels'
  * Bump in the same commit as any change to the text below: which fields are compared, their names
  * (`fieldLabels.ts`, `DeckEditor/model.ts`) or the HTML.
  */
-export const DECK_COMPARE_FORMAT_VERSION = 2
+export const DECK_COMPARE_FORMAT_VERSION = 3
 
 /** The one "document" of a presentation: the heading above its rows. */
 const PRESENTATION = 'Presentation'
@@ -84,15 +85,18 @@ function tabHtml(label: string, sections: DeckTabSection[], entry: DeckEntry): s
       if (!group.headingField && group.fields.every(isBlank)) return ''
       const name = groupName(group)
       const full = entry !== 'deck' || name.startsWith(heading) ? name : `${heading} · ${name}`
-      return `<h6>${escapeHtml(full)}</h6>${groupHtml(group)}`
+      return (
+        `<div data-compare-field="${encodeURIComponent(group.path)}">` +
+        `<h6>${escapeHtml(full)}</h6>${groupHtml(group)}</div>`
+      )
     }),
   )
   const html = fields.join('')
-  return html && `<h5>${escapeHtml(label)}</h5>${html}`
+  return html && `<div data-compare-tab=""><h5>${escapeHtml(label)}</h5>${html}</div>`
 }
 
 /** A version's areas: About this lesson, then one per slide. Slides pair by position. */
-export function deckVersionAreas(spec: DeckVersion['spec']): DocumentAreas {
+export function deckVersionAreas(spec: DeckVersion['spec']): [DocumentAreas[number]] {
   const fields = storedFormState((spec ?? {}) as Record<string, unknown>)
   const entries: DeckEntry[] = ['deck', ...Array(slideCount(fields)).keys()]
   return [
@@ -109,6 +113,42 @@ export function deckVersionAreas(spec: DeckVersion['spec']): DocumentAreas {
       }),
     },
   ]
+}
+
+/** Mark the same fields in both panes before HtmlDiff adds its one-sided annotations. */
+function markUnchangedFields(from: DocumentAreas[number], to: DocumentAreas[number]) {
+  const fromByKey = new Map(from.areas.map((area) => [area.key, area]))
+  const before = window.document.createElement('template')
+  const after = window.document.createElement('template')
+  const fieldSelector = '[data-compare-field]'
+  for (const next of to.areas) {
+    const previous = fromByKey.get(next.key)
+    if (!previous || previous.html === next.html) continue
+    before.innerHTML = previous.html
+    after.innerHTML = next.html
+    const newFields = new Map(
+      [...after.content.querySelectorAll(fieldSelector)].map((field) => [
+        field.getAttribute('data-compare-field'),
+        field,
+      ]),
+    )
+    for (const oldField of before.content.querySelectorAll(fieldSelector)) {
+      const newField = newFields.get(oldField.getAttribute('data-compare-field'))
+      if (newField?.outerHTML === oldField.outerHTML) {
+        oldField.setAttribute('data-changed', 'false')
+        newField.setAttribute('data-changed', 'false')
+      }
+    }
+    for (const pane of [before, after]) {
+      for (const tab of pane.content.querySelectorAll('[data-compare-tab]')) {
+        if (!tab.querySelector(`${fieldSelector}:not([data-changed="false"])`)) {
+          tab.setAttribute('data-changed', 'false')
+        }
+      }
+    }
+    previous.html = before.innerHTML
+    next.html = after.innerHTML
+  }
 }
 
 /**
@@ -135,7 +175,11 @@ export function diffDeckVersionsCached(
   return diffAreasCached(
     payload,
     `deck-text-diff::c${COMPARE_DIFF_FORMAT_VERSION}::f${DECK_COMPARE_FORMAT_VERSION}::from:${fromId}::to:${toId}`,
-    () => Promise.all([read(fromId), read(toId)]),
+    async () => {
+      const [from, to] = await Promise.all([read(fromId), read(toId)])
+      markUnchangedFields(from[0], to[0])
+      return [from, to]
+    },
     { wholeSymbols: true },
   )
 }

@@ -15,6 +15,17 @@ import PageHeader from '@/components/PageHeader'
 import ComparePickers from './ComparePickers'
 import CompareFilter from './CompareFilter'
 
+/** Give HtmlDiff's plain text spans insertion and deletion semantics at render time. */
+function markDiffText(html: string): string {
+  return html.replace(
+    /<span data-match-type="(create|delete)">([^<]*)<\/span>/g,
+    (_, type: 'create' | 'delete', text: string) => {
+      const tag = type === 'create' ? 'ins' : 'del'
+      return `<${tag} data-match-type="${type}">${text}</${tag}>`
+    },
+  )
+}
+
 /**
  * One side of one area. `html: null` means the area is absent from THIS version — a whole lesson
  * added or removed — which the model states (`presence`) rather than the page inferring it from an
@@ -27,7 +38,10 @@ function ComparePane({ title, html }: { title: string; html: string | null }) {
       {html === null ? (
         <p className="compare-pane__absent">Not present in this version</p>
       ) : (
-        <div className="doc-preview compare-diff" dangerouslySetInnerHTML={{ __html: html }} />
+        <div
+          className="doc-preview compare-diff"
+          dangerouslySetInnerHTML={{ __html: markDiffText(html) }}
+        />
       )}
     </div>
   )
@@ -80,7 +94,7 @@ export async function renderComparePage({
 }): Promise<React.ReactElement> {
   const sp = await searchParams
   const officialId = relId(parent.officialVersion)
-  // One header for both renderings below, so the notice and the comparison cannot drift apart.
+  // Share the header across the comparison and its notices.
   const header = (
     <PageHeader
       title={`Compare: ${title}`}
@@ -127,6 +141,24 @@ export async function renderComparePage({
     ]
       .filter(Boolean)
       .join(' · ')
+
+  const pickers = (
+    <ComparePickers
+      path={comparePath(series, parent.id)}
+      options={versions.map((v) => ({ id: v.id, label: label(v) }))}
+      fromId={from.id}
+      toId={to.id}
+    />
+  )
+  if (from.id === to.id) {
+    return (
+      <article className="lesson lesson--compare">
+        {header}
+        {pickers}
+        <p className="compare-summary">These are the same version.</p>
+      </article>
+    )
+  }
 
   // Cached per-pair diff (immutable inputs → immutable output; see htmlDiffCache.ts). The
   // access-gated `versions` list proves READ on both ids, so the cache's overrideAccess reads
@@ -203,12 +235,7 @@ export async function renderComparePage({
   return (
     <article className="lesson lesson--compare">
       {header}
-      <ComparePickers
-        path={comparePath(series, parent.id)}
-        options={versions.map((v) => ({ id: v.id, label: label(v) }))}
-        fromId={from.id}
-        toId={to.id}
-      />
+      {pickers}
 
       {viewError ? (
         <p className="muted">{viewError}</p>
