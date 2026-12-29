@@ -8,6 +8,8 @@
  *     `buildDeckFromSpec`), convert it to PDF and return the one page that shows the chosen entry
  *     (no `slide`: the title slide, for About this lesson), with the builder's errors and warnings in
  *     plain words. Body: multipart `data`, the form's content, as save-as-new takes it.
+ *   - GET /api/deck-versions/:id/lesson-minutes?planVersion=<id> — the lesson's length a save would check
+ *     the slides' minutes against, for the editor.
  *   - `deckSaveFitRefusal` — save-as-new's check: the same build, no PDF, refusing problems the saved
  *     version did not already have.
  *
@@ -24,8 +26,9 @@ import {
   fitRefusalLines,
   newBuilderErrors,
 } from '../decks/buildMessages'
+import { lessonMinutes } from '../decks'
 import { singlePagePdf } from '../decks/referenceFigures'
-import { buildDeckFromSpec, storedDeckInputs } from '../decks/renderVersion'
+import { buildDeckFromSpec, deckBuildData, storedDeckInputs } from '../decks/renderVersion'
 import { deckFieldSplit, readDeckSpec } from '../decks/storage'
 import { PdfConversionError, pptxToPdf } from '../generator/docxToPdf'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
@@ -46,6 +49,8 @@ import { json } from './respond'
 /** The heading of a refused save's list. */
 const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
 const BUILD_FAILURE = 'Could not build this slide.'
+
+type BuildInputs = Awaited<ReturnType<typeof readDeckBuildInputs>>
 
 /** The builder's spec of a stored or merged deck version's `spec` group. */
 function builderSpec(spec: unknown): Record<string, unknown> {
@@ -144,43 +149,108 @@ export const savedDeckSlidePreviewEndpoint: Endpoint = {
   },
 }
 
+/** The caller, and what names the build of a presentation version they may edit (`:id`, `?planVersion=`). */
+async function editableDeck(req: PayloadRequest) {
+  const user = staffUser(req.user)
+  if (!user) throw new APIError('Sign in to edit presentations.', 401)
+  const id = relId(req.routeParams?.id)
+  const planVersionId = requestedPlanVersion(req)
+
+  // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
+  // require editing access for its subject-grade. Like Save, it may read the caller's draft base
+  // after an upload replaced it (issue 770).
+  allowDraftBaseRead(req, id)
+  const readable = id
+    ? await req.payload.findByID({
+        collection: 'deck-versions',
+        id,
+        depth: 0,
+        overrideAccess: false,
+        disableErrors: true,
+        req,
+      })
+    : null
+  const deckId = relId(readable?.deck)
+  if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
+  if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
+    throw new APIError('Not allowed', 403)
+  }
+  return { user, named: { deckId, deckVersionId: readable.id, planVersionId } }
+}
+
+/**
+ * What a save is checked with, or null when it is not checked: with no lesson plan version named, a plan
+ * whose Official version lacks this lesson.
+ */
+async function saveCheckInputs(
+  req: PayloadRequest,
+  named: Parameters<typeof readDeckBuildInputs>[1],
+): Promise<BuildInputs | null> {
+  try {
+    return await readDeckBuildInputs(req, named)
+  } catch (error) {
+    if (named.planVersionId === null && error instanceof APIError && error.status === 404) {
+      return null
+    }
+    throw error
+  }
+}
+
+// By presentation version and lesson plan version. Neither changes once saved, and each answer costs a
+// build, so an answer is kept.
+const checkedMinutes = new Map<string, Promise<number | null>>()
+
+/**
+ * The lesson's length the builder checks this version's minutes against, or null when its build stops
+ * before that check (a plan without ARES IDs, a presentation made for another lesson, a length it cannot
+ * read). A save's build then stops there too, with a problem the version already had, so its minutes'
+ * total is not refused. Only a real build knows, so this makes one.
+ */
+function minutesCheckedAgainst(
+  req: PayloadRequest,
+  { version, deck, planId, planVersion }: BuildInputs,
+): Promise<number | null> {
+  const key = `${version.id}:${planVersion.id}`
+  const known = checkedMinutes.get(key)
+  if (known) return known
+  // `readDeckBuildInputs` refuses a presentation without a lesson number.
+  const lessonNumber = deck.lessonNumber!
+  const minutes = (async () => {
+    const { spec } = await storedDeckInputs(req, version.id)
+    const { pptx } = await buildDeckFromSpec(req, { planId, lessonNumber, planVersion, spec })
+    return pptx ? lessonMinutes(deckBuildData(planVersion), lessonNumber) : null
+  })()
+  checkedMinutes.set(key, minutes)
+  // A build that died says nothing about the presentation: the next request tries again.
+  minutes.catch(() => checkedMinutes.delete(key))
+  return minutes
+}
+
+/**
+ * GET /:id/lesson-minutes — the lesson's length a save would check the slides' minutes against, for the
+ * editor's running total (issue 1422). Null when a save would not check the total.
+ */
+export const deckLessonMinutesEndpoint: Endpoint = {
+  path: '/:id/lesson-minutes',
+  method: 'get',
+  handler: async (req) => {
+    const { named } = await editableDeck(req)
+    const inputs = await saveCheckInputs(req, named)
+    const minutes = inputs && (await minutesCheckedAgainst(req, inputs))
+    return json({ minutes }, 200, { 'Cache-Control': 'private, no-store' })
+  },
+}
+
 export const deckSlidePreviewEndpoint: Endpoint = {
   path: '/:id/real-slide',
   method: 'post',
   handler: async (req) => {
-    const user = staffUser(req.user)
-    if (!user) throw new APIError('Sign in to edit presentations.', 401)
-    const id = relId(req.routeParams?.id)
-    const planVersionId = requestedPlanVersion(req)
+    const { user, named } = await editableDeck(req)
+    const inputs = await readDeckBuildInputs(req, named)
     const slide = req.query?.slide === undefined ? null : Number(req.query.slide)
     if (slide !== null && !(Number.isInteger(slide) && slide >= 0)) {
       throw new APIError('Choose a slide.', 400)
     }
-
-    // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
-    // require editing access for its subject-grade. Like Save, it may read the caller's draft base
-    // after an upload replaced it (issue 770).
-    allowDraftBaseRead(req, id)
-    const readable = id
-      ? await req.payload.findByID({
-          collection: 'deck-versions',
-          id,
-          depth: 0,
-          overrideAccess: false,
-          disableErrors: true,
-          req,
-        })
-      : null
-    const deckId = relId(readable?.deck)
-    if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
-    if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
-      throw new APIError('Not allowed', 403)
-    }
-    const inputs = await readDeckBuildInputs(req, {
-      deckId,
-      deckVersionId: readable.id,
-      planVersionId,
-    })
     const edited = (await parsePreviewForm(req)).candidate
 
     // What a save of this form would store: the system fields come from the stored version, and a
@@ -214,7 +284,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
 async function previewSlide(
   req: PayloadRequest,
   user: User,
-  { version, deck, planId, planVersion }: Awaited<ReturnType<typeof readDeckBuildInputs>>,
+  { version, deck, planId, planVersion }: BuildInputs,
   spec: Record<string, unknown>,
   slide: number | null,
   format: 'pdf' | 'json',
@@ -306,13 +376,8 @@ export async function deckSaveFitRefusal(
   const sourceId = relId(source.id)
   if (!deckId || !sourceId) throw new Error('A presentation version names no presentation.')
   const planVersionId = requestedPlanVersion(req)
-  let inputs: Awaited<ReturnType<typeof readDeckBuildInputs>>
-  try {
-    inputs = await readDeckBuildInputs(req, { deckId, deckVersionId: sourceId, planVersionId })
-  } catch (error) {
-    if (planVersionId === null && error instanceof APIError && error.status === 404) return []
-    throw error
-  }
+  const inputs = await saveCheckInputs(req, { deckId, deckVersionId: sourceId, planVersionId })
+  if (!inputs) return []
   const build = (spec: Record<string, unknown>) =>
     buildDeckFromSpec(req, {
       planId: inputs.planId,

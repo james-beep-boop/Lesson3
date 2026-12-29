@@ -97,6 +97,7 @@ import {
   openActiveLinkTarget,
   subscribeToActiveLinkTarget,
 } from '../LinkedTextarea/activeTarget'
+import { checkMinutes, slidesTotal, useLessonMinutes } from '../DeckEditor/minutes'
 import EditJumpNav from './EditJumpNav'
 import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
@@ -413,6 +414,19 @@ export default function LessonControls({
         ? draftWarning(fields, savedDocumentData, collection, draftFieldLabels ?? {})
         : undefined,
     [editing, canEditStructure, modified, savedDocumentData, fields, collection, draftFieldLabels],
+  )
+  // A presentation's minutes the server would refuse, said before the save instead of after it (issue 1422).
+  const lessonLength = useLessonMinutes(
+    isDeck && editing ? id : null,
+    deckContext,
+    isDeck ? slidesTotal(fields) : 0,
+  )
+  const minutesRefusal = useMemo(
+    () =>
+      isDeck && editing && modified
+        ? checkMinutes(fields, savedDocumentData?.spec, lessonLength).refusal
+        : null,
+    [isDeck, editing, modified, fields, savedDocumentData, lessonLength],
   )
   // The title is shared by every version. Use this document's number in the bar and confirmations.
   const semver = typeof savedDocumentData?.semver === 'string' ? savedDocumentData.semver : null
@@ -1018,6 +1032,8 @@ export default function LessonControls({
    */
   const onSaveAsNew = async () => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
+    // A restored draft comes here without the button. The bar already says why.
+    if (minutesRefusal !== null) return
     flushSync(() => {
       for (const update of phaseValidationUpdates(fields)) dispatchFields(update)
     })
@@ -1507,8 +1523,11 @@ export default function LessonControls({
                 buttonStyle="primary"
                 size="small"
                 onClick={() => void onSaveAsNew()}
-                disabled={busy || !modified || combineBlocked}
+                disabled={busy || !modified || combineBlocked || minutesRefusal !== null}
                 tooltip={!saving && !modified ? 'No changes to save' : undefined}
+                extraButtonProps={
+                  minutesRefusal ? { 'aria-describedby': 'minutes-refusal' } : undefined
+                }
               >
                 {saving ? 'Saving…' : 'Save as new version'}
               </Button>
@@ -1734,6 +1753,11 @@ export default function LessonControls({
           )}
         </div>
         {recoveryWarning && indicator}
+        {minutesRefusal && (
+          <span id="minutes-refusal" role="status" className="lesson-controls__msg">
+            {minutesRefusal}
+          </span>
+        )}
         {waitingMessage && shownWaitingMessage === waitingKey && (
           <span role="status" className="lesson-controls__status">
             {waitingMessage}

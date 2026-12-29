@@ -138,6 +138,26 @@ export async function buildDeckWithReport(
   }
 }
 
+// Upstream exports this rule with its builder, so it is run as the builds are: in a process of its own.
+const LESSON_LENGTH =
+  "require('./src/decks/vendor/generators/presentations/build_deck.js').lessonLength(JSON.parse(process.argv[1]))"
+
+/**
+ * The minutes the builder checks a lesson's slides against. It throws when the builder reads no length
+ * from the lesson, which it then refuses to build.
+ */
+export async function lessonMinutes(data: AresDataObject, lessonNumber: number): Promise<number> {
+  const lesson = data.LESSONS.find(
+    (row) => (row as { number?: unknown } | null)?.number === lessonNumber,
+  ) as { lessonId?: unknown; duration?: unknown } | undefined
+  // Only what the rule reads: a whole lesson can be too long for a command line.
+  const read = { number: lessonNumber, lessonId: lesson?.lessonId, duration: lesson?.duration }
+  const { stdout } = await runBuilder('-p', [LESSON_LENGTH, JSON.stringify(read)], process.cwd(), {
+    timeout: 30_000,
+  })
+  return Number(stdout)
+}
+
 /** The report of a build that stopped before the builder wrote a file. */
 const refused = (message: string): DeckBuildReport => ({
   errors: [message],

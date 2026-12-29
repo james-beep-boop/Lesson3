@@ -9,7 +9,7 @@
  */
 import { isObject } from '../ingest/resourceLinks'
 import { escapeRegExp } from '../lib/escapeRegExp'
-import { phases } from './fieldLabels'
+import { minutesTotalRefusal, phases } from './fieldLabels'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
@@ -191,7 +191,7 @@ const RULES: Rule[] = [
   [
     /^slide minutes add up to (\d+), lesson is (\d+) minutes$/,
     ([, sum, lesson]) => ({
-      text: `The slides' minutes add up to ${sum}, but the lesson is ${lesson} minutes. Make them match.`,
+      text: minutesTotalRefusal(sum!, lesson!),
       problem: 'minutes',
     }),
   ],
