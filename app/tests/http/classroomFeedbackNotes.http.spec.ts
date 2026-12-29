@@ -628,6 +628,48 @@ describe('notes with exact version IDs', () => {
     })
     expect(await saved(lessonNote())).toMatchObject({ refVersion: plan.newer, refLesson: 1 })
   })
+
+  it('refuses exact versions created after the note was written', async () => {
+    const writtenAt = daysAgo(2)
+    const futureDeck = await deckVersion(3, new Date().toISOString())
+    const futurePlan = await planVersion(raw.LESSONS, 2, new Date().toISOString())
+    try {
+      expect(
+        await send(
+          exactSlide({
+            presentationVersionId: futureDeck,
+            lessonPlanVersionId: plan.newer,
+            writtenAt,
+          }),
+        ),
+      ).toEqual(gone)
+      expect(
+        await send(
+          exactSlide({
+            presentationVersionId: deck.newer,
+            lessonPlanVersionId: futurePlan,
+            writtenAt,
+          }),
+        ),
+      ).toEqual(gone)
+      expect(await send(lessonNote({ lessonPlanVersionId: futurePlan, writtenAt }))).toEqual(gone)
+      expect(await saved(exactSlide({ writtenAt: AFTER }))).toMatchObject({
+        refDeckVersion: deck.newer,
+        refSlide: 2,
+      })
+      expect(
+        await saved(lessonNote({ lessonPlanVersionId: plan.newer, writtenAt: AFTER })),
+      ).toMatchObject({
+        refVersion: plan.newer,
+        refLesson: 1,
+      })
+    } finally {
+      await deleteVersion('deck-versions', futureDeck)
+      await discardHoldOf(fx.payload, 'deck-versions', futureDeck)
+      await deleteVersion('lesson-bundle-versions', futurePlan)
+      await discardHoldOf(fx.payload, 'lesson-bundle-versions', futurePlan)
+    }
+  })
 })
 
 describe('the version the teacher saw', () => {

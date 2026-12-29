@@ -290,7 +290,7 @@ async function sawResourcesSlide(
 const exactRead = (req: PayloadRequest) =>
   ({ depth: 0, overrideAccess: false, disableErrors: true, req }) as const
 
-async function readExactPlan(req: PayloadRequest, id: number, parentId: number) {
+async function readExactPlan(req: PayloadRequest, id: number, parentId: number, writtenAt: string) {
   const version = await req.payload.findByID({
     collection: 'lesson-bundle-versions',
     id,
@@ -302,10 +302,17 @@ async function readExactPlan(req: PayloadRequest, id: number, parentId: number) 
       lessonPlan: true,
       semver: true,
       replacedAt: true,
+      createdAt: true,
     },
     ...exactRead(req),
   })
-  if (!version || version.replacedAt || relId(version.lessonPlan) !== parentId) throw versionGone()
+  if (
+    !version ||
+    version.replacedAt ||
+    isAfter(version.createdAt, writtenAt) ||
+    relId(version.lessonPlan) !== parentId
+  )
+    throw versionGone()
   return version
 }
 
@@ -316,6 +323,7 @@ async function exactSlideLayout(
   units: Unit[],
   lessonId: string,
   semver: string,
+  writtenAt: string,
   versions: SlideVersions,
 ) {
   if (!units.some(({ lessons }) => lessons.some((lesson) => lesson.lessonId === lessonId))) {
@@ -328,12 +336,13 @@ async function exactSlideLayout(
       deck: true,
       semver: true,
       replacedAt: true,
+      createdAt: true,
       spec: { safety: { rules: true }, slides: { title: true } },
       aids: {},
     },
     ...exactRead(req),
   })
-  if (!shown || shown.replacedAt) throw versionGone()
+  if (!shown || shown.replacedAt || isAfter(shown.createdAt, writtenAt)) throw versionGone()
   const entry = (await readOfficialDecks(req, units, lessonId)).find(
     ({ deck }) => deck.id === relId(shown.deck),
   )
@@ -342,7 +351,7 @@ async function exactSlideLayout(
 
   // The same presentation can be rendered with either plan. Use the lesson and resources from
   // the supplied plan, and check the deck's attachment there too (including legacy number keys).
-  const layout = await readExactPlan(req, versions.plan, entry.unit.plan.id)
+  const layout = await readExactPlan(req, versions.plan, entry.unit.plan.id, writtenAt)
   const deckLesson = deckOnPlanVersion(entry.deck, layout)
   const lesson = layout.lessons?.find(({ number }) => number === deckLesson?.lessonNumber)
   const resources = hasResourcesSlide(layout, lessonId)
@@ -393,7 +402,7 @@ async function aboutSlide(
 ): Promise<NoteAbout> {
   const units = await readUnits(req, lessonId)
   const { refDeckVersion, spec, resources } = versions
-    ? await exactSlideLayout(req, units, lessonId, semver, versions)
+    ? await exactSlideLayout(req, units, lessonId, semver, writtenAt, versions)
     : await legacySlideLayout(req, units, lessonId, semver, writtenAt)
   const own = Array.isArray(spec.slides) ? spec.slides.length : 0
   const refSlide = slide - slidesBeforeOwn(spec, resources)
@@ -419,7 +428,7 @@ async function aboutLesson(
   const unit = units.find(({ lessons }) => lessons.some((each) => each.lessonId === lessonId))
   if (!unit) throw notFound()
   if (versionId !== null) {
-    const version = await readExactPlan(req, versionId, unit.plan.id)
+    const version = await readExactPlan(req, versionId, unit.plan.id, writtenAt)
     if (semver !== null && version.semver !== semver) throw invalid('lessonPlanVersion')
     const lesson = version.lessons?.find((each) => each.lessonId === lessonId)
     if (lesson?.number == null) throw versionGone()
