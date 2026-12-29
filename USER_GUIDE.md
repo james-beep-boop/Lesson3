@@ -761,6 +761,7 @@ The box goes away when all items are ready.
 If you see a problem, read the message and choose **Open school setup** to check again.
 **Teaching materials ready, except …** shows how many items the server could not prepare ahead.
 Teachers can still open those items from **Lessons**. The first opening takes longer.
+Manage checks again every few minutes. The warning goes away when the files are ready.
 When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in

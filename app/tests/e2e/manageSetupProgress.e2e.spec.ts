@@ -24,7 +24,7 @@ test('follows both stages from school setup to Manage on a narrow screen', async
     // Hold the two jobs at known points without running a worker or relying on import timing.
     const waitUntil = new Date(Date.now() + 60 * 60_000).toISOString()
     const startedAt = new Date().toISOString()
-    const preparingVersion = 2_000_000_001
+    const preparingVersion = fx.version.id
     const importJob = await payload.create({
       collection: 'payload-jobs',
       data: { taskSlug: 'setupTeachingMaterials', waitUntil },

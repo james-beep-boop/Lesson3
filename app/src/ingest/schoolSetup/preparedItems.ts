@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-import type { DeckArtKey } from '../../decks/art'
+import { artRowMatches, pickNewestArt, type DeckArtKey } from '../../decks/artMatch'
 import {
   deckArtifactKeys,
   deckBuildInputs,
@@ -15,10 +15,17 @@ import {
   noAssessment,
 } from '../../lib/derivedLessonEffects'
 import { distinctIds, relId } from '../../lib/relId'
+import type { Deck } from '../../payload-types'
 
 const read = { pagination: false, depth: 0, overrideAccess: true, showHiddenFields: true } as const
 // Keep only a batch of full presentation specs in memory, and bound concurrent cache reads.
 const BATCH_SIZE = 32
+const deckAttachment = {
+  lessonPlan: true,
+  lessonNumber: true,
+  lessonKey: true,
+  substrandId: true,
+} as const
 
 async function readPictures(payload: Payload, keys: DeckArtKey[]) {
   if (!keys.length) return []
@@ -28,52 +35,84 @@ async function readPictures(payload: Payload, keys: DeckArtKey[]) {
       kind: { equals: 'deck-art' },
       lessonPlan: { in: [...new Set(keys.map(({ lessonPlan }) => lessonPlan))] },
       title: { in: [...new Set(keys.map(({ artId }) => artId))] },
-      lessonNumber: { exists: true },
     },
     select: { lessonPlan: true, lessonKey: true, lessonNumber: true, title: true },
-    sort: '-id',
     ...read,
   })
   return docs
 }
 
-/** Check the files teachers would open, without rendering anything. */
-export async function countNotPreparedItems(
-  payload: Payload,
-  planIds: number[],
-  deckIds: number[],
-) {
-  if (!planIds.length && !deckIds.length) return 0
-  const { docs: plans } = deckIds.length
-    ? await payload.find({
-        collection: 'lesson-plans',
-        where: { officialVersion: { exists: true } },
-        select: { officialVersion: true },
-        ...read,
-      })
-    : { docs: [] }
+async function readPlanInputs(payload: Payload, planIds?: number[]) {
+  const { docs: plans } = await payload.find({
+    collection: 'lesson-plans',
+    where: { officialVersion: planIds ? { in: planIds } : { exists: true } },
+    select: { officialVersion: true },
+    ...read,
+  })
   const officialByPlan = new Map(
     plans.map(({ id, officialVersion }) => [id, relId(officialVersion)]),
   )
-  const { docs: planVersions } = await payload.find({
-    collection: 'lesson-bundle-versions',
-    where: { id: { in: [...new Set([...planIds, ...distinctIds([...officialByPlan.values()])])] } },
-    select: {
-      meta: { unitId: true, documents: true, substrand_id: true },
-      ...lessonAttachmentSelect,
-      ...noAssessment,
-    },
-    ...read,
-  })
+  const officialIds = distinctIds([...officialByPlan.values()])
+  const { docs: planVersions } = officialIds.length
+    ? await payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { id: { in: officialIds } },
+        select: {
+          meta: { unitId: true, documents: true, substrand_id: true },
+          ...lessonAttachmentSelect,
+          ...noAssessment,
+        },
+        ...read,
+      })
+    : { docs: [] }
   const planByVersion = new Map(planVersions.map((version) => [version.id, version]))
+  const attached = (deck: Pick<Deck, keyof typeof deckAttachment>) => {
+    const planId = relId(deck.lessonPlan)
+    if (planId == null) return null
+    const planVersion = planByVersion.get(officialByPlan.get(planId) ?? 0)
+    const shown = planVersion && deckOnPlanVersion(deck, planVersion)
+    return planVersion && shown ? { planId, planVersion, lessonNumber: shown.lessonNumber } : null
+  }
+  return { officialIds, planByVersion, attached }
+}
 
+/** Official materials staff can open from Lessons, including ones already on a seeded server. */
+export async function readPreparationTargets(payload: Payload) {
+  const [{ officialIds, attached }, { docs: decks }] = await Promise.all([
+    readPlanInputs(payload),
+    payload.find({
+      collection: 'decks',
+      where: { officialVersion: { exists: true } },
+      select: { officialVersion: true, ...deckAttachment },
+      ...read,
+    }),
+  ])
+  return {
+    plans: officialIds,
+    decks: distinctIds(
+      decks.filter((deck) => attached(deck)).map((deck) => relId(deck.officialVersion)),
+    ),
+  }
+}
+
+/** Check the files teachers would open, without rendering anything. */
+export async function checkPreparedItems(payload: Payload, planIds: number[], deckIds: number[]) {
+  if (!planIds.length && !deckIds.length) return { total: 0, notPreparedCount: 0 }
+  const { planByVersion, attached } = await readPlanInputs(
+    payload,
+    deckIds.length ? undefined : planIds,
+  )
+  // The saved targets describe what setup queued. Only versions still Official count as missing.
+  const plans = planIds
+    .map((id) => planByVersion.get(id))
+    .filter((version) => version !== undefined)
+
+  let total = plans.length
   let prepared = 0
-  for (let i = 0; i < planIds.length; i += BATCH_SIZE) {
+  for (let i = 0; i < plans.length; i += BATCH_SIZE) {
     const results = await Promise.all(
-      planIds.slice(i, i + BATCH_SIZE).map(async (id) => {
-        const version = planByVersion.get(id)
-        if (!version) return false
-        const scope = versionScope(id, version.meta)
+      plans.slice(i, i + BATCH_SIZE).map(async (version) => {
+        const scope = versionScope(version.id, version.meta)
         const formats = await Promise.all([
           isExportReady({ scope, kind: 'docx' }),
           isExportReady({ scope, kind: 'pdf' }),
@@ -95,25 +134,26 @@ export async function countNotPreparedItems(
     const { docs: decks } = await payload.find({
       collection: 'decks',
       where: { id: { in: distinctIds(versions.map(({ deck }) => relId(deck))) } },
-      select: { lessonPlan: true, lessonNumber: true, lessonKey: true, substrandId: true },
+      select: { officialVersion: true, ...deckAttachment },
       ...read,
     })
     const deckById = new Map(decks.map((deck) => [deck.id, deck]))
     const items = versions.flatMap((version) => {
       const deck = deckById.get(relId(version.deck) ?? 0)
-      const planId = relId(deck?.lessonPlan)
-      const planVersion = planByVersion.get(officialByPlan.get(planId ?? 0) ?? 0)
-      const shown = deck && planVersion && deckOnPlanVersion(deck, planVersion)
-      if (planId == null || !planVersion || !shown) return []
+      if (!deck || relId(deck.officialVersion) !== version.id) return []
+      const attachment = attached(deck)
+      if (!attachment) return []
+      total++
+      const { planId, planVersion, lessonNumber } = attachment
       try {
         const { spec } = deckBuildInputs({ payload }, version)
         return [
           {
             versionId: version.id,
             planVersionId: planVersion.id,
-            lessonNumber: shown.lessonNumber,
+            lessonNumber,
             documents: spec.documents,
-            pictureKeys: deckPictureKeys(planId, shown.lessonNumber, spec, planVersion),
+            pictureKeys: deckPictureKeys(planId, lessonNumber, spec, planVersion),
           },
         ]
       } catch (err) {
@@ -132,17 +172,15 @@ export async function countNotPreparedItems(
       items.map(async ({ pictureKeys, ...inputs }) => {
         const { pptxKey, pdfKey } = deckArtifactKeys({
           ...inputs,
-          // Same match and newest-first order as findDeckArt. A keyed picture follows its
-          // lesson when renumbered. A picture with no key uses the lesson number.
           pictures: pictureKeys.map((key) => ({
             file:
-              pictures.find(
-                (picture) =>
-                  relId(picture.lessonPlan) === key.lessonPlan &&
-                  picture.title === key.artId &&
-                  (picture.lessonKey == null
-                    ? picture.lessonNumber === key.lessonNumber
-                    : key.lessonKeys?.includes(picture.lessonKey)),
+              pickNewestArt(
+                pictures.filter(
+                  (picture) =>
+                    relId(picture.lessonPlan) === key.lessonPlan &&
+                    picture.title === key.artId &&
+                    artRowMatches(picture, key),
+                ),
               ) ?? null,
           })),
         })
@@ -152,5 +190,5 @@ export async function countNotPreparedItems(
     )
     prepared += results.filter(Boolean).length
   }
-  return planIds.length + deckIds.length - prepared
+  return { total, notPreparedCount: total - prepared }
 }

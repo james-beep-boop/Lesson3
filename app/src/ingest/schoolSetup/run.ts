@@ -4,13 +4,13 @@ import { APIError, type PayloadRequest } from 'payload'
 import { reassertSiteAdmin } from '../../endpoints/respond'
 import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
 import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
-import { distinctIds, relId } from '../../lib/relId'
 import { commitAresUpload, staleUpload } from '../aresUpload/commit'
 import type { CleanupWarning } from '../aresUpload/types'
 import { sendReleaseMessages } from '../releaseMessages'
 import { reviewTeachingMaterials } from './review'
 import { chooseSources, incomingSources, readSetupZip, type SetupSource } from './sources'
 import { preparationJobs, type SetupPreparation } from './preparation'
+import { readPreparationTargets } from './preparedItems'
 
 export const SETUP_MATERIALS_TASK = 'setupTeachingMaterials' as const
 
@@ -33,7 +33,7 @@ export function setupZip(ticket: string) {
   return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
 }
 
-/** After the import has committed: queue the exports of every Official and return what to wait for. */
+/** After the import has committed, queue the exports staff can open and return what to wait for. */
 export async function prepareSetupFiles(
   req: PayloadRequest,
   startedAt: string,
@@ -43,30 +43,20 @@ export async function prepareSetupFiles(
   const preparation: SetupPreparation = { plans: [], decks: [], startedAt }
   if (cleanupWarnings.length) preparation.cleanupWarnings = cleanupWarnings
   try {
-    // Seeded schools can already hold Official materials whose exports have not been built.
-    const read = {
-      where: { officialVersion: { exists: true } },
-      select: { officialVersion: true },
-      pagination: false,
-      depth: 0,
-    } as const
-    const [plans, decks] = await Promise.all([
-      req.payload.find({ collection: 'lesson-plans', ...read }),
-      req.payload.find({ collection: 'decks', ...read }),
-    ])
-    preparation.plans = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
-    preparation.decks = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
+    Object.assign(preparation, await readPreparationTargets(req.payload))
     await setup?.save({ ...preparation, queueing: true })
-    for (const id of preparation.plans) await prewarmVersionArtifacts(req, id, setup?.jobId)
-    await prewarmDeckArtifacts(req.payload, {
-      versions: preparation.decks,
-      setupMaterialsJobId: setup?.jobId,
-    })
-    preparation.jobIds = (await preparationJobs(req.payload, preparation)).map(({ id }) => id)
   } catch (err) {
-    preparation.queueFailed = true
-    req.payload.logger.error({ err }, 'Could not prepare files after school setup')
+    preparation.startupFailed = true
+    req.payload.logger.error({ err }, 'Could not start preparing files after school setup')
+    return preparation
   }
+  for (const id of preparation.plans) await prewarmVersionArtifacts(req, id, setup?.jobId)
+  await prewarmDeckArtifacts(req.payload, {
+    versions: preparation.decks,
+    setupMaterialsJobId: setup?.jobId,
+  })
+  const jobs = await preparationJobs(req.payload, preparation)
+  if (jobs) preparation.jobIds = jobs.map(({ id }) => id)
   return preparation
 }
 

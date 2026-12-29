@@ -7,7 +7,7 @@ import {
   SetupMaterialsProgress,
 } from '@/components/Manage/SetupMaterialsProgress'
 import type { SetupProgress } from '@/ingest/schoolSetup/status'
-import { teachingMaterialsProgress } from '@/lib/setupProgress'
+import { SETUP_RECHECK_MS, teachingMaterialsProgress } from '@/lib/setupProgress'
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: string }) => (
@@ -109,6 +109,40 @@ it('shows each stage and removes the panel when the files are ready', async () =
   await tick()
   expect(fetchStatus).toHaveBeenCalledTimes(2)
 })
+
+it('shows an indeterminate bar while another request checks the prepared items', async () => {
+  const checking = { ...preparing, done: undefined, progress: 'Checking prepared items.' }
+  fetchStatus.mockResolvedValueOnce(Response.json(checking))
+  render(<ManageSetupMaterialsProgress initialStatus={preparing} />)
+  await tick()
+  const bar = screen.getByRole('progressbar', { name: stage2 })
+  expect(bar.hasAttribute('value')).toBe(false)
+  expect(bar.getAttribute('aria-valuetext')).toBe(checking.progress)
+})
+
+it.each([
+  ['partlyReady', 'Teaching materials ready, except 5 items'],
+  ['preparationFailed', 'Preparing teaching materials could not start'],
+] as const)(
+  'checks a %s warning again and removes it once the files are ready',
+  async (state, heading) => {
+    const warning = {
+      ...preparing,
+      state,
+      notPreparedCount: 5,
+      capacitySkipped: false,
+    } satisfies SetupProgress
+    fetchStatus.mockResolvedValueOnce(Response.json({ ...base, state: 'ready' }))
+    render(<ManageSetupMaterialsProgress initialStatus={warning} />)
+    expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+    await tick(SETUP_RECHECK_MS - 1)
+    expect(fetchStatus).not.toHaveBeenCalled()
+    await tick(1)
+    expect(screen.queryByRole('heading')).toBeNull()
+    await tick(SETUP_RECHECK_MS)
+    expect(fetchStatus).toHaveBeenCalledTimes(1)
+  },
+)
 
 it.each([
   [importing, 'importFailed', 'The import did not finish. Check the ZIPs and try again.'],
