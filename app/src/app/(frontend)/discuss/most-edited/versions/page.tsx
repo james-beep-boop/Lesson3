@@ -26,7 +26,7 @@ interface Props {
 }
 
 export async function generateMetadata({ searchParams }: Props) {
-  return { title: titleOf(editedItem(await searchParams)?.section.noun ?? 'part') }
+  return { title: titleOf(editedItem(await searchParams)?.section.noun ?? 'section') }
 }
 
 /**

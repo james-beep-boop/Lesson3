@@ -19,11 +19,13 @@
  * links). It cannot sit between the summary and the lesson: that is inside the `<details>`, which
  * hides it while the lesson is closed.
  */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
 import CurationApprovalLabel from '@/components/CurationApprovalLabel'
+import { choiceLabels } from '@/components/CombineVersions/choiceLabels'
+import VersionHistory, { type HistoryVersion } from '@/components/LessonControls/VersionHistory'
 import NewerOfficialPresentationNotice from '@/components/NewerOfficialPresentationNotice'
 import type { PresentationVersionSummary } from '@/lib/personalFavorites'
 import { downloadDirect } from '@/components/exportClient'
@@ -61,6 +63,8 @@ export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   /** The lesson plan version this presentation's files are made with, when not the one on screen: an
    *  emailed link names the version its file was made with (issue 654). */
   planVersionId?: number | null
+  /** Its saved versions, as the Version history dialog lists them, and which one is Official. */
+  history?: { versions: HistoryVersion[]; officialId: number | null }
 }
 
 /** A small slide on a stand, shared by the presentation controls and lesson row marker. */
@@ -219,6 +223,9 @@ export default function PresentationMenu({
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   // Keep pending downloads busy even if the teacher closes and reopens the panel.
   const [preparing, setPreparing] = useState<Record<string, boolean>>({})
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const { history } = deck
+  const historyLabels = useMemo(() => choiceLabels(history?.versions ?? [], 'Version '), [history])
   const { id, lessonNumber, madeForTitle, semver, favorite } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
@@ -229,6 +236,8 @@ export default function PresentationMenu({
   const showEmail = smtpEnabled && showsAction(mode, 'emailDocuments')
   const showMessage = officialId != null
   const showForum = showMessage && canDiscuss
+  // The same item and dialog as the presentation viewer's More menu.
+  const showHistory = officialId != null && (history?.versions.length ?? 0) > 0
   const download = async (format: DownloadFormat, favoriteVersion?: number) => {
     const { extension } = DOWNLOADS[format]
     const key = favoriteVersion == null ? format : `${favoriteVersion}:${format}`
@@ -390,6 +399,20 @@ export default function PresentationMenu({
               </Link>
             </MenuGroup>
           )}
+          {showHistory && (
+            <MenuGroup>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setOpen(false)
+                  setHistoryOpen(true)
+                }}
+              >
+                Version history
+              </button>
+            </MenuGroup>
+          )}
           <MenuGroup label="Download">
             <MenuFormatRow label="Presentation">
               <PresentationDownload format="pdf" preparing={preparing.pdf} download={download} />
@@ -451,6 +474,23 @@ export default function PresentationMenu({
             </>
           }
           onClose={() => setEmailFormat(null)}
+        />
+      )}
+      {historyOpen && history && officialId != null && (
+        <VersionHistory
+          versions={history.versions}
+          labels={historyLabels}
+          currentId={officialId}
+          officialId={history.officialId}
+          href={(versionId) =>
+            editVersionHref({
+              collection: deckSeries.versions,
+              versionId,
+              edit: false,
+              planVersion: filesPlanVersionId,
+            })
+          }
+          onClose={() => setHistoryOpen(false)}
         />
       )}
     </span>

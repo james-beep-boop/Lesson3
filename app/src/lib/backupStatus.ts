@@ -68,7 +68,7 @@ export interface BackupStatus {
   recentRoutineSuccessAt: string | null
   /** True when backups go to a mounted drive, which changes the action line a failure needs. */
   removable: boolean
-  /** Shown under "Technical details (for the server operator)", in Kenya time. */
+  /** Shown under "Technical details (for the technician)", in Kenya time. */
   technical: { label: string; value: string }[]
 }
 
@@ -705,7 +705,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
               "Connect the school's backup drive and run the backup. Then take the drive away " +
                 'from the server.',
             ]
-          : ['The server operator can see the reason under Technical details below.'],
+          : ['The technician can see the reason under Technical details below.'],
     })
   } else if (last) {
     statements.push({

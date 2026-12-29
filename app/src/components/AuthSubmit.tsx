@@ -66,7 +66,13 @@ export default function AuthSubmit({
       <legend>{prompt}</legend>
       <div className="auth-destinations__buttons">
         {/* Keep the default Enter submitter rendered for WebKit, with native validation. */}
-        <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
+        <button
+          type="submit"
+          className="visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          aria-label={label}
+        />
         {DESTINATIONS.map(({ value, label, className }) => (
           <button
             key={value}

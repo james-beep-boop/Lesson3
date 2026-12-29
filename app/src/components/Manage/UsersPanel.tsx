@@ -12,7 +12,7 @@ import { atOrigin } from '../../lib/emailLinkBase'
 // confirmations below are the same class of decision as the Editing-access widget's, which sits on
 // this very page and was identifying the same accounts a different way.
 import { plural } from '../../lib/plural'
-import { personLabel, type WidgetUser } from '../../lib/widgetUser'
+import { personLabel, personLabelWith, type WidgetUser } from '../../lib/widgetUser'
 import {
   USER_SEARCH_MAX_QUERY_LENGTH,
   USER_SEARCH_TYPES,
@@ -357,7 +357,7 @@ function UserRow({
 
         <section
           className="lp-users__account"
-          aria-label={`Account actions for ${personLabel(user)}`}
+          aria-label={`Account actions for ${personLabelWith(user, ' · ')}`}
         >
           <h3>Account</h3>
           <div className="lp-users__actions">

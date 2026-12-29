@@ -257,6 +257,27 @@ describe('Presentation menu on a lesson row', () => {
     expect(compare.getAttribute('href')).toBe('/decks/101/compare')
   })
 
+  it('offers Version history, which opens the viewer’s dialog and closes the menu', () => {
+    const versions = [
+      { id: 202, semver: '1.0.2', createdAt: '2026-12-20T08:00:00.000Z', savedBy: 'Ada Mwangi' },
+      { id: 201, semver: '1.0.1', createdAt: '2026-12-10T08:00:00.000Z', savedBy: 'Alan Otieno' },
+    ]
+    renderRow({ canEdit: true, deck: { ...deck, history: { versions, officialId: 202 } } })
+    fireEvent.click(within(openMenu()).getByRole('button', { name: 'Version history' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Version history' })
+    expect(dialog.textContent).toContain('Version 1.0.2 (viewing) · Official')
+    expect(within(dialog).getByRole('link', { name: 'Version 1.0.1' }).getAttribute('href')).toBe(
+      '/admin/collections/deck-versions/201?planVersion=7',
+    )
+    expect(screen.queryByRole('button', { name: 'Version history' })).toBeNull()
+  })
+
+  it('leaves Version history out when the presentation has no saved version to list', () => {
+    renderRow({ canEdit: true, deck: { ...deck, history: { versions: [], officialId: 202 } } })
+    expect(within(openMenu()).queryByRole('button', { name: 'Version history' })).toBeNull()
+  })
+
   it('has no DISCUSS label when the group is empty', () => {
     renderRow({ deck: { ...deck, officialVersion: null } })
     const panel = openMenu()

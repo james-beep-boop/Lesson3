@@ -255,7 +255,7 @@ export default buildConfig({
     // with the same tab icon the App uses (see app/siteIcons.ts). (The login-page Logo graphic is
     // gone — /admin/login now redirects to the single frontend login, so it was never seen.)
     meta: {
-      titleSuffix: ` — ${PRODUCT_NAME}`,
+      titleSuffix: ` · ${PRODUCT_NAME}`,
       icons: SITE_ICONS,
       // Payload's default is already 'noindex, nofollow'; this lets SEARCH_ENGINE_INDEXING=1 drop it
       // (issue 873). The config module runs when the server starts, so it reads the runtime env.

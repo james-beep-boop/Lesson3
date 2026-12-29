@@ -29,7 +29,7 @@ interface FeaturesSnapshot {
 
 type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]
 const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
-  combineVersions: 'Combine versions in the editor’s More menu',
+  combineVersions: 'Combine versions of a lesson plan, in its More menu',
   showDetails: 'Show details in the editor’s More menu',
   emailDocuments: 'Email in the Share and Presentation menus when email is set up',
 }

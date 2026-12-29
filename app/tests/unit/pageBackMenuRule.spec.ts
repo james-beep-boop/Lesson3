@@ -21,8 +21,9 @@ describe('page-level Back follows the menu-page rule', () => {
   })
 
   it('puts Back in the Setup and Most edited versions headers', () => {
+    // The summary (step 5) has its own Go to Manage button instead, so the link is in the steps before it.
     expect(route('setup/SetupSteps.tsx')).toContain(
-      'actions={<PageBackLink href="/manage" label="Back to Manage" />}',
+      '<PageBackLink href="/manage" label="Back to Manage" />',
     )
     expect(route('discuss/most-edited/versions/page.tsx')).toContain(
       'actions={<PageBackLink href={MOST_EDITED_PATH} label="Back to Most edited" />}',

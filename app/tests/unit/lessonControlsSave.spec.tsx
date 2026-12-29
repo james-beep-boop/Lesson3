@@ -780,7 +780,7 @@ describe("a presentation's version history", () => {
     ])
   })
 
-  it('is not offered while editing, or for a lesson plan', () => {
+  it('is offered while editing a presentation, and not for a lesson plan', () => {
     const versions = [{ id: 1, semver: '1.0.0' }]
     const offered = () => {
       const more = screen.queryByRole('button', { name: 'More ▾' })
@@ -788,7 +788,7 @@ describe("a presentation's version history", () => {
       return screen.queryByRole('button', { name: 'Version history' }) !== null
     }
     render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
-    expect(offered()).toBe(false)
+    expect(offered()).toBe(true)
     cleanup()
     mocks.search = ''
     render(<LessonControls versions={versions} />)
