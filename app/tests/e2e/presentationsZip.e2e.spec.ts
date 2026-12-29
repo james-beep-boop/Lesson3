@@ -314,8 +314,10 @@ test('both menus group formats at 1280px and keep the email formats at 390px', a
     ] as const) {
       await page.getByRole('button', { name: trigger, exact: true }).click()
       await expect(menu.locator('.share-menu__group-label')).toHaveText(['DOWNLOAD', 'DISCUSS'])
-      // The presentation menu adds its unlabelled favorite group between Download and Discuss.
-      await expect(menu.locator('.share-menu__group')).toHaveCount(trigger === 'Share ▾' ? 2 : 4)
+      // The presentation menu adds two unlabelled groups: Compare (the deck has two versions by now,
+      // from the test above, so Compare shows), and the favorite group between Download and Discuss.
+      // With Edit presentation, that makes 5 groups.
+      await expect(menu.locator('.share-menu__group')).toHaveCount(trigger === 'Share ▾' ? 2 : 5)
       await expect(menu.getByRole('group', { name: 'Discuss' })).toHaveCSS(
         'border-top-width',
         '1px',
