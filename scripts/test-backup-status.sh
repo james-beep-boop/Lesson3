@@ -331,6 +331,10 @@ case "\${*: -1}" in
   /dev/test-layers) layers="\$(cat "$SANDBOX/layers")" ;;
   *) exit 32 ;;
 esac
+if [[ "\$*" == *UUID* ]]; then
+  if [[ "\${*: -1}" == /dev/test-usb ]]; then cat "$SANDBOX/usb-uuid"; else echo 87654321-4321-4321-4321-cba987654321; fi
+  exit
+fi
 if [[ "\$*" == *KNAME* ]]; then printf '%s\n' "\$layers"; else cut -d' ' -f2- <<<"\$layers"; fi
 EOF
   sys_disk sdb pci0000:00/usb1/sdb
@@ -2803,6 +2807,7 @@ check "hourly, with an off-site copy due: Navigator's file reaches the disk and 
 prepare_move() {
   prepare_case
   USB="$SANDBOX/usb/lesson3-backups"; DISK="$SANDBOX/disk"; TODAY="$(/usr/bin/date +%F)"
+  echo 12345678-1234-1234-1234-123456789abc >"$SANDBOX/usb-uuid"
   mkdir -p "$USB" "$DISK"
   # Matched against the new name of a rename: FAIL_RENAME stops there, CUT_AFTER does it and then kills the
   # script at once, like a power cut. FAIL_FIND makes the folder unreadable.
@@ -2832,7 +2837,7 @@ old_place() { # folder — another installation's backups, with a hidden file, a
   printf 'kept too' >"$1/a name with "$'\n'"a line break"
 }
 usb_place() { old_place "$USB"; : >"$USB/.lesson3-backup-volume"; }
-OUR_KEY=$'-----BEGIN AGE ENCRYPTED FILE-----\nthis school key'
+OUR_KEY=$'-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiAxOApzYWx0Cm5vbmNlCmNpcGhlcnRleHQ=\n=B/bN\n-----END AGE ENCRYPTED FILE-----'
 our_key() { mkdir -p "$DISK"; printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; }
 # Setup has made a password-locked key for the school recipient that run_backup_db configures.
 setup_receipt() {
@@ -2849,11 +2854,15 @@ run_backup_db() { # backup-db.sh arguments
     timeout 60 bash "$BACKUP" "$@" >"$SANDBOX/output" 2>&1
   EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
 }
-code() { printf '%s\n%s\n' "$1" "$2" | sha256sum | cut -d' ' -f1; } # folder installation-id
+code() {
+  if [[ -n "${3-}" ]]; then printf '%s\n%s\n%s\n' "$1" "$2" "$3"
+  else printf '%s\n%s\n' "$1" "$2"; fi | sha256sum | cut -d' ' -f1
+} # folder installation-id [USB volume UUID]
 run_move() { # place [folder] [installation-id] — asks as Manage does after it showed that folder's refusal
   local folder="$DISK"
-  [[ "$1" != usb ]] || folder="$USB"
-  run_backup_db --move-old "$1" "$(code "${2:-$folder}" "${3:-$FOREIGN_ID}")"
+  local volume=''
+  [[ "$1" != usb ]] || { folder="$USB"; volume=12345678-1234-1234-1234-123456789abc; }
+  run_backup_db --move-old "$1" "$(code "${2:-$folder}" "${3:-$FOREIGN_ID}" "$volume")"
 }
 last_reason() { jq -r '.lastAttempt.reason // "none"' "$SANDBOX/repo/out/ops/backup/$1/daily.json"; }
 records_empty() { # places
@@ -2871,7 +2880,13 @@ run_backup_db
 check 'before a move: both places are refused for their marker' 'expected the marker reason on both' \
   "$([[ $EXIT -ne 0 && "$(last_reason disk)" == *'belongs to another installation (its ID'* && "$(last_reason usb)" == *'belongs to another installation (its ID'* ]] && echo 0 || echo 1)"
 # Manage makes its code from this text, as here.
-reason_code="$(last_reason usb | sed -nE 's/^Backup folder (.+) belongs to another installation \(its ID ([0-9a-f-]{36}), .*/\1\n\2/p' | sha256sum | cut -d' ' -f1)"
+reason_code="$(last_reason usb | sed -nE 's/^Backup folder (.+) belongs to another installation \(its ID ([0-9a-f-]{36}), .*USB volume ([0-9a-f-]{8,64})\).*/\1\n\2\n\3/p' | sha256sum | cut -d' ' -f1)"
+before_usb="$(tree "$USB")"
+echo aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa >"$SANDBOX/usb-uuid"
+run_backup_db --move-old usb "$reason_code"
+check 'move, USB: a different drive at the same path is refused' 'expected exit 14 and no change' \
+  "$([[ $EXIT == 14 && "$(tree "$USB")" == "$before_usb" ]] && echo 0 || echo 1)"
+echo 12345678-1234-1234-1234-123456789abc >"$SANDBOX/usb-uuid"
 run_backup_db --move-old usb "$reason_code"
 check 'move, USB: every file is in the dated folder beside it on the same drive' 'expected exit 0 and the same files' \
   "$([[ $EXIT == 0 && "$(tree "$USB-old-$TODAY")" == "$before_usb" && "$(top "$SANDBOX/usb")" == "lesson3-backups lesson3-backups-old-$TODAY" ]] && echo 0 || echo 1)"
@@ -3004,13 +3019,14 @@ check 'move, USB: a disk in the server is not a USB drive' 'expected 16 and no c
   "$([[ $EXIT == 16 && "$(tree "$SANDBOX/usb")" == "$before" ]] && echo 0 || echo 1)"
 
 # The school's locked key. New USB backups are opened with the key beside them, so the other server's may not stay.
-for problem in missing link damaged; do
+for problem in missing link damaged corrupt; do
   for kind in usb disk; do
     prepare_move; usb_place; old_place "$DISK"; setup_receipt; run_backup_db
     rm "$DISK/school-recovery-key.age"
     case "$problem" in
       link) printf '%s' "$OUR_KEY" >"$SANDBOX/key"; ln -s "$SANDBOX/key" "$DISK/school-recovery-key.age" ;;
-      damaged) : >"$DISK/school-recovery-key.age" ;;
+      damaged) printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$DISK/school-recovery-key.age" ;;
+      corrupt) printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; sed -i '2s/./A/100' "$DISK/school-recovery-key.age" ;;
     esac
     before="$(tree "$SANDBOX/usb"; tree "$DISK")"
     run_move "$kind"

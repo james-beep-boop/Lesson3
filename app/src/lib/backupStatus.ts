@@ -33,8 +33,8 @@ type StatementState = 'ok' | 'attention' | 'failed' | 'unknown'
 export type Text = (string | { at: string; dayOnly?: boolean })[]
 
 /**
- * `refusal` stands for the folder and the installation ID that the refusal named. The host makes the same code
- * from what is there now (`refusal_code` in `backup-db.sh`), so this page can never move another drive's backups.
+ * `refusal` stands for the folder and installation ID, plus the USB volume UUID when this is a removable drive.
+ * The host checks the same identity again under its backup lock before moving anything.
  */
 export interface RefusedPlace {
   place: 'disk' | 'usb'
@@ -466,7 +466,7 @@ const STAGE_WORDS: Record<FailureStage, (removable: boolean) => string> = {
  * ID: a damaged marker may be this installation's own, and `backup-db.sh --move-old` leaves it alone too.
  */
 const MARKED_FOR_ANOTHER =
-  /^Backup folder (.+) belongs to another installation \(its ID ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}), /i
+  /^Backup folder (.+) belongs to another installation \(its ID ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}), [^)]*?(?:, USB volume ([0-9a-f-]{8,64}))?\)/i
 
 /** The place a failure's reason refuses for its marker. Never an online place. */
 function refusedPlace(reason: string, settings: BackupSettings): RefusedPlace | undefined {
@@ -474,9 +474,15 @@ function refusedPlace(reason: string, settings: BackupSettings): RefusedPlace | 
   // Not every USB record: an old one can outlive the setting, which may now name an online place.
   if (place !== 'disk' && !(place === 'usb' && isRemovableDestination(destination)))
     return undefined
-  const [, folder, id] = MARKED_FOR_ANOTHER.exec(reason) ?? []
+  const [, folder, id, volume] = MARKED_FOR_ANOTHER.exec(reason) ?? []
   if (!folder || !id) return undefined
-  return { place, refusal: createHash('sha256').update(`${folder}\n${id}\n`).digest('hex') }
+  if (place === 'usb' && !volume) return undefined
+  return {
+    place,
+    refusal: createHash('sha256')
+      .update(`${folder}\n${id}\n${volume ? `${volume.toLowerCase()}\n` : ''}`)
+      .digest('hex'),
+  }
 }
 
 const DISK_CAVEAT =
