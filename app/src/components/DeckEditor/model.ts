@@ -86,7 +86,7 @@ const withoutIcon = (value: unknown, icon: boolean) => {
   return icon ? text.slice(iconPrefix(text).length) : text
 }
 
-const SLIDES = 'slides'
+export const SLIDES = 'slides'
 
 export const slideCount = (fields: FormState, prefix = 'spec'): number =>
   fields[`${prefix}.${SLIDES}`]?.rows?.length ?? 0

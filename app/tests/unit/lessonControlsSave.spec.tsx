@@ -76,6 +76,7 @@ vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
 vi.mock('@/components/EditRecovery/Indicator', () => ({ EditRecoveryIndicator: () => null }))
 vi.mock('@/components/LessonControls/EditJumpNav', () => ({ default: () => null }))
 
+import { storedFormState } from '@/components/DeckEditor/storedFormState'
 import LessonControls from '@/components/LessonControls'
 
 function deferred<T>() {
@@ -206,6 +207,41 @@ describe('save snapshot lifecycle', () => {
     expect(fetcher.mock.calls.find(([url]) => url.includes('save-as-new'))![0]).toBe(
       '/api/deck-versions/1/save-as-new?planVersion=7',
     )
+  })
+
+  it('disables a presentation’s save and says why while its minutes would be refused', async () => {
+    const spec = { slides: [{ minutes: 40 }, { minutes: 40 }] }
+    const edit = (minutes: unknown) => {
+      mocks.fields = storedFormState({ slides: [{ minutes: 40 }, { minutes }] })
+    }
+    mocks.spec = spec
+    edit(40)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(Response.json(url.includes('/lesson-minutes') ? { minutes: 80 } : {})),
+      ),
+    )
+    const controls = <LessonControls collection="deck-versions" deckPlanId={2} />
+    const view = render(controls)
+    await act(async () => {})
+    const save = () =>
+      screen.getByRole('button', { name: 'Save as new version' }) as HTMLButtonElement
+    expect(save().disabled).toBe(false)
+    for (const [minutes, reason] of [
+      [-2, 'Slide 2: Minutes must be a whole number, 0 or more.'],
+      [2.5, 'Slide 2: Minutes must be a whole number, 0 or more.'],
+      [41, "The slides' minutes add up to 81, but the lesson is 80 minutes. Make them match."],
+    ] as const) {
+      edit(minutes)
+      view.rerender(<LessonControls collection="deck-versions" deckPlanId={2} />)
+      expect(save().disabled).toBe(true)
+      expect(screen.getByText(reason)).toBeTruthy()
+    }
+    edit(40)
+    view.rerender(<LessonControls collection="deck-versions" deckPlanId={2} />)
+    expect(save().disabled).toBe(false)
+    expect(screen.queryByText(/add up to/)).toBeNull()
   })
 
   it.each(['lesson-bundle-versions', 'deck-versions'] as const)(

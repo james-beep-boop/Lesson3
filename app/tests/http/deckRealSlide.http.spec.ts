@@ -119,6 +119,19 @@ it('requires sign-in and editing access, and names a missing version', async () 
   expect((await realSlide(official.id, 'editor', official, '?slide=99')).status).toBe(400)
 })
 
+it('gives the lesson’s length to people who may edit the presentation', async () => {
+  const length = (id: number, role?: RoleKey, query = '') =>
+    wire(`deck-versions/${id}/lesson-minutes${query}`, role)
+  expect((await length(official.id)).status).toBe(401)
+  expect((await length(official.id, 'teacher')).status).toBe(403)
+  expect((await length(missing, 'editor')).status).toBe(404)
+  expect((await length(official.id, 'editor', '?planVersion=x')).status).toBe(400)
+  expect((await length(official.id, 'editor', `?planVersion=${missing}`)).status).toBe(404)
+  for (const query of ['', `?planVersion=${planVersionId}`]) {
+    expect(await body(await length(official.id, 'editor', query))).toEqual({ minutes: 40 })
+  }
+})
+
 it('requires sign-in to view a saved slide and hides missing or unreadable versions', async () => {
   const working = await fx.payload.create({
     collection: 'deck-versions',

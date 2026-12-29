@@ -18,6 +18,7 @@ import {
 } from '../decks/storage'
 import { deckReleaseFingerprintField, stampDeckAncestry } from '../decks/versionIdentity'
 import {
+  deckLessonMinutesEndpoint,
   deckSaveFitRefusal,
   deckSlidePreviewEndpoint,
   savedDeckSlidePreviewEndpoint,
@@ -128,6 +129,7 @@ export const DeckVersions: CollectionConfig = {
     curationApprovalEndpoint(deckSeries),
     deckSlidePreviewEndpoint,
     savedDeckSlidePreviewEndpoint,
+    deckLessonMinutesEndpoint,
   ],
   fields: [
     ...curationApprovalFields,

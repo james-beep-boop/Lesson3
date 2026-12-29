@@ -8,6 +8,7 @@
  *     `buildDeckFromSpec`), convert it to PDF and return the one page that shows the chosen entry
  *     (no `slide`: the title slide, for About this lesson), with the builder's errors and warnings in
  *     plain words. Body: multipart `data`, the form's content, as save-as-new takes it.
+ *   - GET /api/deck-versions/:id/lesson-minutes?planVersion=<id> — the lesson's length, for the editor.
  *   - `deckSaveFitRefusal` — save-as-new's check: the same build, no PDF, refusing problems the saved
  *     version did not already have.
  *
@@ -24,8 +25,9 @@ import {
   fitRefusalLines,
   newBuilderErrors,
 } from '../decks/buildMessages'
+import { lessonMinutes } from '../decks'
 import { singlePagePdf } from '../decks/referenceFigures'
-import { buildDeckFromSpec, storedDeckInputs } from '../decks/renderVersion'
+import { buildDeckFromSpec, deckBuildData, storedDeckInputs } from '../decks/renderVersion'
 import { deckFieldSplit, readDeckSpec } from '../decks/storage'
 import { PdfConversionError, pptxToPdf } from '../generator/docxToPdf'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
@@ -144,43 +146,65 @@ export const savedDeckSlidePreviewEndpoint: Endpoint = {
   },
 }
 
+/** The caller, and the build inputs of a presentation version they may edit (`:id`, `?planVersion=`). */
+async function editableDeckInputs(req: PayloadRequest) {
+  const user = staffUser(req.user)
+  if (!user) throw new APIError('Sign in to edit presentations.', 401)
+  const id = relId(req.routeParams?.id)
+  const planVersionId = requestedPlanVersion(req)
+
+  // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
+  // require editing access for its subject-grade. Like Save, it may read the caller's draft base
+  // after an upload replaced it (issue 770).
+  allowDraftBaseRead(req, id)
+  const readable = id
+    ? await req.payload.findByID({
+        collection: 'deck-versions',
+        id,
+        depth: 0,
+        overrideAccess: false,
+        disableErrors: true,
+        req,
+      })
+    : null
+  const deckId = relId(readable?.deck)
+  if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
+  if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
+    throw new APIError('Not allowed', 403)
+  }
+  const inputs = await readDeckBuildInputs(req, {
+    deckId,
+    deckVersionId: readable.id,
+    planVersionId,
+  })
+  return { user, inputs }
+}
+
+/**
+ * GET /:id/lesson-minutes — how long the lesson is, by the builder's own rule, for the editor's running
+ * total (issue 1422). Null when the builder reads no length from the lesson plan.
+ */
+export const deckLessonMinutesEndpoint: Endpoint = {
+  path: '/:id/lesson-minutes',
+  method: 'get',
+  handler: async (req) => {
+    const { inputs } = await editableDeckInputs(req)
+    const { planVersion, deck } = inputs
+    // `readDeckBuildInputs` refuses a presentation without a lesson number.
+    const minutes = await lessonMinutes(deckBuildData(planVersion), deck.lessonNumber!)
+    return json({ minutes }, 200, { 'Cache-Control': 'private, no-store' })
+  },
+}
+
 export const deckSlidePreviewEndpoint: Endpoint = {
   path: '/:id/real-slide',
   method: 'post',
   handler: async (req) => {
-    const user = staffUser(req.user)
-    if (!user) throw new APIError('Sign in to edit presentations.', 401)
-    const id = relId(req.routeParams?.id)
-    const planVersionId = requestedPlanVersion(req)
+    const { user, inputs } = await editableDeckInputs(req)
     const slide = req.query?.slide === undefined ? null : Number(req.query.slide)
     if (slide !== null && !(Number.isInteger(slide) && slide >= 0)) {
       throw new APIError('Choose a slide.', 400)
     }
-
-    // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
-    // require editing access for its subject-grade. Like Save, it may read the caller's draft base
-    // after an upload replaced it (issue 770).
-    allowDraftBaseRead(req, id)
-    const readable = id
-      ? await req.payload.findByID({
-          collection: 'deck-versions',
-          id,
-          depth: 0,
-          overrideAccess: false,
-          disableErrors: true,
-          req,
-        })
-      : null
-    const deckId = relId(readable?.deck)
-    if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
-    if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
-      throw new APIError('Not allowed', 403)
-    }
-    const inputs = await readDeckBuildInputs(req, {
-      deckId,
-      deckVersionId: readable.id,
-      planVersionId,
-    })
     const edited = (await parsePreviewForm(req)).candidate
 
     // What a save of this form would store: the system fields come from the stored version, and a

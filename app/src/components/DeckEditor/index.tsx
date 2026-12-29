@@ -45,6 +45,7 @@ import {
   type DeckTabSection,
   type SlidePreview,
 } from './model'
+import { checkMinutes, useLessonMinutes, type MinutesTotal } from './minutes'
 import SlideDrawing from './SlideDrawing'
 import { usePictures, type Pictures } from './usePictures'
 
@@ -165,11 +166,13 @@ function FieldGroup({
   group,
   sectionHeading,
   lockedForm,
+  total,
 }: {
   group: DeckGroup
   /** The heading already shown above the section, which a group of the same name does not repeat. */
   sectionHeading: string
   lockedForm: boolean
+  total: MinutesTotal | null
 }) {
   const [first] = group.fields
   const heading = groupName(group)
@@ -223,6 +226,12 @@ function FieldGroup({
             )}
           </React.Fragment>
         ))}
+      {total && first!.numeric && (
+        <>
+          <p className="slide-editor__hint">{total.text}</p>
+          {total.message && <p className="slide-editor__error">{total.message}</p>}
+        </>
+      )}
     </div>
   )
 }
@@ -236,11 +245,13 @@ function TabContent({
   sections,
   entry,
   lockedForm,
+  total,
 }: {
   tab: DeckTab
   sections: DeckTabSection[]
   entry: DeckEntry
   lockedForm: boolean
+  total: MinutesTotal | null
 }) {
   if (!sections.length) {
     return <p>There is nothing here for this {entry === 'deck' ? 'lesson' : 'slide'}.</p>
@@ -275,6 +286,7 @@ function TabContent({
               group={group}
               sectionHeading={named ? heading : ''}
               lockedForm={lockedForm}
+              total={total}
             />
           ))
         )}
@@ -288,10 +300,13 @@ function FieldTabs({
   tabs,
   entry,
   lockedForm,
+  total,
 }: {
   tabs: Record<DeckTab, DeckTabSection[]>
   entry: DeckEntry
   lockedForm: boolean
+  /** The slides' minutes against the lesson's, shown under each minutes field. */
+  total: MinutesTotal | null
 }) {
   const [tab, setTab] = useState<DeckTab>('notes')
   const buttons = useRef<Partial<Record<DeckTab, HTMLButtonElement | null>>>({})
@@ -339,7 +354,13 @@ function FieldTabs({
           hidden={tab !== id}
         >
           {tab === id && (
-            <TabContent tab={id} sections={tabs[id]} entry={entry} lockedForm={lockedForm} />
+            <TabContent
+              tab={id}
+              sections={tabs[id]}
+              entry={entry}
+              lockedForm={lockedForm}
+              total={total}
+            />
           )}
         </div>
       ))}
@@ -579,12 +600,13 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const { disabled } = useWatchForm()
   const initializing = useFormInitializing()
   const { user } = useAuth()
-  const { savedDocumentData } = useDocumentInfo()
+  const { id, savedDocumentData } = useDocumentInfo()
   const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
   const planVersion = relId(useSearchParams().get('planVersion'))
   const pictures = usePictures(savedDocumentData?.deck, planVersion)
+  const lessonLength = useLessonMinutes(editor ? id : null, planVersion)
   const lockedForm = readOnly || initializing || disabled || !editor
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
@@ -714,6 +736,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
             tabs={entryTabs(fields, selected, admin, path)}
             entry={selected}
             lockedForm={lockedForm}
+            total={checkMinutes(fields, savedDocumentData?.spec, lessonLength, path).total}
           />
         </div>
       </div>

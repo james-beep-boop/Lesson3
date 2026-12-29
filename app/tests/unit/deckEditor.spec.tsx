@@ -72,12 +72,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Answer the editor's question whether notes for later are on; `rest` answers every other request. */
-const stubFetch = (rest: () => Promise<Response>, forumEnabled = false) =>
+/**
+ * Answer the editor's questions whether notes for later are on and how long the lesson is; `rest`
+ * answers every other request.
+ */
+const stubFetch = (
+  rest: () => Promise<Response>,
+  forumEnabled = false,
+  minutes: number | null = null,
+) =>
   vi.stubGlobal('fetch', (...args: [string, RequestInit]) =>
     args[0] === '/api/discussion-topics/nav-state'
       ? Promise.resolve(Response.json({ forumEnabled }))
-      : (rest as (...args: [string, RequestInit]) => Promise<Response>)(...args),
+      : args[0] === '/api/deck-versions/41/lesson-minutes?planVersion=12'
+        ? Promise.resolve(Response.json({ minutes }))
+        : (rest as (...args: [string, RequestInit]) => Promise<Response>)(...args),
   )
 
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
@@ -735,6 +744,25 @@ it('says in the box why minutes cannot be saved, naming the slide, until they ar
   fireEvent.change(minutes, { target: { value: '0' } })
   expect(screen.queryByText(refusal)).toBeNull()
   expect(minutes.getAttribute('aria-invalid')).toBeNull()
+})
+
+it('shows the slides’ total against the lesson’s length under Minutes, as it is typed', async () => {
+  form.user = administrator
+  stubFetch(async () => Response.json({}), false, 40)
+  editor()
+  await act(async () => {})
+  fireEvent.click(list().getAllByRole('button')[2]!)
+  openTab('Words on the slide')
+  const minutes = screen.getByLabelText('Minutes')
+  expect(screen.getByText('Slides: 40 of 40 minutes')).toBeTruthy()
+  expect(screen.queryByText(/add up to/)).toBeNull()
+  fireEvent.change(minutes, { target: { value: String(spec.slides[1]!.minutes + 1) } })
+  expect(screen.getByText('Slides: 41 of 40 minutes')).toBeTruthy()
+  expect(
+    screen.getByText(
+      "The slides' minutes add up to 41, but the lesson is 40 minutes. Make them match.",
+    ),
+  ).toBeTruthy()
 })
 
 it('says under Minutes that ARES fixes the timer, only on a slide with one', () => {

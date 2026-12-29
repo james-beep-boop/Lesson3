@@ -784,6 +784,90 @@ test('the real slide names a far too long title, and Save as new version refuses
   expect(saved.spec?.slides?.[titled]?.title).toBe('Cells up close')
 })
 
+test('bad minutes and a wrong total disable Save as new version until they are fixed', async ({
+  page,
+}) => {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK} Minutes plan`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(withAresIds(pilotBundle)),
+      title: `${MARK} Minutes plan v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  // Lesson 2 of the pilot plan is 80 minutes. The slides are timed for 40, so slide 1 gets the rest.
+  const deck = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK} Minutes deck`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: planVersion.meta!.substrand_id!,
+      lessonNumber: 2,
+      importFingerprint: 'deck-minutes-test',
+    },
+  })
+  const right = spec.slides[0]!.minutes + 40
+  const version = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec({
+        ...spec,
+        slides: spec.slides.map((slide, index) =>
+          index === 0 ? { ...slide, minutes: right } : slide,
+        ),
+      }) as DeckVersion['spec'],
+    },
+  })
+  await loginAs(page, fx, 'subjectAdmin')
+  await page.goto(
+    `${BASE}/admin/collections/deck-versions/${version.id}?edit=1&planVersion=${planVersion.id}`,
+  )
+  await expect(indicator(page)).toBeVisible()
+  await page
+    .getByRole('navigation', { name: 'Slide list' })
+    .getByRole('button', { name: /^1 · / })
+    .click()
+  await openTab(page, 'Words on the slide')
+  const editor = page.locator('.slide-editor')
+  const reason = page.locator('.lesson-controls').getByRole('status')
+  const save = page.getByRole('button', { name: 'Save as new version' })
+  const minutes = page.locator('#field-spec__slides__0__minutes')
+  await expect(editor.getByText('Slides: 80 of 80 minutes', { exact: true })).toBeVisible()
+
+  for (const bad of ['-2', '2.5']) {
+    await minutes.fill(bad)
+    await expect(save).toBeDisabled()
+    await expect(
+      reason.filter({ hasText: 'Slide 1: Minutes must be a whole number, 0 or more.' }),
+    ).toBeVisible()
+    await minutes.fill(String(right))
+    await expect(save).toBeEnabled()
+  }
+
+  await minutes.fill(String(right + 1))
+  const wrongTotal =
+    "The slides' minutes add up to 81, but the lesson is 80 minutes. Make them match."
+  await expect(editor.getByText('Slides: 81 of 80 minutes', { exact: true })).toBeVisible()
+  await expect(editor.getByText(wrongTotal, { exact: true })).toBeVisible()
+  await expect(reason.filter({ hasText: wrongTotal })).toBeVisible()
+  await expect(save).toBeDisabled()
+
+  await minutes.fill(String(right))
+  await expect(editor.getByText('Slides: 80 of 80 minutes', { exact: true })).toBeVisible()
+  await expect(page.getByText(wrongTotal)).toHaveCount(0)
+  await expect(save).toBeEnabled()
+})
+
 test('long version headings wrap on a laptop and the bar stays usable', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 })
   const title = 'How cells work together to help living things grow and respond to change '
