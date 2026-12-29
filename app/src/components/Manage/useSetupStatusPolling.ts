@@ -8,7 +8,11 @@ import { SETUP_RECHECK_MS } from '@/lib/setupProgress'
 function pollDelay(status: SetupProgress | undefined) {
   if (status?.skipped) return
   if (!status || status.state === 'importing' || status.state === 'preparing') return 3000
-  if (status.state === 'partlyReady' && (status.notPreparedCount ?? 0) > 0) return SETUP_RECHECK_MS
+  if (
+    (status.state === 'partlyReady' || status.state === 'preparationFailed') &&
+    (status.notPreparedCount ?? 0) > 0
+  )
+    return SETUP_RECHECK_MS
 }
 
 export function useSetupStatusPolling(

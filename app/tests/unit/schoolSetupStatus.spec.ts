@@ -359,13 +359,36 @@ it('retries a failed job-list read when files are missing and preparation may st
   expect(await poll()).toMatchObject({ state: 'ready', done: 2, notPreparedCount: 0 })
 })
 
-it('warns when preparation cannot save its targets before queueing', async () => {
+it('warns when preparation cannot save its targets, then clears the warning as files appear', async () => {
   const { req, setPrep, poll, insert } = setupFixture([2])
   const save = vi.fn().mockRejectedValue(new Error('could not save preparation'))
   const prep = await prepareSetupFiles(req, startedAt, [], { jobId: 1, save })
   expect(insert).not.toHaveBeenCalled()
   setPrep(prep)
   expect(await poll()).toMatchObject({ state: 'preparationFailed', notPreparedCount: 2 })
+
+  await cachePlan()
+  expect(await poll()).toMatchObject({ state: 'preparationFailed', notPreparedCount: 2 })
+  const checkedAt = Date.now()
+  vi.spyOn(Date, 'now').mockReturnValue(checkedAt + SETUP_RECHECK_MS + 1000)
+  expect(await poll()).toMatchObject({ state: 'preparationFailed', notPreparedCount: 1 })
+
+  const { pptxKey, pdfKey } = deckArtifactKeys({
+    versionId: 2,
+    planVersionId: 51,
+    lessonNumber: 1,
+    pictures: [],
+  })
+  await putArtifact(pptxKey, Buffer.from('PowerPoint'))
+  await putArtifact(pdfKey, Buffer.from('PDF'))
+  vi.mocked(Date.now).mockReturnValue(checkedAt + 2 * SETUP_RECHECK_MS + 1000)
+  expect(await poll()).toMatchObject({ state: 'ready', notPreparedCount: 0, done: 2 })
+})
+
+it('keeps a startup warning when target discovery failed', async () => {
+  const { setPrep, poll } = setupFixture()
+  setPrep({ plans: [], decks: [], startedAt, startupFailed: true })
+  expect(await poll()).toMatchObject({ state: 'preparationFailed', notPreparedCount: 0 })
 })
 
 it('uses a verified ready result for an older record marked with a queue failure', async () => {

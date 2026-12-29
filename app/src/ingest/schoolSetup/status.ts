@@ -9,11 +9,10 @@ import { newestMaterialsDate } from './installed'
 import { checkPreparedItems } from './preparedItems'
 import { hasPreparation, preparationJobs, type SetupPreparation } from './preparation'
 
-function needsCacheCheck({ completion, startupFailed }: SetupPreparation) {
+function needsCacheCheck({ completion }: SetupPreparation) {
   return (
     !completion ||
-    (!startupFailed &&
-      (completion.notPreparedCount ?? 0) > 0 &&
+    ((completion.notPreparedCount ?? 0) > 0 &&
       Date.now() - Date.parse(completion.at) >= SETUP_RECHECK_MS)
   )
 }
@@ -106,9 +105,11 @@ async function preparationProgress(
 
   const total = completion.total ?? targetCount
   const { notPreparedCount } = completion
-  // A record left at queueing can already have jobs or files. Only an explicit startup
-  // failure or a legacy failure before target discovery gives a definite startup warning.
-  const startupFailed = checked.startupFailed || (checked.queueFailed && targetCount === 0)
+  // Known targets can become ready through normal use even if setup never queued them.
+  const startupFailed =
+    targetCount === 0
+      ? checked.startupFailed || checked.queueFailed
+      : checked.startupFailed && notPreparedCount !== 0
   const state = startupFailed
     ? 'preparationFailed'
     : notPreparedCount === undefined

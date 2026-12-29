@@ -120,25 +120,29 @@ it('shows an indeterminate bar while another request checks the prepared items',
   expect(bar.getAttribute('aria-valuetext')).toBe(checking.progress)
 })
 
-it('checks a partly-ready warning again and removes it once the files are ready', async () => {
-  const partlyReady = {
-    ...preparing,
-    state: 'partlyReady',
-    notPreparedCount: 5,
-    capacitySkipped: false,
-  } satisfies SetupProgress
-  fetchStatus.mockResolvedValueOnce(Response.json({ ...base, state: 'ready' }))
-  render(<ManageSetupMaterialsProgress initialStatus={partlyReady} />)
-  expect(
-    screen.getByRole('heading', { name: 'Teaching materials ready, except 5 items' }),
-  ).toBeTruthy()
-  await tick(SETUP_RECHECK_MS - 1)
-  expect(fetchStatus).not.toHaveBeenCalled()
-  await tick(1)
-  expect(screen.queryByRole('heading')).toBeNull()
-  await tick(SETUP_RECHECK_MS)
-  expect(fetchStatus).toHaveBeenCalledTimes(1)
-})
+it.each([
+  ['partlyReady', 'Teaching materials ready, except 5 items'],
+  ['preparationFailed', 'Preparing teaching materials could not start'],
+] as const)(
+  'checks a %s warning again and removes it once the files are ready',
+  async (state, heading) => {
+    const warning = {
+      ...preparing,
+      state,
+      notPreparedCount: 5,
+      capacitySkipped: false,
+    } satisfies SetupProgress
+    fetchStatus.mockResolvedValueOnce(Response.json({ ...base, state: 'ready' }))
+    render(<ManageSetupMaterialsProgress initialStatus={warning} />)
+    expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+    await tick(SETUP_RECHECK_MS - 1)
+    expect(fetchStatus).not.toHaveBeenCalled()
+    await tick(1)
+    expect(screen.queryByRole('heading')).toBeNull()
+    await tick(SETUP_RECHECK_MS)
+    expect(fetchStatus).toHaveBeenCalledTimes(1)
+  },
+)
 
 it.each([
   [importing, 'importFailed', 'The import did not finish. Check the ZIPs and try again.'],
