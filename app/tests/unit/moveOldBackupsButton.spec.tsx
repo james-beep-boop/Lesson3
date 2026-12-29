@@ -16,6 +16,9 @@ const reason = (its: string, folder = '/var/lib/lesson3-backups') =>
 const foreign = reason(
   "its ID 22222222-2222-2222-2222-222222222222, this site's 11111111-1111-1111-1111-111111111111",
 )
+const foreignUsb = reason(
+  "its ID 22222222-2222-2222-2222-222222222222, this site's 11111111-1111-1111-1111-111111111111, USB volume 12345678-1234-1234-1234-123456789abc",
+)
 // printf '%s\n%s\n' FOLDER ID | sha256sum, as refusal_code in backup-db.sh does.
 const refusal = '7ae4260a192cc60194d68d51787b4eb9a762d04376ef002919cb043ce24f5253'
 const now = new Date('2026-12-28T10:00:00Z')
@@ -56,10 +59,18 @@ describe('which refusal gets the button', () => {
     // Made from the folder the refusal named, not from the setting, which may have changed since.
     expect(place(foreign, 'disk', '/srv/other')).toEqual({ place: 'disk', refusal })
     const usb = '/media/school/KEY/lesson3-backups'
-    expect(place(foreign.replace('/var/lib/lesson3-backups', usb), 'usb', usb)).toEqual({
+    expect(place(foreignUsb.replace('/var/lib/lesson3-backups', usb), 'usb', usb)).toEqual({
       place: 'usb',
-      refusal: '81ec65ca43c0d78f41caa62c709671c2bb7c104dab24c8aef8d4e7f64c073bbe',
+      refusal: '92fff2505b12918f00efc50fc2194da760e443c60a44971efdec7a31d3ad451c',
     })
+    expect(place(foreign.replace('/var/lib/lesson3-backups', usb), 'usb', usb)).toBeUndefined()
+    const otherUsb = foreignUsb.replace(
+      '12345678-1234-1234-1234-123456789abc',
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    )
+    expect(place(otherUsb.replace('/var/lib/lesson3-backups', usb), 'usb', usb)?.refusal).not.toBe(
+      place(foreignUsb.replace('/var/lib/lesson3-backups', usb), 'usb', usb)?.refusal,
+    )
     // Another server's drive at the same path is another refusal.
     const other = place(foreign.replaceAll('22222222', '33333333'))
     expect(other).toMatchObject({ place: 'disk' })
