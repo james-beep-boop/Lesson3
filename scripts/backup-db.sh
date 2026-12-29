@@ -925,15 +925,28 @@ copy_checked() { # from to
 
 # Check the school's locked key before moving its backups or clearing the refusal.
 locked_key() {
-  local decoded="$TMP/checked-school-key.age" header
+  local decoded="$TMP/checked-school-key.age" header checksum
   [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" -ge 100 && "$(stat -c %s -- "$1")" -le 8192 ]] || return 1
   # Age's armor base64-encodes its binary header. Decode the complete body and inspect that header before preserving
   # the school's recovery key. Checking only the armor opening line lets a truncated key pass and makes future
   # school backups unrecoverable.
   [[ "$(head -n1 -- "$1")" == '-----BEGIN AGE ENCRYPTED FILE-----' &&
      "$(tail -n1 -- "$1")" == '-----END AGE ENCRYPTED FILE-----' ]] || return 1
-  grep -aq '^=[A-Za-z0-9+/]\{4\}$' "$1" || return 1
+  checksum="$(grep -a '^=[A-Za-z0-9+/]\{4\}$' "$1" | head -n1 | cut -c2-)"
+  [[ -n "$checksum" ]] || return 1
   sed '1d;$d' "$1" | grep -av '^=' | tr -d '\n' | base64 -d >"$decoded" 2>/dev/null || return 1
+  perl -MMIME::Base64=encode_base64 -e '
+    my ($path, $expected) = @ARGV;
+    open my $fh, "<:raw", $path or exit 1;
+    local $/; my $data = <$fh>; close $fh;
+    my $crc = 0xB704CE;
+    for my $byte (unpack("C*", $data)) {
+      $crc ^= $byte << 16;
+      for (1..8) { $crc <<= 1; $crc ^= 0x1864CFB if $crc & 0x1000000; }
+    }
+    $crc &= 0xFFFFFF;
+    exit(encode_base64(pack("C3", ($crc >> 16) & 255, ($crc >> 8) & 255, $crc & 255), "") eq $expected ? 0 : 1);
+  ' "$decoded" "$checksum" || { rm -f -- "$decoded"; return 1; }
   header="$(head -c 80 -- "$decoded")"
   rm -f -- "$decoded"
   [[ "$header" == age-encryption.org/v1$'\n'"-> scrypt "* ]]

@@ -2837,7 +2837,7 @@ old_place() { # folder — another installation's backups, with a hidden file, a
   printf 'kept too' >"$1/a name with "$'\n'"a line break"
 }
 usb_place() { old_place "$USB"; : >"$USB/.lesson3-backup-volume"; }
-OUR_KEY=$'-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiAxOApzYWx0Cm5vbmNlCmNpcGhlcnRleHQ=\n=YWJj\n-----END AGE ENCRYPTED FILE-----'
+OUR_KEY=$'-----BEGIN AGE ENCRYPTED FILE-----\nYWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCAxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiAxOApzYWx0Cm5vbmNlCmNpcGhlcnRleHQ=\n=B/bN\n-----END AGE ENCRYPTED FILE-----'
 our_key() { mkdir -p "$DISK"; printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; }
 # Setup has made a password-locked key for the school recipient that run_backup_db configures.
 setup_receipt() {
@@ -3019,13 +3019,14 @@ check 'move, USB: a disk in the server is not a USB drive' 'expected 16 and no c
   "$([[ $EXIT == 16 && "$(tree "$SANDBOX/usb")" == "$before" ]] && echo 0 || echo 1)"
 
 # The school's locked key. New USB backups are opened with the key beside them, so the other server's may not stay.
-for problem in missing link damaged; do
+for problem in missing link damaged corrupt; do
   for kind in usb disk; do
     prepare_move; usb_place; old_place "$DISK"; setup_receipt; run_backup_db
     rm "$DISK/school-recovery-key.age"
     case "$problem" in
       link) printf '%s' "$OUR_KEY" >"$SANDBOX/key"; ln -s "$SANDBOX/key" "$DISK/school-recovery-key.age" ;;
       damaged) printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$DISK/school-recovery-key.age" ;;
+      corrupt) printf '%s' "$OUR_KEY" >"$DISK/school-recovery-key.age"; sed -i '2s/./A/100' "$DISK/school-recovery-key.age" ;;
     esac
     before="$(tree "$SANDBOX/usb"; tree "$DISK")"
     run_move "$kind"
