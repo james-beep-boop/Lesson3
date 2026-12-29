@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 
 import { CountedTable } from '@/components/Discussions/CountedList'
 import Pager from '@/components/Discussions/Pager'
+import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
 import type { SearchParams } from '@/lib/countedLists'
@@ -53,11 +54,11 @@ export default async function EditedVersionsPage({ searchParams }: Props) {
 
   return (
     <article className="disc">
-      <PageHeader title={titleOf(section.noun)} />
+      <PageHeader
+        title={titleOf(section.noun)}
+        actions={<PageBackLink href={MOST_EDITED_PATH} label="Back to Most edited" />}
+      />
       <SchoolName name={await schoolNameForRender(payload)} />
-      <p>
-        <Link href={MOST_EDITED_PATH}>Back to Most edited</Link>
-      </p>
       <h2 className="disc-section-title">{row.label}</h2>
       <p className="muted">
         Every saved version that changed this {section.noun}, newest first. Only people who can edit

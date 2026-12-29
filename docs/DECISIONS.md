@@ -23,6 +23,11 @@ This corrects the 2026-12-26 plan note that agentd may approve its own repairs t
   added nothing. Once spark-agents #739 is merged and turned on for Lesson3, a clean one merges like
   any other PR.
 
+## 2026-12-29 (David) — Menu pages have no Back button
+
+Menu pages (Lesson plans, Discussions and its tabs, Manage, Guide, Messages, What I teach) have no
+Back button; pages below them keep one (David, 2026-12-29).
+
 ## 2026-12-28 (David, with Mark) — A new administrator sees the welcome window first, then the tour
 
 The welcome window ("Welcome to Content Manager, …!") now opens before the introduction tour. This supersedes the

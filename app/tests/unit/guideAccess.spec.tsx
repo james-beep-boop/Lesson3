@@ -334,9 +334,9 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
 
     const tour = screen.getByRole('button', { name: 'Take the Guided Tour Again' })
-    const back = screen.getByRole('link', { name: 'Back to lesson plans' })
+    expect(screen.queryByRole('link', { name: 'Back to lesson plans' })).toBeNull()
     expect(tour.className).toBe('btn')
-    expect(tour.closest('.page-heading__actions')?.lastElementChild).toBe(back)
+    expect(tour.closest('.page-heading__actions')?.lastElementChild).toBe(tour)
     expect(screen.queryByText('User guide', { exact: true })).toBeNull()
     fireEvent.click(tour)
     // Six teacher steps, then four editing ones.
