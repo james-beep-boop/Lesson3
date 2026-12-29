@@ -636,7 +636,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | Lesson Materials → Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
 | Lesson Materials → Clean up documents | Reattach documents to lessons. Find and delete unwanted copies. | Both |
 | Lesson Materials → Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
-| Lesson Materials → Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
+| Lesson Materials → Replaced plans and presentations | Open or delete earlier ARES releases. | Site admin |
 | School → School name and features | Change the school name, ARES school code and site settings. | Site admin |
 | School → Subjects and grades | Add or change subjects and grades. | Site admin |
 | School → Term dates | Set the dates your school uses for each term. | Site admin |
@@ -1082,18 +1082,29 @@ documents for their subjects and grades. To add documents, use **Upload**.
 2. Tick each item you want back. On a computer, the box at the top of a table ticks every item in it.
 3. Choose *Restore selected* under the table. A message says how many items were restored.
 
-- **Restore everything** brings back every item shown. If you have searched, it brings back only the
-  items that match.
-- **Can't restore** under a title gives the reason that item cannot come back. For example, another
-  upload uses the same unit, a different version now uses the same number, or the lesson plan it
-  belongs to must be restored first. A document cannot come back while a newer copy of it is here. The
-  item stays in the list, and the other items are still
-  restored. Once you have put the problem right, open the page again and restore the item.
+- **Restore everything** brings back the items shown that can be restored. If you have searched,
+  it brings back only the items that match.
+- Look in the **Can't restore** sections at the bottom for items that could not come back. Each
+  section gives the reason. The other items can still be restored. Once you have put the problem
+  right, open the page again and restore the item.
 - **Who can restore what:** subject-grade administrators can restore saved versions and supporting
   files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or
   presentation. Its Official version comes back with it. A restored individual version is Not
   Official.
 - The green word **Official** beside a deleted version means it was once the Official version.
+
+### Delete replaced plans and presentations
+
+*Who: Site admin*
+
+1. Open *Manage → Replaced plans and presentations*. This panel appears when earlier ARES releases
+   are being kept.
+2. Search by title in the Lesson plans and Presentations lists. Choose **Open** to look at a version.
+3. Enter your current password.
+4. Tick the versions you want to remove and choose **Delete selected**. To remove all versions in
+   the list, choose **Delete everything** at the top. This also deletes versions hidden by your search.
+
+The deleted versions go to **Recently deleted** for 30 days.
 
 ### See how lessons are used
 

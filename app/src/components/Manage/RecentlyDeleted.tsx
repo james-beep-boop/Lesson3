@@ -5,12 +5,17 @@ import { useState } from 'react'
 
 import { API_BASE } from '../../lib/apiBase'
 import type { DeletedItem } from '../../lib/deletedItems'
-import { deletedItemsPeriod, deletedItemWhat, deletedSections } from '../../lib/deletedItemsCopy'
+import {
+  aresUnitInUse,
+  deletedItemsPeriod,
+  deletedItemWhat,
+  deletedSections,
+} from '../../lib/deletedItemsCopy'
 import { plural } from '../../lib/plural'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import { ListTable, type ListColumn } from '../ListTable'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
-import { filterDeletedItems } from './filterDeletedItems'
+import { filterHeldItems, HeldListTools } from './HeldListTools'
 import { daysLeftColumn, subjectGradeColumn, titleColumn } from './heldItemColumns'
 
 const deletedAtFormat = new Intl.DateTimeFormat('en-KE', {
@@ -70,9 +75,19 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
   const [summary, setSummary] = useState('')
   const [query, setQuery] = useState('')
   const remaining = items.filter((item) => !restored.includes(item.id))
-  const visible = filterDeletedItems(remaining, query)
-  const reasonFor = ({ id, conflict }: DeletedItem) => refused[id] ?? conflict ?? undefined
-  const restorable = visible.filter((item) => !reasonFor(item))
+  const visible = filterHeldItems(remaining, query)
+  const restorable: DeletedItem[] = []
+  const blocked = new Map<string, DeletedItem[]>()
+  for (const item of visible) {
+    const reason = refused[item.id] ?? item.conflict
+    if (reason) {
+      const rows = blocked.get(reason) ?? []
+      rows.push(item)
+      blocked.set(reason, rows)
+    } else {
+      restorable.push(item)
+    }
+  }
 
   async function restore(chosen: DeletedItem[]) {
     // Newest first, whatever the table's order: a plan was deleted after the versions and files that
@@ -100,7 +115,7 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
     setSummary(
       done === queue.length
         ? `Restored ${plural(done, 'item')}.`
-        : `Restored ${done} of ${plural(queue.length, 'item')}. The reason is under each title that could not be restored.`,
+        : `Restored ${done} of ${plural(queue.length, 'item')}. The ones that could not be restored are at the bottom, under the reason.`,
     )
     if (done) router.refresh()
   }
@@ -109,67 +124,71 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
     <>
       <p className="lp-manage__desc">Deleted items are kept here for {period}.</p>
       {remaining.length > 0 && (
-        <div className="list-table__tools">
-          <input
-            type="search"
-            className="lp-admin-list__search"
-            aria-label="Search recently deleted by title"
-            placeholder="Search by title"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <span aria-live="polite">
-            {visible.length} of {remaining.length}
-          </span>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy !== null || restorable.length === 0}
-            onClick={() => void restore(restorable)}
-          >
-            {busy ?? `Restore everything (${restorable.length})`}
-          </button>
-        </div>
+        <HeldListTools
+          searchLabel="Search recently deleted by title"
+          query={query}
+          onSearch={setQuery}
+          shown={visible.length}
+          total={remaining.length}
+          action={{
+            label: busy ?? `Restore everything (${restorable.length})`,
+            disabled: busy !== null || restorable.length === 0,
+            onClick: () => void restore(restorable),
+          }}
+        />
       )}
-      {remaining.length === 0 ? (
-        <p>Nothing deleted in the last {period}.</p>
-      ) : visible.length === 0 ? (
-        <p>No titles match your search.</p>
-      ) : (
-        deletedSections.map(({ id, title }) => {
-          const rows = visible.filter(({ section }) => section === id)
-          return (
-            rows.length > 0 && (
-              <section key={id} className="list-table__section">
-                <h4>
-                  {title} ({rows.length})
-                </h4>
-                <ListTable
-                  label={title}
-                  rows={rows}
-                  columns={columns}
-                  rowId={(item) => item.id}
-                  // "deleted": the lists to delete from, on this same page, have "Select <title>".
-                  rowName={(item) =>
-                    `deleted ${item.title}${isVersion(item) ? ` version ${item.version}` : ''}`
-                  }
-                  disabledReason={(item) => {
-                    const reason = reasonFor(item)
-                    return reason && `Can't restore: ${reason}`
-                  }}
-                  initialSort={{ label: 'When', descending: true }}
-                  selection={{
-                    actionLabel: (count) => `Restore selected (${count})`,
-                    onAction: (chosen) => void restore(chosen),
-                    busy,
-                  }}
-                />
-              </section>
-            )
+      {remaining.length === 0 && <p>Nothing deleted in the last {period}.</p>}
+      {remaining.length > 0 && visible.length === 0 && <p>No titles match your search.</p>}
+      {deletedSections.map(({ id, title }) => {
+        const rows = restorable.filter(({ section }) => section === id)
+        return (
+          rows.length > 0 && (
+            <section key={id} className="list-table__section">
+              <h4>
+                {title} ({rows.length})
+              </h4>
+              <ListTable
+                label={title}
+                rows={rows}
+                columns={columns}
+                rowId={(item) => item.id}
+                // "deleted": the lists to delete from, on this same page, have "Select <title>".
+                rowName={(item) =>
+                  `deleted ${item.title}${isVersion(item) ? ` version ${item.version}` : ''}`
+                }
+                initialSort={{ label: 'When', descending: true }}
+                selection={{
+                  actionLabel: (count) => `Restore selected (${count})`,
+                  onAction: (chosen) => void restore(chosen),
+                  busy,
+                }}
+              />
+            </section>
           )
-        })
-      )}
-      {/* Always here, so a screen reader announces it. Below the tables: reasons are on their rows. */}
+        )
+      })}
+      {[...blocked].map(([reason, rows]) => {
+        const title = `Can't restore: ${reason.replace(/\.$/, '')}`
+        return (
+          <section key={reason} className="list-table__section">
+            <h4>
+              {title} ({rows.length})
+            </h4>
+            {reason === aresUnitInUse && (
+              <p>To bring one back, first delete the newer lesson plan that uses its ARES unit.</p>
+            )}
+            <ListTable
+              label={title}
+              rows={rows}
+              columns={columns}
+              rowId={(item) => item.id}
+              initialSort={{ label: 'When', descending: true }}
+              muted
+            />
+          </section>
+        )
+      })}
+      {/* Always here, so a screen reader announces it. */}
       <p role="status" className="list-table__summary">
         {summary}
       </p>

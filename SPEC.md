@@ -877,17 +877,20 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   counts leave replaced versions out except for Site administrators. Replaced versions are not in
   the Manage cleanup lists or Your saved versions.
 - **Manage → Replaced plans and presentations.** Site administrators only, and shown only when the
-  list is not empty. Each row shows the title, version, kind, date replaced and days left, with
-  **Open** and **Delete now**. Open is read-only: preview and downloads, no Edit and no Make
-  Official (Edit appears only for the viewer's own draft on it). One **Empty** button deletes them all. Both deletes ask for the Site
-  administrator's current password (the check uploads use). They use the normal delete, so each
-  version also goes to Recently deleted. A restored version comes back still replaced, in its old
-  round. The ordinary delete refuses a replaced version for everyone, Site administrators included:
-  the collection route and the editor's Delete. In Recently deleted a held
-  replaced version is listed and restored by Site administrators only. The endpoints are
-  `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete` and
-  `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or
-  not-replaced version, 400 without a password, 401 for a wrong password.
+  list has items. Search by title above the Lesson plans and Presentations tables. Each row shows
+  the title, version, subject and grade, date replaced and days left. **Open** offers preview
+  and downloads (Edit appears only for the viewer's own draft on it). Tick rows in either table
+  and choose **Delete selected**. **Delete everything** at the top deletes the whole list,
+  including items hidden by search. Each action checks the Site administrator's current password
+  once. Both use the normal delete, so each version goes to Recently deleted. A restored version
+  comes back still replaced, in its old round. The ordinary delete refuses a replaced version
+  for everyone, Site administrators included. This covers the collection route and the editor's
+  Delete. In Recently deleted, only Site administrators can see or restore a held replaced version.
+  The endpoints are `GET /api/replaced-items`, `POST /api/replaced-items/delete` and
+  `POST /api/replaced-items/empty`. The selected delete takes up to 250 pairs of kind and ID and
+  deletes them in one transaction. A missing or live version returns 404 and rolls back the whole
+  selection. The delete routes return 400 for a missing password or an invalid selection and
+  401 for a wrong password. All three routes return 401 when signed out and 403 for other roles.
 - **One year.** The nightly deleted-items job also deletes replaced versions older than
   `REPLACED_ITEMS_RETENTION_DAYS` (default 365), through the normal delete, recorded as deleted by
   *Automatic cleanup*.
@@ -909,6 +912,11 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   versions and supporting files in the subject-grades they administer. Teachers with editing access
   can restore versions they authored where they still have editing access. Both listing and restore
   use current authority. Whole lesson plans and presentations are reserved for Site administrators.
+- Search by title to find items. **Restore everything** counts and restores the items shown that
+  can be restored. Items with a known conflict and items refused during a restore appear in
+  **Can't restore** sections at the bottom, grouped by reason, with no tick boxes. The counts
+  above leave them out. A refusal also leaves the other restores to finish. Open the page again
+  after fixing the problem to try the item again.
 - Restore uses the original database IDs, worldwide IDs, ARES unit and lesson IDs, version numbers,
   author, dates and lineage. An individual version is Not Official. A whole lesson plan or
   presentation keeps its Official version. References from surviving versions are put back when

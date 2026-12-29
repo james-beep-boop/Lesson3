@@ -6,7 +6,6 @@ import { documentIdHolders, otherHolder } from '../decks/versionIdentity'
 import { refreshCaller } from '../endpoints/respond'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
-  aresUnitInUse,
   canRestoreDeleted,
   canUseRecentlyDeleted,
   checkHeldBytes,
@@ -18,6 +17,7 @@ import {
   type DeletedEntry,
   type DeletedSnapshot,
 } from './deletedItems'
+import { aresUnitInUse } from './deletedItemsCopy'
 import { attachedLessonNumber, attachmentSubstrandMatches } from './derivedLessonEffects'
 import { relId } from './relId'
 import { isAresCopy, keepsOut } from './supportingDocumentPlace'

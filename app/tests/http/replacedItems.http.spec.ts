@@ -6,6 +6,8 @@
  * The replace itself runs through `replaceSeries` with the Local API on the same database the app
  * serves, exactly as an upload will (#771, #772).
  */
+import { createHash } from 'node:crypto'
+import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, commitTransaction, initTransaction, killTransaction } from 'payload'
 import type { PayloadRequest } from 'payload'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -17,9 +19,11 @@ import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
 import type { DeletedItem } from '../../src/lib/deletedItems'
 import { start } from '../../src/lib/editRecovery/kernel'
 import type { ReplacedItem } from '../../src/lib/replacedItems'
+import { MAX_REPLACED_DELETE_ITEMS } from '../../src/lib/replacedItemsLimits'
 import { replaceSeries } from '../../src/lib/replaceSeries'
 import { deckSeries, planSeries } from '../../src/lib/versionSeries'
 import type { DeckVersion, LessonBundleVersion } from '../../src/payload-types'
+import { drizzleOf, rowsOf } from '../helpers/db'
 import {
   MARK,
   minimalBundleContent,
@@ -74,8 +78,10 @@ async function everything(): Promise<ReplacedItem[]> {
 /** This run's entries in the Manage list. */
 const ours = async () => (await everything()).filter((item) => mine().has(key(item.kind, item.id)))
 
-const deleteNow = (kind: string, id: number | string, role?: RoleKey, body?: unknown) =>
-  wire(`/replaced-items/${kind}/${id}/delete`, role, 'POST', body)
+const deleteSelected = (role?: RoleKey, body?: unknown) =>
+  wire('/replaced-items/delete', role, 'POST', body)
+const planTarget = (id: number) => ({ kind: planSeries.versions, id })
+const deckTarget = (id: number) => ({ kind: deckSeries.versions, id })
 const empty = (role?: RoleKey, body?: unknown) => wire('/replaced-items/empty', role, 'POST', body)
 
 async function listedIds(role: RoleKey, collection: string, parentKey: string, parent: number) {
@@ -324,15 +330,17 @@ it('refuses the ordinary delete of a replaced version, for every role', async ()
 it('lets only Site administrators list and delete replaced versions', async () => {
   const [first, second] = hiddenPlan as [number, number]
   const password = { password: fx.password }
+  const selectedItems = [planTarget(first), deckTarget(hiddenDeck)]
+  const selectedBody = { ...password, items: selectedItems }
 
   // Signed out.
   expect((await wire('/replaced-items')).status).toBe(401)
-  expect((await deleteNow(planSeries.versions, first, undefined, password)).status).toBe(401)
+  expect((await deleteSelected(undefined, selectedBody)).status).toBe(401)
   expect((await empty(undefined, password)).status).toBe(401)
   // Every other role, even with the right password.
   for (const role of NON_SITE_ADMINS) {
     expect((await wire('/replaced-items', role)).status, role).toBe(403)
-    expect((await deleteNow(planSeries.versions, first, role, password)).status, role).toBe(403)
+    expect((await deleteSelected(role, selectedBody)).status, role).toBe(403)
     expect((await empty(role, password)).status, role).toBe(403)
   }
 
@@ -344,58 +352,104 @@ it('lets only Site administrators list and delete replaced versions', async () =
       key(deckSeries.versions, hiddenDeck),
     ].sort(),
   )
-  expect(listed.find(({ id }) => id === first)).toMatchObject({
-    version: '1.0.0',
-    daysLeft: 365,
-    href: `/lessons/${planId}?version=${first}`,
+  expect(listed.find(({ id, kind }) => id === first && kind === planSeries.versions)).toMatchObject(
+    {
+      version: '1.0.0',
+      daysLeft: 365,
+      href: `/lessons/${planId}?version=${first}`,
+    },
+  )
+
+  expect((await deleteSelected('siteAdmin', { items: selectedItems })).status).toBe(400)
+  for (const items of [
+    undefined,
+    {},
+    [],
+    [null],
+    [{ kind: 'lesson-plans', id: first }],
+    [{ kind: planSeries.versions, id: 'nope' }],
+    [{ kind: planSeries.versions, id: { id: first } }],
+    [planTarget(0)],
+    [planTarget(1.5)],
+    [planTarget(2_147_483_648)],
+    [planTarget(first), planTarget(first)],
+    Array.from({ length: MAX_REPLACED_DELETE_ITEMS + 1 }, (_, i) => planTarget(i + 1)),
+  ]) {
+    expect((await deleteSelected('siteAdmin', { ...password, items })).status).toBe(400)
+  }
+  expect((await empty('siteAdmin')).status).toBe(400)
+  const wrong = await deleteSelected('siteAdmin', { ...selectedBody, password: 'not-it' })
+  expect(wrong.status).toBe(401)
+  expect(await wrong.json()).toMatchObject({
+    errors: [expect.objectContaining({ message: 'That password is not correct.' })],
   })
 
-  // Unknown kind or id, or a version that was not replaced.
-  expect((await deleteNow('lesson-plans', first, 'siteAdmin', password)).status).toBe(404)
-  expect((await deleteNow(planSeries.versions, 'nope', 'siteAdmin', password)).status).toBe(404)
-  expect((await deleteNow(planSeries.versions, 2_000_000_000, 'siteAdmin', password)).status).toBe(
-    404,
-  )
-  expect((await deleteNow(planSeries.versions, teacherSave, 'siteAdmin', password)).status).toBe(
-    404,
-  )
-  expect((await wire(`/lesson-bundle-versions/${teacherSave}`, 'editor')).status).toBe(200)
+  // An unknown id in the same collection, or a current version in the second collection, rolls
+  // back the whole request, including any deletions and holds made before the missing row.
+  const heldItems = async (role: RoleKey) => {
+    const response = await wire('/recently-deleted', role)
+    expect(response.status).toBe(200)
+    return ((await response.json()).items as DeletedItem[]).filter((item) =>
+      item.title.includes(MARK),
+    )
+  }
+  for (const unavailable of [planTarget(2_000_000_000), deckTarget(newDeck)]) {
+    const response = await deleteSelected('siteAdmin', {
+      ...password,
+      items: [planTarget(first), unavailable],
+    })
+    expect(response.status).toBe(404)
+    expect(await ours()).toEqual(listed)
+    expect(await heldItems('siteAdmin')).toEqual([])
+  }
 
-  // No password, then a wrong one: nothing is deleted.
-  expect((await deleteNow(planSeries.versions, first, 'siteAdmin', {})).status).toBe(400)
-  expect((await empty('siteAdmin')).status).toBe(400)
-  const wrong = await deleteNow(planSeries.versions, first, 'siteAdmin', { password: 'not-it' })
-  expect(wrong.status).toBe(401)
-  expect((await ours()).length).toBe(3)
-
-  // Delete now: one version, through the normal delete, so it is held in Recently deleted.
-  const one = await deleteNow(planSeries.versions, first, 'siteAdmin', password)
-  expect(one.status).toBe(200)
-  expect(await one.json()).toEqual({ ok: true, deleted: 1 })
-  expect((await ours()).map(({ id }) => id)).not.toContain(first)
-  expect((await wire(`/lesson-bundle-versions/${first}`, 'siteAdmin')).status).toBe(404)
-  const held = await wire('/recently-deleted', 'siteAdmin')
-  expect(held.status).toBe(200)
-  expect(
-    ((await held.json()).items as DeletedItem[]).filter(
-      (item) => item.kind === planSeries.versions && item.title.includes(MARK),
+  // The two kinds share one password check. Count the attempts for this fixture account.
+  const target = createHash('sha256').update(fx.users.siteAdmin.email.toLowerCase()).digest('hex')
+  const attempts = async () => {
+    const result = await drizzleOf(fx.payload).execute(sql`
+      SELECT count, window_start
+      FROM rate_limit_counters WHERE bucket_key LIKE ${`login:%:${target}`}
+    `)
+    const rows = rowsOf<{ count: number; window_start: string }>(result)
+    expect(rows).toHaveLength(1)
+    return rows[0]!
+  }
+  const expectOneAttempt = async (before: Awaited<ReturnType<typeof attempts>>) => {
+    const after = await attempts()
+    expect(after.count).toBe(after.window_start === before.window_start ? before.count + 1 : 1)
+  }
+  const before = await attempts()
+  const selected = await deleteSelected('siteAdmin', selectedBody)
+  expect(selected.status).toBe(200)
+  expect(await selected.json()).toEqual({ ok: true, deleted: 2 })
+  await expectOneAttempt(before)
+  expect((await ours()).map(({ kind, id }) => key(kind, id))).toEqual([
+    key(planSeries.versions, second),
+  ])
+  for (const { kind, id } of selectedItems) {
+    expect((await wire(`/${kind}/${id}`, 'siteAdmin')).status).toBe(404)
+  }
+  expect(await heldItems('siteAdmin')).toEqual(
+    expect.arrayContaining(
+      selectedItems.map(({ kind }) =>
+        expect.objectContaining({ kind, version: '1.0.0', deletedBy: fx.users.siteAdmin.name }),
+      ),
     ),
-  ).toEqual([expect.objectContaining({ version: '1.0.0', deletedBy: fx.users.siteAdmin.name })])
+  )
+  expect(await heldItems('siteAdmin')).toHaveLength(2)
   // Held, it stays a Site administrator's: the Subject-grade administrator, who sees the ordinary
   // versions of their grade there, does not see it.
-  const scoped = await wire('/recently-deleted', 'subjectAdmin')
-  expect(scoped.status).toBe(200)
-  expect(
-    ((await scoped.json()).items as DeletedItem[]).filter((item) => item.title.includes(MARK)),
-  ).toEqual([])
+  expect(await heldItems('subjectAdmin')).toEqual([])
 
-  // Empty removes every replaced version. This suite runs on a disposable database; refuse rather
-  // than remove anything this run did not make.
+  // Delete everything removes every replaced version. This suite runs on a disposable database;
+  // refuse rather than remove anything this run did not make.
   const all = await everything()
   expect(all.map((item) => key(item.kind, item.id)).filter((k) => !mine().has(k))).toEqual([])
+  const beforeEmpty = await attempts()
   const emptied = await empty('siteAdmin', password)
   expect(emptied.status).toBe(200)
   expect((await emptied.json()).deleted).toBe(all.length)
+  await expectOneAttempt(beforeEmpty)
   expect(await ours()).toEqual([])
   // The new Officials and the teacher's save are untouched.
   expect((await wire(`/lesson-bundle-versions/${newPlan}`, 'teacher')).status).toBe(200)

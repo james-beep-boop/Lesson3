@@ -131,7 +131,7 @@ export async function replaceSeries(
 
 /**
  * Set in `req.context` by the one path that may remove a replaced version: the archive's own delete
- * (`deleteReplaced`: Manage's Delete now and Empty, and the year-old purge). Every other delete of a
+ * (`deleteReplaced`: Manage's Delete selected and Delete everything, and the year-old purge). Every other delete of a
  * replaced version is refused under the parent lock by `guardOfficialDeletion`.
  */
 export const REPLACED_DELETE_CONTEXT = 'deletingReplacedVersions'

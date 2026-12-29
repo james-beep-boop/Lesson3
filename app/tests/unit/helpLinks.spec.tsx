@@ -162,6 +162,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     'manage.delete': openInManageHref('plans.delete'),
     'manage.document-cleanup': openInManageHref('other-files'),
     'manage.recently-deleted': openInManageHref('recently-deleted'),
+    'manage.replaced': openInManageHref('replaced'),
     'manage.usage': openInManageHref('usage'),
     'manage.system': openInManageHref('system.deployment'),
     'manage.backups': openInManageHref('system.backups'),
