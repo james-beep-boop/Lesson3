@@ -779,7 +779,10 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
           label: 'School recovery key',
           state: 'failed',
           value: ['The school key beside the backups is damaged.'],
-          detail: ['Run backup setup again.'],
+          detail: [
+            "Ask the technician to copy the key back from this school's USB backup drive.",
+            ' Then have them run backup setup again from the server terminal.',
+          ],
         }
       : settings.schoolRecipient
         ? {

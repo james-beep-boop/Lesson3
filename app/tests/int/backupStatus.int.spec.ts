@@ -74,7 +74,10 @@ describe('Manage reads the school key check from the host backup job', () => {
       expect(await recoveryKey()).toMatchObject({
         state: 'failed',
         value: ['The school key beside the backups is damaged.'],
-        detail: ['Run backup setup again.'],
+        detail: [
+          "Ask the technician to copy the key back from this school's USB backup drive.",
+          ' Then have them run backup setup again from the server terminal.',
+        ],
       })
     },
   )

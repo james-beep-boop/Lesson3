@@ -2848,12 +2848,12 @@ old_place() { # folder — another installation's backups, with a hidden file, a
 usb_place() { old_place "$USB"; : >"$USB/.lesson3-backup-volume"; }
 our_key() { mkdir -p "$DISK"; cp "$OUR_KEY" "$DISK/school-recovery-key.age"; }
 # Setup has made a password-locked key for the school recipient that run_backup_db configures.
-setup_receipt() { # optional fingerprint field, omitted by older setup
+setup_receipt() { # optional fingerprint field, omitted by older setup, and optional recipient
   mkdir -p "$SANDBOX/repo/out/ops"
   local field=''
   if [[ -n "${1-$OUR_HASH}" ]]; then field=",\"keySha256\":\"${1-$OUR_HASH}\""; fi
-  printf '{"version":1,"installationId":"%s","recipient":"age1school"%s}\n' \
-    "$THIS_ID" "$field" >"$SANDBOX/repo/out/ops/backup-setup.json"
+  printf '{"version":1,"installationId":"%s","recipient":"%s"%s}\n' \
+    "$THIS_ID" "${2:-age1school}" "$field" >"$SANDBOX/repo/out/ops/backup-setup.json"
 }
 tree() { (cd "$1" && /usr/bin/find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) 2>&1; }
 top() { ls -A "$1" | LC_ALL=C sort | paste -sd' ' -; }
@@ -2885,6 +2885,25 @@ records_empty() { # places
     [[ ! -e "$SANDBOX/repo/out/ops/backup/$place/navigator.json" ]] || return 1
   done
 }
+
+# A configured school key can be on disk before setup publishes its receipt. The same refusal applies
+# to any file at that path, so the default suite can exercise it without age.
+for receipt in missing different-recipient; do
+  for kind in disk usb; do
+    prepare_move; old_place "$DISK"; usb_place
+    key="$DISK/school-recovery-key.age"
+    if [[ "${1:-}" == --move-aside ]]; then cp -- "$2" "$key" || exit 1; fi
+    if [[ "$receipt" == different-recipient ]]; then
+      setup_receipt "$(sha256sum <"$key" | cut -d' ' -f1)" age1other
+    fi
+    before_disk="$(tree "$DISK")"; before_usb="$(tree "$USB")"
+    run_move "$kind"
+    check "move, $kind: a configured school key with a $receipt setup receipt stays in place" 'expected exit 15, no archive and no changes' \
+      "$([[ $EXIT == 15 && "$OUTPUT" == *'no matching setup receipt'* &&
+        "$(tree "$DISK")" == "$before_disk" && "$(tree "$USB")" == "$before_usb" ]] &&
+        ! compgen -G "$DISK-old*" >/dev/null && ! compgen -G "$USB-old*" >/dev/null && echo 0 || echo 1)"
+  done
+done
 
 # This interruption needs no school key, so it runs without Docker as well as in backup_store.
 prepare_move

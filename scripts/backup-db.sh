@@ -1015,7 +1015,7 @@ by_hand() { echo "backup-db: ERROR: $* Nothing was moved; see OPS.md, \"A reused
 
 # Manage's "Move old backups aside" (issue 1384). Moves everything in a place marked for another installation into
 # a dated folder beside it on the same disk, so the next backup can claim the place. Exit 0: moved, 10: the USB
-# drive is not connected, 14: not the refused place, 15: the school's locked key is missing, 16: a technician has
+# drive is not connected, 14: not the refused place, 15: the school's locked key could not be verified, 16: a technician has
 # to do it, 75: a backup is running, anything else: stopped, and the next try carries on.
 # ⚑ NOTHING IS DELETED, AND THE MARKER GOES LAST. While it is there every backup refuses the place, so a move that
 # stopped half way is safe, and the next try carries on in the same folder. Without it a backup would adopt
@@ -1068,6 +1068,10 @@ move_old() {
       echo "backup-db: ERROR: the school's locked key ($key) is missing or damaged, so nothing was moved" >&2
       exit 15
     fi
+  elif [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" && -n "$DISK_DIR" && ( -e "$key" || -L "$key" ) ]]; then
+    # Interrupted setup may need the key to resume. Leave both places alone until it can be verified.
+    echo "backup-db: ERROR: the school's locked key ($key) has no matching setup receipt, so nothing was moved" >&2
+    exit 15
   fi
 
   if ! find_archive .lesson3-moving; then
