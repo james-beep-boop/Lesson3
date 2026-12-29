@@ -254,6 +254,8 @@ network, or in a terminal on the server. Both do the same steps with the same co
 ### In the browser
 
 If **Manage → Backups** has no **Set up backups** button, use [In a terminal](#in-a-terminal) below.
+If teaching materials are being installed or uploaded, wait for that to finish. The **Set up
+backups** button then becomes available.
 
 1. Plug the school's USB drive into the server. Ubuntu opens (mounts) it by itself.
 2. Sign in as a Site Administrator. Open **Manage → Backups** and press **Set up
@@ -329,6 +331,7 @@ sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups
 4. The school's USB drive is plugged in and **mounted** (opened by Linux) as its own drive, not as part
    of the server's main disk, and it has an empty folder for the backups. Setup does not format or mount
    drives.
+5. Wait for any teaching materials install or upload to finish.
 
 **Run it** (with the same login that will own the backups):
 

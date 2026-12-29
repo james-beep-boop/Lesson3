@@ -18,7 +18,9 @@ export type RunRefusal = 'busy' | 'offline' | 'unavailable'
  * `status` is the HTTP status. It is undefined when no usable answer came: the connection was lost
  * or the answer was not JSON.
  */
-type RunReply<T> = { ok: true; body: T } | { ok: false; refusal: RunRefusal; status?: number }
+type RunReply<T> =
+  | { ok: true; body: T }
+  | { ok: false; refusal: RunRefusal; status?: number; teachingMaterialsBusy?: true }
 
 export async function runBackupJob<T = unknown>(
   request: BackupJobRequest,
@@ -35,7 +37,15 @@ export async function runBackupJob<T = unknown>(
   } catch {
     return { ok: false, refusal: 'unavailable' }
   }
-  if (response.status === 409) return { ok: false, refusal: 'busy', status: 409 }
+  if (response.status === 409) {
+    if (request.job === 'setup') {
+      const body = await response.json().catch(() => null)
+      if (body?.errors?.[0]?.data?.teachingMaterialsBusy === true) {
+        return { ok: false, refusal: 'busy', status: 409, teachingMaterialsBusy: true }
+      }
+    }
+    return { ok: false, refusal: 'busy', status: 409 }
+  }
   if (response.status === 403) return { ok: false, refusal: 'offline', status: 403 }
   if (!response.ok) return { ok: false, refusal: 'unavailable', status: response.status }
   try {

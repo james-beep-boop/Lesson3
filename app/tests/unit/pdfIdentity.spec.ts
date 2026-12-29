@@ -1,7 +1,7 @@
 /**
  * Issue 1165: the document IDs in a PDF converted from a plan document (`generator/pdfIdentity.ts`).
- * The LibreOffice sample is a copy of ARES's Student Summary Table PDF in `vendor/ares-curriculum/`,
- * kept here because the test container sees only `app/`. What the installed converter
+ * The LibreOffice sample is ARES's own Student Summary Table PDF (see
+ * `vendor/ares-curriculum/PROVENANCE.md`). What the installed converter
  * (Gotenberg) writes is checked in `tests/int/outsideLinkPdf.int.spec.ts`.
  */
 import { readFileSync } from 'node:fs'
