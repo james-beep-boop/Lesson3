@@ -1827,6 +1827,7 @@ export default function LessonControls({
           labels={versionLabels}
           currentId={Number(id)}
           officialId={officialVersionId}
+          newTab={editing}
           href={(versionId) =>
             editVersionHref({
               collection,
