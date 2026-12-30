@@ -33,13 +33,25 @@ export async function register(): Promise<void> {
     )
     if (process.env.NEXT_PHASE !== 'phase-production-build') {
       try {
-        const { getPayload } = await import('payload')
-        const { default: config } = await import('./payload.config')
-        // Payload finishes onInit (including interrupted-job recovery) before starting the crons.
-        await getPayload({ config, cron: true })
-      } catch (error) {
-        // Payload clears a failed initialization, so a request can retry when Postgres is ready.
-        console.error('Could not start Payload at server startup.', error)
+        const [{ getPayload }, { default: config }] = await Promise.all([
+          import('payload'),
+          import('./payload.config'),
+        ])
+        const startJobs = async () => {
+          try {
+            // Finish onInit (including job recovery) first. If a page is already initializing
+            // Payload, passing cron to that pending call would only join it without enabling crons.
+            await getPayload({ config })
+            await getPayload({ config, cron: true })
+          } catch {
+            // Payload clears a failed initialization. Retry independently of incoming requests.
+            console.error('Could not start Payload jobs. Retrying in 5 seconds.')
+            setTimeout(() => void startJobs(), 5_000).unref()
+          }
+        }
+        void startJobs()
+      } catch {
+        console.error('Could not load Payload for the job runner.')
       }
     }
   }
