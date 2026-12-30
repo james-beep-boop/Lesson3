@@ -30,7 +30,6 @@
     "test:unit": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.unit.config.mts"
   },
   "dependencies": {
-    "@napi-rs/canvas": "0.1.80",
     "@payloadcms/db-postgres": "3.97.0",
     "@payloadcms/email-nodemailer": "3.97.0",
     "@payloadcms/next": "3.97.0",
@@ -47,6 +46,7 @@
     "drizzle-orm": "0.45.2",
     "file-type": "21.3.4",
     "graphql": "16.15.0",
+    "harfbuzzjs": "0.10.3",
     "js-yaml": "5.5.1",
     "jsdom": "28.1.0",
     "jszip": "3.10.2",
