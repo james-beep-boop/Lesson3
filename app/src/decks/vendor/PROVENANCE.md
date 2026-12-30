@@ -1,6 +1,16 @@
 # Vendored ARES deck builder (do not edit)
 
-Current pin: `6ac1e812b8c197ca176c585ec4591edcce5cc8d1` (issue 1308, coordination #297).
+Current pin: `59c66f870ad80f4b1a58ec15b08fcd385100f5e9` (branch `lesson3/builder-set-2026-12-25`, coordination #297, 2026-12-30).
+Copied from GitHub at that commit and checked against its `data/lesson3_builder_set_2026-12-25/FILES.csv`: `build_deck.js` and the new `assets/logo_ares_education.png`. `assets/logo_ares_trimmed.png` is removed.
+
+- Mark's final logos: the ARES Education logo (letters over EDUCATION, no map) and the same SeaVuria picture, smaller, at fixed places on the slide. The white panel behind them on dark slides is smaller too.
+- The space kept free for the logos is unchanged, so nothing else on a slide moves.
+- The sign-in page's `public/logos/ares-logo.png` is the same file.
+- Deck render revision 22 → 23.
+
+### Previous pin `6ac1e812`
+
+`6ac1e812b8c197ca176c585ec4591edcce5cc8d1` (issue 1308, coordination #297).
 Copied from Mark's local snapshot, verified against its `SHA256SUMS`: `build_deck.js`, `lib/resources.js`, `lib/blocks.js`, two print figures, `config/attribution.yaml` and the new `generators/lib/ares_links.js`.
 
 - The resources slide and its notes print ARES links in the agreed form (`http://ares.local/go/?k=...`), as the Word documents do. `ares_links.js` is the same file as the plan generator's `src/generator/vendor/lib/ares_links.js`. Update both together.
@@ -363,7 +373,7 @@ d2ca6437d28c32c6e3832791bb03e972e6509fe8baef3aca92ed0fb6423f0499  ./generators/p
 dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/presentations/assets/icon_simulation.png
 76e5cc0a36f7bc1345c8040a49d29593d4d868984aa73e012e78a9f8ce38e7db  ./generators/presentations/assets/icon_video.png
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
-04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
+9a92a2c17455be86093fb6527da73e8946c5cc2b333dca0934f0b28053f3f94a  ./generators/presentations/assets/logo_ares_education.png
 0ffad6ecc6b0d1978c1772944788d25fa047602af969c536677ed6246f4e40a3  ./generators/presentations/assets/print_figures/SF2.png
 0d5296d4240531fd17b0cb9b087475737c4e06f9e2a765b36f936be9c3688489  ./generators/presentations/assets/print_figures/activation_energy_paths.png
 0baf75c03cc1a8a0bf4dceb1fea1e1f66b61af38acdde41142b6a698b771cea2  ./generators/presentations/assets/print_figures/amoeba_and_leg.png
@@ -731,7 +741,7 @@ b9383f685edeb7259cb0da2858269b082cf1e79de78e56dc5484c36fd3221f48  ./generators/p
 e82b0006e5e9adbac58293aa2f1e143b318b7e9f0b9dabad5f1184b718ace664  ./generators/presentations/assets/print_figures/yeast_two_tubes.png
 b28b52c3b7a2d2ea8e15131f28d00c2e6a9fc23910077140e2b362274cfea488  ./generators/presentations/assets/print_figures/yeast_water_bath.png
 033ef2f0256ef609de9784688c30acac767e8fea8ab83458a8e98cbee2c4fecb  ./generators/presentations/build_aids.js
-1223fdbc19772e97087a30f248b168380706d43215b15bb3f93edf21b2751149  ./generators/presentations/build_deck.js
+fd5d7010a27f61d0d7369c5c83d58fdc99b2f653944ca6a76c5cad030eb20d11  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 62736f311f8a64970cce1fc4aeda7733a30121f9500edeba3e63ee036fef7f10  ./generators/presentations/lib/attr.js
 30efc9fa69467f4904f668e2ade1510cd899368acddc0ac697bd0756bf6d2fa0  ./generators/presentations/lib/blocks.js

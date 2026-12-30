@@ -146,8 +146,8 @@ describe('sign-in page wording and top bar', () => {
   /** The header's logo row, and each logo's image attributes. */
   const logoRow = (html: string) => inner(html, /<div class="login-brandbar__logos">/, 'div')
   const LOGO_IMAGES = [
-    '<img alt="ARES Education" src="/logos/ares-logo.png" width="255" height="136"/>',
-    '<img alt="SeaVuria" src="/logos/seavuria-logo.png" width="855" height="136"/>',
+    '<img alt="ARES Education" src="/logos/ares-logo.png" width="666" height="280"/>',
+    '<img alt="SeaVuria" src="/logos/seavuria-logo.png" width="460" height="92"/>',
   ]
 
   it.each([

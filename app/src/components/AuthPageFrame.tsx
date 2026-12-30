@@ -11,15 +11,15 @@ const LOGOS = [
     name: 'ARES Education',
     href: 'https://areseducation.org',
     src: '/logos/ares-logo.png',
-    width: 255,
-    height: 136,
+    width: 666,
+    height: 280,
   },
   {
     name: 'SeaVuria',
     href: 'https://www.seavuria.org',
     src: '/logos/seavuria-logo.png',
-    width: 855,
-    height: 136,
+    width: 460,
+    height: 92,
   },
 ]
 

@@ -1,0 +1,1 @@
+- The new ARES Education logo (coloured ARES letters over EDUCATION, without the map) on the shared sign-in page and on every presentation slide, with the SeaVuria logo smaller beside it. Presentations come from Mark's builder at `59c66f87` and are made again (deck render revision 23).
