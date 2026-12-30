@@ -36,10 +36,15 @@ const ART_OBJECT = 'Lesson illustration';
 const PHASE_ICON = { predict: 'thinking', observe: 'magnifier', explain: 'speech', dqb: 'pushpin', model: 'pencil' };
 
 const ASSETS = path.join(__dirname, 'assets');
-const ARES_AR = (() => { const b = fs.readFileSync(path.join(ASSETS, 'logo_ares_trimmed.png')); return b.readUInt32BE(16) / b.readUInt32BE(20); })();
-// the ARES source PNG carries wide white margins; a trimmed copy (same artwork) is used so both logos read at a similar size
-const LOGO = { seavuria: path.join(ROOT, CFG.logos.seavuria), ares: path.join(ASSETS, 'logo_ares_trimmed.png') };
-const LOGO_AR = { seavuria: 460 / 92, ares: ARES_AR };
+const LOGO = { seavuria: path.join(ROOT, CFG.logos.seavuria), ares: path.join(ASSETS, 'logo_ares_education.png') };
+// Both logos, in inches on the 13.333 x 7.5 slide, centred on y 7.17 (Mark, 30 Dec 2026). The panel is for dark slides.
+const LOGO_BOX = {
+  ares: { x: 10.192, y: 7.01, w: 0.761, h: 0.32 },
+  seavuria: { x: 11.133, y: 7.02, w: 1.5, h: 0.3 },
+  panel: { x: 10.072, y: 6.95, w: 2.681, h: 0.44 },
+};
+// The space kept free for the logos is that of the larger ones before 30 Dec 2026, so nothing else on a slide moves.
+const LOGO_SPACE = { w: 0.5 * 460 / 92 + 0.5 * 560 / 304 + 0.5, h: 0.5 };
 
 function lessonLength(lesson) {
   const override = CFG.lesson_length_overrides?.[lesson.lessonId];
@@ -138,8 +143,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   const footers = [];
   function footer(slide, dark = false) {
     const lines = attr.slideLines.map(line => line.map(run => run.text).join(''));
-    const logoH = 0.5, lw1 = logoH * LOGO_AR.seavuria, lw2 = logoH * LOGO_AR.ares;
-    const panelW = lw1 + lw2 + 0.5, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 12;
+    const panelW = LOGO_SPACE.w, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 12;
     const th = heightIn(lines.join('\n'), pt, textW);
     if (lines.length > 2 || th > 0.4 + 1e-6) report.errors.push('file footer exceeds two lines at 12 pt');
     const color = dark ? 'E1E1E1' : '444444';
@@ -152,10 +156,10 @@ function build(dataPath, lessonNo, specPath, outPath) {
       },
     })));
     footers.push({ slide, draw: () => slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', wrap: true, fit: 'none' }) });
-    const px = T.W - T.MX - panelW, py = T.H - 0.18 - logoH - 0.06;
-    if (dark) slide.addShape(pptx.ShapeType.roundRect, { x: px, y: py, w: panelW, h: logoH + 0.12, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
-    slide.addImage({ path: LOGO.ares, x: px + 0.15, y: py + 0.06, w: lw2, h: logoH, altText: 'ARES Education logo' });
-    slide.addImage({ path: LOGO.seavuria, x: px + 0.15 + lw2 + 0.2, y: py + 0.06, w: lw1, h: logoH, altText: 'SeaVuria logo' });
+    const py = T.H - 0.18 - LOGO_SPACE.h - 0.06;
+    if (dark) slide.addShape(pptx.ShapeType.roundRect, { ...LOGO_BOX.panel, rectRadius: 0.057, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
+    slide.addImage({ path: LOGO.ares, ...LOGO_BOX.ares, altText: 'ARES Education logo' });
+    slide.addImage({ path: LOGO.seavuria, ...LOGO_BOX.seavuria, altText: 'SeaVuria logo' });
     return Math.min(T.H - 0.18 - th, py) - 0.12; // bottom of the usable content region
   }
 

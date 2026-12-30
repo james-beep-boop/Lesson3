@@ -51,7 +51,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 21: ARES @ 77dd3241 puts credits on two slides and Lesson3 keeps the Word builder's handout bytes.
 // 22: ARES @ 6ac1e812 prints ARES links in the agreed form (http://ares.local/go/?k=...) and corrects
 // the labels of two drawings (issue 1308).
-export const DECK_RENDER_VERSION = 22 + CREDITS_MODE_STEP
+// 23: ARES @ 59c66f87 draws Mark's final ARES Education and SeaVuria logos (30 December 2026).
+export const DECK_RENDER_VERSION = 23 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit ID
