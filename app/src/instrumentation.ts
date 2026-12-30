@@ -31,6 +31,17 @@ export async function register(): Promise<void> {
     await sweepExpiredAresUploads().catch((error) =>
       console.error('Could not clean up old ARES uploads.', error),
     )
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      try {
+        const { getPayload } = await import('payload')
+        const { default: config } = await import('./payload.config')
+        // Payload finishes onInit (including interrupted-job recovery) before starting the crons.
+        await getPayload({ config, cron: true })
+      } catch (error) {
+        // Payload clears a failed initialization, so a request can retry when Postgres is ready.
+        console.error('Could not start Payload at server startup.', error)
+      }
+    }
   }
 }
 

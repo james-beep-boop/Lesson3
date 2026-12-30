@@ -394,6 +394,23 @@ async function evictIfNeeded(): Promise<void> {
 
 /** Holds the render versions the cached `.bin` entries were made with. Not `.bin`, so never evicted. */
 const RENDER_STAMP_FILE = path.join(CACHE_DIR, 'render-versions.stamp')
+const DECK_PREWARM_STAMP_FILE = path.join(CACHE_DIR, 'deck-prewarm-queued.stamp')
+
+function readStamp(file: string): Promise<string | null> {
+  return fs.readFile(file, 'utf8').catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return null
+    throw err
+  })
+}
+
+export async function deckPrewarmQueuedForRender(stamp: string): Promise<boolean> {
+  return (await readStamp(DECK_PREWARM_STAMP_FILE)) === stamp
+}
+
+/** Call only once every presentation job is stored. A lost stamp is safe to retry. */
+export async function markDeckPrewarmQueuedForRender(stamp: string): Promise<void> {
+  await fs.writeFile(DECK_PREWARM_STAMP_FILE, stamp)
+}
 
 /**
  * Empty the cache's top-level `.bin` entries when `stamp` (the current render versions) differs from
@@ -406,12 +423,10 @@ const RENDER_STAMP_FILE = path.join(CACHE_DIR, 'render-versions.stamp')
  */
 export async function clearArtifactsForNewRender(stamp: string): Promise<boolean> {
   await fs.mkdir(CACHE_DIR, { recursive: true })
-  const previous = await fs.readFile(RENDER_STAMP_FILE, 'utf8').catch((err) => {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw err
-  })
-  if (previous === stamp) return false
+  if ((await readStamp(RENDER_STAMP_FILE)) === stamp) return false
   await withCacheWrite(async () => {
+    // Invalidate completion first, even if this clear happens to reuse a previous render version.
+    await fs.rm(DECK_PREWARM_STAMP_FILE, { force: true })
     const entries = await fs.readdir(CACHE_DIR, { withFileTypes: true })
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.bin')) continue
