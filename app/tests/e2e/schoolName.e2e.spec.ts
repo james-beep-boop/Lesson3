@@ -91,11 +91,16 @@ for (const width of [1280, 390]) {
       'Content ManagerFind lesson plans and presentations, improve them, and share your changes.',
     )
     const credit = page.locator('.login-brandbar__logos')
-    // The logo files load for a signed-out visitor.
+    // The logo files load for a signed-out visitor, at the size the page gives for them.
     for (const image of await credit.getByRole('img').all())
       await expect
-        .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalHeight))
-        .toBe(136)
+        .poll(() =>
+          image.evaluate((el) => {
+            const img = el as HTMLImageElement
+            return img.naturalHeight > 0 && img.naturalHeight === Number(img.getAttribute('height'))
+          }),
+        )
+        .toBe(true)
     const icon = page.locator('.login-brandbar .brand__icon')
     await expect
       .poll(() => icon.evaluate((el) => (el as HTMLImageElement).naturalHeight))
