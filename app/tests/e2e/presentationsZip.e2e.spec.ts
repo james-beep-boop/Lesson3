@@ -228,6 +228,24 @@ test('a working presentation link opens and downloads the Official presentation'
 
 test('both menus group formats at 1280px and keep the email formats at 390px', async ({ page }) => {
   const { features } = await fx.payload.findGlobal({ slug: 'system-settings' })
+  // Compare shows only for a deck with two or more readable versions. Add a second one here, not
+  // in the test above, so this test passes when it runs alone (a CI retry runs only this one).
+  const {
+    docs: [deck],
+  } = await fx.payload.find({
+    collection: 'decks',
+    where: { lessonPlan: { equals: planId } },
+    depth: 0,
+  })
+  await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.2',
+      spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+    },
+  })
   await setForumEnabled(fx.payload, true)
   await setAdvancedTools(fx.payload, true)
   try {
@@ -314,8 +332,10 @@ test('both menus group formats at 1280px and keep the email formats at 390px', a
     ] as const) {
       await page.getByRole('button', { name: trigger, exact: true }).click()
       await expect(menu.locator('.share-menu__group-label')).toHaveText(['DOWNLOAD', 'DISCUSS'])
-      // The presentation menu adds its unlabelled favorite group between Download and Discuss.
-      await expect(menu.locator('.share-menu__group')).toHaveCount(trigger === 'Share ▾' ? 2 : 4)
+      // The presentation menu adds two unlabelled groups: Compare (the deck has two versions, see
+      // above), and the favorite group between Download and Discuss. With Edit presentation, that
+      // makes 5 groups.
+      await expect(menu.locator('.share-menu__group')).toHaveCount(trigger === 'Share ▾' ? 2 : 5)
       await expect(menu.getByRole('group', { name: 'Discuss' })).toHaveCSS(
         'border-top-width',
         '1px',

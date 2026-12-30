@@ -3,6 +3,7 @@ import { plural } from './plural'
 import { SUPPORTING_FILE_KINDS } from './supportingFiles'
 
 export const defaultDeletedItemsRetentionDays = 30
+export const aresUnitInUse = 'An uploaded lesson plan already uses this ARES unit.'
 
 export function deletedItemsPeriod(days: number) {
   return `${days} ${days === 1 ? 'day' : 'days'}`

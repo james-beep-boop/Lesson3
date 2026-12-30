@@ -232,7 +232,7 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   await expect(
     (await panelRegion(page, 'Replaced plans and presentations'))
       .getByRole('row')
-      .filter({ hasText: `version ${REPLACED}` })
+      .filter({ hasText: `Version ${REPLACED}` })
       .filter({ hasText: MARK }),
   ).toBeVisible()
 
@@ -255,6 +255,37 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
       '/api/replaced-items',
     ].sort(),
   )
+})
+
+test('Replaced plans and presentations keeps the tools and selection usable at 1280px and 360px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/manage?open=replaced`)
+  const panel = await panelRegion(page, 'Replaced plans and presentations')
+  await panel.getByRole('searchbox').fill(MARK)
+  const table = panel.getByRole('table', { name: 'Lesson plans' })
+  const everything = panel.getByRole('button', { name: /^Delete everything/ })
+  const password = panel.getByLabel('Enter your current password to delete')
+  const row = table.getByRole('row').filter({ hasText: `Version ${REPLACED}` })
+  await expect(everything).toBeDisabled()
+  await expect(table.locator('thead')).toBeVisible()
+  await expect(row.getByRole('link', { name: 'Open' })).toBeVisible()
+  await table.getByRole('checkbox', { name: 'Select all: Lesson plans' }).check()
+  const selected = panel.getByRole('button', { name: 'Delete selected (1)' })
+  await expect(selected).toBeDisabled()
+  await password.fill(fx.password)
+  await expect(selected).toBeEnabled()
+  await expect(selected).toHaveClass(/btn--danger/)
+  await expect(everything).toHaveClass(/btn--danger/)
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(table.locator('thead')).toBeHidden()
+  await expect(row.getByRole('checkbox')).toBeVisible()
+  await expect(row.getByRole('link', { name: 'Open' })).toBeVisible()
+  await expect(selected).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
 test('a Delete panel’s strands open when its rows arrive late', async ({ page }) => {

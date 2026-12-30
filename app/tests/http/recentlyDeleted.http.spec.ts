@@ -154,3 +154,33 @@ it('scopes listing and restore to current delete rights', async () => {
   await drizzleOf(fx.payload).execute(sql`DELETE FROM recently_deleted WHERE id = ${expired}`)
   expect((await restore(expired, 'siteAdmin')).status).toBe(404)
 }, 60_000)
+
+it('lists the ARES conflict while a newer plan uses the unit and still refuses the restore', async () => {
+  const makePlan = (title: string) =>
+    fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}${title}`, subjectGrade: fx.subjectGrade.id },
+    })
+  const old = await makePlan('Deleted ARES plan')
+  const unit = `ARES-U-${String(old.id).padStart(8, '0')}`
+  const db = drizzleOf(fx.payload)
+  const nameUnit = (id: number) =>
+    db.execute(sql`UPDATE lesson_plans SET ares_unit_id = ${unit} WHERE id = ${id}`)
+  await nameUnit(old.id)
+  expect((await wire(`/lesson-plans/${old.id}`, 'siteAdmin', 'DELETE')).status).toBe(200)
+
+  const newer = await makePlan('Newer ARES plan')
+  await nameUnit(newer.id)
+  const entry = (await list('siteAdmin')).find(({ title }) => title === old.title)!
+  const conflict = 'An uploaded lesson plan already uses this ARES unit.'
+  expect(entry.conflict).toBe(conflict)
+  const response = await restore(entry.id, 'siteAdmin')
+  expect(response.status).toBe(409)
+  expect(await response.json()).toMatchObject({
+    errors: [expect.objectContaining({ message: conflict })],
+  })
+
+  expect((await wire(`/lesson-plans/${newer.id}`, 'siteAdmin', 'DELETE')).status).toBe(200)
+  expect((await list('siteAdmin')).find(({ id }) => id === entry.id)?.conflict).toBeNull()
+  expect((await restore(entry.id, 'siteAdmin')).status).toBe(200)
+}, 60_000)

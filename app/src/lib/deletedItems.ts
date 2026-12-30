@@ -8,7 +8,7 @@ import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import type { LessonBundleVersion, User } from '../payload-types'
-import type { DeletedSection } from './deletedItemsCopy'
+import { aresUnitInUse, type DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
 import { KENYA_TIME_ZONE } from './formatDate'
@@ -76,9 +76,6 @@ const sectionOf: Record<Kind, DeletedSection> = {
   'deck-versions': 'presentations',
   'supporting-files': 'documents',
 }
-
-/** The refusal in `restoreDeletedItem.ts`, which the list can tell ahead for a whole lesson plan. */
-export const aresUnitInUse = 'An uploaded lesson plan already uses this ARES unit.'
 
 export const canUseRecentlyDeleted = (user: User | null | undefined) =>
   deletableVersionsWhere(user) !== false
