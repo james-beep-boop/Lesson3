@@ -11,8 +11,8 @@ const LOGOS = [
     name: 'ARES Education',
     href: 'https://areseducation.org',
     src: '/logos/ares-logo.png',
-    width: 173,
-    height: 73,
+    width: 666,
+    height: 280,
   },
   {
     name: 'SeaVuria',
