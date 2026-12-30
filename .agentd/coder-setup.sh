@@ -111,12 +111,11 @@ else
 fi
 
 # Native packages: the lockfile lists the linux-arm64 builds as optional packages, and npm installs
-# them only if it chose them. A missing one would fail later, far from here, so check now. (The
-# Spark is glibc, so the gnu canvas build is the one that matters.)
+# them only if it chose them. A missing one would fail later, far from here, so check now.
 if [ "$(uname -s)" = Linux ]; then
   case "$(uname -m)" in
     aarch64 | arm64)
-      for pkg in @img/sharp-linux-arm64 @napi-rs/canvas-linux-arm64-gnu; do
+      for pkg in @img/sharp-linux-arm64; do
         if [ ! -d "$app/node_modules/$pkg" ]; then
           echo "coder-setup: $pkg is not installed, so its linux-arm64 binary is missing" >&2
           exit 1
