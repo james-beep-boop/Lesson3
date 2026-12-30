@@ -1,6 +1,4 @@
 import React from 'react'
-import { curationApprovalSelect } from '../../fields/curationApproval'
-import { curationApproverName } from '../../lib/curationApproval'
 import { traverseFields, type BeforeDocumentControlsServerProps } from 'payload'
 import { fieldAffectsData } from 'payload/shared'
 
@@ -13,7 +11,6 @@ import {
   findPersonalFavorites,
   findPersonalPresentationFavorites,
 } from '../../lib/personalFavorites'
-import { postTagLabels } from '../../lib/discussionText'
 import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
@@ -23,9 +20,9 @@ import {
   versionRoundNote,
   type VersionSeries,
 } from '../../lib/versionSeries'
-import { userDisplayName } from '../../lib/widgetUser'
 import type { User } from '../../payload-types'
 import LessonControls from './index'
+import { findDeckHistory } from './deckHistory'
 
 /**
  * The version edit view's controls, registered as `beforeDocumentControls`: a server wrapper so
@@ -93,9 +90,9 @@ export default async function LessonControlsServer({
       : null
     const deckId = relId(version?.deck)
     const caller = staffUser(user)
-    const [deck, choices, favorites] =
+    const [deck, favorites] =
       deckId == null
-        ? [null, { docs: [] }, undefined]
+        ? [null, undefined]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -106,28 +103,15 @@ export default async function LessonControlsServer({
               disableErrors: true,
               select: { lessonPlan: true, round: true },
             }),
-            payload.find({
-              collection: deckSeries.versions,
-              user,
-              overrideAccess: false,
-              depth: 1, // the author's name
-              populate: { users: { name: true } },
-              pagination: false,
-              sort: '-createdAt',
-              where: { deck: { equals: deckId } },
-              select: {
-                semver: true,
-                round: true,
-                replacedAt: true,
-                createdAt: true,
-                author: true,
-                changeTags: true,
-                changeNote: true,
-                ...curationApprovalSelect,
-              },
-            }),
             caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
           ])
+    // The Version history list, after the deck: its round labels older versions.
+    const choices =
+      deckId == null
+        ? []
+        : ((
+            await findDeckHistory(payload, { decks: [{ id: deckId, round: deck?.round }], user })
+          ).get(deckId) ?? [])
     const favorite = deckId == null ? undefined : favorites?.get(deckId)
     return (
       <LessonControls
@@ -135,7 +119,7 @@ export default async function LessonControlsServer({
         collection={collection}
         deckPlanId={relId(deck?.lessonPlan)}
         favoriteId={
-          caller && choices.docs.some((choice) => choice.id === versionId)
+          caller && choices.some((choice) => choice.id === versionId)
             ? favorite?.versionId === versionId
               ? favorite.id
               : null
@@ -144,20 +128,7 @@ export default async function LessonControlsServer({
         flags={flags}
         hasDraft={hasDraft}
         imported={version ? isImportedDeckVersion(version) : false}
-        versions={choices.docs.map((choice) => ({
-          id: choice.id,
-          semver: choice.semver,
-          createdAt: choice.createdAt,
-          note: versionRoundNote(deckSeries, choice, deck?.round),
-          savedBy:
-            choice.author && typeof choice.author === 'object'
-              ? userDisplayName(choice.author)
-              : null,
-          reasons: postTagLabels(choice.changeTags),
-          reasonNote: choice.changeNote,
-          curationApprovedAt: choice.curationApprovedAt,
-          curationApprover: curationApproverName(choice),
-        }))}
+        versions={choices}
         roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
       />
     )

@@ -128,7 +128,7 @@ export const EDITED_SLIDES: EditedSection = {
 export const EDITED_PLAN_PARTS: EditedSection = {
   heading: 'Lesson plans',
   column: 'Part of a lesson plan',
-  noun: 'part',
+  noun: 'section',
   explains: 'Each lesson phase, the final explanation and the summary table count separately.',
   page: 'plansPage',
   series: planSeries,

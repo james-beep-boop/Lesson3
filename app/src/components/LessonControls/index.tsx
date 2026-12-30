@@ -1646,7 +1646,7 @@ export default function LessonControls({
               ...(canEdit
                 ? [{ key: 'help', label: 'Help', onSelect: () => setHelpOpen(true) }]
                 : []),
-              ...(isDeck && !editing && versions.length > 0
+              ...(isDeck && versions.length > 0
                 ? [
                     {
                       key: 'history',
@@ -1827,6 +1827,7 @@ export default function LessonControls({
           labels={versionLabels}
           currentId={Number(id)}
           officialId={officialVersionId}
+          newTab={editing}
           href={(versionId) =>
             editVersionHref({
               collection,

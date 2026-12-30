@@ -18,6 +18,7 @@ import SchoolName from '@/components/SchoolName'
 import { COUNTED_PERIODS, viewHref, type SearchParams } from '@/lib/countedLists'
 import { POST_TAGS } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
+import { plural } from '@/lib/plural'
 import {
   EDITED_ORDERS,
   EDITED_PLAN_PARTS,
@@ -147,7 +148,7 @@ function Section({
             }))}
           />
           <p className="muted">
-            Showing {list.rows.length} of {list.total} {noun}s. {explains}
+            Showing {list.rows.length} of {plural(list.total, noun)}. {explains}
           </p>
           <Pager
             page={list.page}

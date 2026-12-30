@@ -199,7 +199,7 @@ describe('the page', () => {
       '<th scope="col">Part of a lesson plan</th>',
       `>${PHASE}</a>`,
       '>Biology · Grade 10 · Cell Structure · Final explanation · v1.0.0</a>',
-      'Showing 2 of 61 parts. Each lesson phase, the final explanation and the summary table count separately.',
+      'Showing 2 of 61 sections. Each lesson phase, the final explanation and the summary table count separately.',
       'Download as CSV',
     ].map((text) => html.indexOf(text))
     expect(at).not.toContain(-1)
@@ -207,6 +207,19 @@ describe('the page', () => {
     // The slides are on their page 2 and the lesson plans on their page 1.
     expect(html).toContain('page=1&amp;plansPage=1#disc-edited-slides')
     expect(html).toContain('page=2&amp;plansPage=2#disc-edited-lesson-plans')
+  })
+
+  it('uses the singular for one section and one slide', async () => {
+    setup(
+      siteAdmin,
+      [{ ...row, total: '1' }],
+      [],
+      [planPartRow].map((at) => ({ ...at, total: '1' })),
+    )
+    const html = await page({ period: 'all' })
+    expect(html).toContain('Showing 1 of 1 slide. ')
+    expect(html).toContain('Showing 1 of 1 section. ')
+    expect(html).not.toContain('1 of 1 sections')
   })
 
   it.each([
@@ -364,7 +377,7 @@ describe('the versions behind a row', () => {
       lesson: 'ares:bio-10-1-3',
       part: 'Explain Phase',
     })
-    expect(html).toContain('Versions that changed this part')
+    expect(html).toContain('Versions that changed this section')
     expect(html).toContain('Only people who can edit this lesson plan see this page.')
     expect(html).toContain('<a href="/admin/collections/lesson-bundle-versions/41">v1.0.3</a>')
     expect(findDistinct.mock.calls).toEqual([[readAsEditor('lesson-bundle-versions', [52, 50])]])

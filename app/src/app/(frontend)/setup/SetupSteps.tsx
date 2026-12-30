@@ -262,7 +262,8 @@ export function SetupSteps({
     <article className={styles.setup}>
       <PageHeader
         title="Set up this school"
-        actions={<PageBackLink href="/manage" label="Back to Manage" />}
+        // The summary has its own "Go to Manage" button, so it does not repeat this link.
+        actions={step === 5 ? undefined : <PageBackLink href="/manage" label="Back to Manage" />}
       />
       <p>
         Steps for the technician, such as backups and updates, are in the <TechnicianGuideLink />.
@@ -675,7 +676,7 @@ export function SetupSteps({
         <>
           <dl className={styles.card}>
             <dt>School</dt>
-            <dd>{school ?? 'Not recorded'}</dd>
+            <dd>{school?.trim() || 'Not recorded'}</dd>
             <dt>ARES school code</dt>
             <dd>{code ?? 'Not recorded'}</dd>
             <dt>Installation ID</dt>
@@ -684,7 +685,7 @@ export function SetupSteps({
             <dd>
               {status.planCount} lesson plans and {status.deckCount} presentations
             </dd>
-            <dt>Teachers added</dt>
+            <dt>Teachers added from a list</dt>
             <dd>{status.teachers}</dd>
             <dt>Backups</dt>
             <dd>{backupSummary}</dd>

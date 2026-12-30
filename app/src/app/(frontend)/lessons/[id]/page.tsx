@@ -70,6 +70,8 @@ import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { lessonDetails, readLessonUserNames } from '@/lib/lessonDetails'
 import { deckOnPlanVersion } from '@/lib/derivedLessonEffects'
+import { findDeckHistory } from '@/components/LessonControls/deckHistory'
+import type { HistoryVersion } from '@/components/LessonControls/VersionHistory'
 import { noteIdsByLesson, waitingNotesOnPlan } from '@/lib/feedbackNotePages'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
@@ -275,7 +277,13 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
       depth: 0,
       pagination: false,
       sort: 'lessonNumber',
-      select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
+      select: {
+        lessonNumber: true,
+        lessonKey: true,
+        substrandId: true,
+        officialVersion: true,
+        round: true,
+      },
     }),
     // Teachers find uploaded supporting files in this menu. Editable plans keep them on the catalogue row.
     canEdit
@@ -427,35 +435,44 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
     )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
-  const [madeFor, { docs: deckVersions }, presentationFavorites, readableDeckVersions] =
-    await Promise.all([
-      changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
-      // The version numbers for the Presentation menus of the decks the caller can read.
-      deckVersionIds.length
-        ? payload.find({
-            collection: 'deck-versions',
-            where: { id: { in: deckVersionIds } },
-            depth: canApprove ? 1 : 0,
-            pagination: false,
-            overrideAccess: true,
-            select: {
-              semver: true,
-              curationApprovedAt: true,
-              ...(canApprove ? { curationApprovedBy: true } : {}),
-            },
-            populate: { users: { name: true } },
-          })
-        : { docs: [] },
-      findPersonalPresentationFavorites(
-        payload,
-        user,
-        pageDecks.map(({ id }) => id),
-      ),
-      // For Compare. Without editing access a teacher can read only the Official version.
-      canEdit && pageDecks.length
-        ? findReadableDeckVersions(payload, { deckIds: pageDecks.map(({ id }) => id), user })
-        : [],
-    ])
+  const [
+    madeFor,
+    { docs: deckVersions },
+    presentationFavorites,
+    readableDeckVersions,
+    deckHistory,
+  ] = await Promise.all([
+    changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
+    // The version numbers for the Presentation menus of the decks the caller can read.
+    deckVersionIds.length
+      ? payload.find({
+          collection: 'deck-versions',
+          where: { id: { in: deckVersionIds } },
+          depth: canApprove ? 1 : 0,
+          pagination: false,
+          overrideAccess: true,
+          select: {
+            semver: true,
+            curationApprovedAt: true,
+            ...(canApprove ? { curationApprovedBy: true } : {}),
+          },
+          populate: { users: { name: true } },
+        })
+      : { docs: [] },
+    findPersonalPresentationFavorites(
+      payload,
+      user,
+      pageDecks.map(({ id }) => id),
+    ),
+    // For Compare. Without editing access a teacher can read only the Official version.
+    canEdit && pageDecks.length
+      ? findReadableDeckVersions(payload, { deckIds: pageDecks.map(({ id }) => id), user })
+      : [],
+    // Each presentation's Version history, for the Presentation menus of those who can edit.
+    canEdit && pageDecks.length
+      ? findDeckHistory(payload, { decks: pageDecks, user })
+      : new Map<number, HistoryVersion[]>(),
+  ])
   const officialByDeck = new Map(pageDecks.map((deck) => [deck.id, relId(deck.officialVersion)]))
   const favoriteVersions = await findPresentationVersionSummaries(
     payload,
@@ -485,6 +502,10 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
           canFavorite: true,
           canCompare:
             readableDeckVersions.filter((version) => relId(version.deck) === deck.id).length > 1,
+          history: {
+            versions: deckHistory.get(deck.id) ?? [],
+            officialId: officialByDeck.get(deck.id) ?? null,
+          },
           favorite: star && favorite ? { ...favorite, favoriteId: star.id } : undefined,
           official,
           officialHref: official

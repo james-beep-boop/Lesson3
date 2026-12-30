@@ -338,6 +338,9 @@ test('a Teacher with editing access keeps the Presentation and Share menus and t
   await expect(menu).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(menu.getByRole('link', { name: 'Edit presentation' })).toBeFocused()
+  // Version history (issue 1424) sits between Edit presentation and the downloads.
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('button', { name: 'Version history' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(
     menu.getByRole('button', { name: 'Download this presentation as PDF' }),

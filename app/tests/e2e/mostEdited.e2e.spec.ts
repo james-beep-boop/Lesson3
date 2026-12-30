@@ -164,7 +164,7 @@ test('a lesson phase saved with the reason Unclear is counted under Lesson plans
     '0',
     /\d{4}/,
   ])
-  await expect(plans).toContainText('Showing 1 of 1 parts.')
+  await expect(plans).toContainText('Showing 1 of 1 section.')
 
   await row.getByRole('link').click()
   await page.waitForURL(/\/discuss\/most-edited\/versions\?/)

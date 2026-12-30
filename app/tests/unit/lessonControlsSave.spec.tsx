@@ -780,7 +780,32 @@ describe("a presentation's version history", () => {
     ])
   })
 
-  it('is not offered while editing, or for a lesson plan', () => {
+  it('opens the other versions in a new tab while editing, and in this tab while viewing', async () => {
+    const versions = [
+      { id: 3, semver: '1.0.2' },
+      { id: 1, semver: '1.0.0' },
+    ]
+    const openLink = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'More ▾' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Version history' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Version history' })
+      return within(dialog).getByRole('link', { name: /Version 1\.0\.2/ })
+    }
+    mocks.search = 'edit=1'
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
+    const editing = await openLink()
+    expect(editing.getAttribute('target')).toBe('_blank')
+    expect(editing.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(editing.getAttribute('href')).toContain('/deck-versions/3')
+    cleanup()
+
+    mocks.search = ''
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
+    const viewing = await openLink()
+    expect(viewing.getAttribute('target')).toBeNull()
+  })
+
+  it('is offered while editing a presentation, and not for a lesson plan', () => {
     const versions = [{ id: 1, semver: '1.0.0' }]
     const offered = () => {
       const more = screen.queryByRole('button', { name: 'More ▾' })
@@ -788,7 +813,7 @@ describe("a presentation's version history", () => {
       return screen.queryByRole('button', { name: 'Version history' }) !== null
     }
     render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
-    expect(offered()).toBe(false)
+    expect(offered()).toBe(true)
     cleanup()
     mocks.search = ''
     render(<LessonControls versions={versions} />)

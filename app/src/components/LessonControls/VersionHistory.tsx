@@ -7,6 +7,7 @@ import { formatDay } from '../../lib/formatDate'
 import type { VersionChoice } from '../CombineVersions'
 import CurationApprovalLabel from '../CurationApprovalLabel'
 import Modal from '../Modal'
+import NewTabLink from '../NewTabLink'
 
 /** A version in the history: who saved it, and the optional reason they gave (issue 1295). */
 export interface HistoryVersion extends VersionChoice {
@@ -29,6 +30,7 @@ export default function VersionHistory({
   currentId,
   officialId,
   href,
+  newTab = false,
   onClose,
 }: {
   versions: HistoryVersion[]
@@ -36,6 +38,8 @@ export default function VersionHistory({
   currentId: number
   officialId?: number | null
   href: (id: number) => string
+  /** While someone is editing, the links open in a new tab, so their unsaved changes stay put. */
+  newTab?: boolean
   onClose: () => void
 }) {
   return (
@@ -50,6 +54,8 @@ export default function VersionHistory({
             <dt>
               {version.id === currentId ? (
                 `${labels.get(version.id)} (viewing)`
+              ) : newTab ? (
+                <NewTabLink href={href(version.id)} name={labels.get(version.id) ?? ''} />
               ) : (
                 <Link href={href(version.id)}>{labels.get(version.id)}</Link>
               )}

@@ -39,6 +39,7 @@ it('groups school settings, features and new accounts in the plain form', () => 
   expect(screen.getByRole('heading', { name: 'About this school' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Features' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'New accounts' })).toBeTruthy()
+  expect(screen.getByText(/Combine versions of a lesson plan, in its More menu/)).toBeTruthy()
   expect(screen.getByText(/Combine versions.*Show details/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy()
 })

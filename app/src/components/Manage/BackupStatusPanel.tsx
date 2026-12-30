@@ -62,7 +62,7 @@ export function BackupStatusPanel({
         </p>
       </div>
       <details className="lp-manage__technical">
-        <summary>Technical details (for the server operator)</summary>
+        <summary>Technical details (for the technician)</summary>
         <dl>
           {status.technical.map((row) => (
             <React.Fragment key={row.label}>
