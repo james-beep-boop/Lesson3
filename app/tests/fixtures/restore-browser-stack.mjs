@@ -4,9 +4,11 @@ import { spawn, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
   chmodSync,
+  cpSync,
   existsSync,
   linkSync,
   lstatSync,
+  mkdirSync,
   readFileSync,
   unlinkSync,
   writeFileSync,
@@ -18,13 +20,18 @@ const [archive] = process.argv.slice(2)
 const path = 'out/ops/backup-jobs.sock'
 const journalPath = 'out/ops/restore-journal.json'
 const receiptPath = 'out/ops/restore-browser-job.json'
-const recoveryKeyPath = 'disk-backups/school-recovery-key.age'
+const media = `${process.cwd()}/recovery-media`
+const mount = `${media}/SCHOOL USB`
+const usb = `${mount}/lesson3-backups`
+const replacementDisk = `${process.cwd()}/replacement-disk`
+const recoveryKeyPath = `${usb}/school-recovery-key.age`
+const mountTools = `${process.cwd()}/probe-recovery-mounts.sh`
 const password = randomBytes(16).toString('hex')
 let interruptNext = false
 let completedHostJobs = 0
 
-// The first backup uses the probe identity. Publish a password-locked, armored copy in the disk
-// backup folder, in the same format as school setup. The password travels only over pipes and a PTY.
+// The first backup uses the probe identity. Put its password-locked key beside the USB copy,
+// in the same format as school setup. The password travels only over pipes and a PTY.
 async function createRecoveryKey() {
   await new Promise((resolve, reject) => {
     const age = spawn('script', [
@@ -33,7 +40,7 @@ async function createRecoveryKey() {
       '--echo',
       'never',
       '-c',
-      `age -p -a -o ${recoveryKeyPath} keys/identity`,
+      `age -p -a -o "${recoveryKeyPath}" keys/identity`,
       '/dev/null',
     ])
     const timer = setTimeout(() => age.kill(), 15_000)
@@ -65,6 +72,27 @@ async function createRecoveryKey() {
     'The restore probe did not create a complete armored recovery key',
   )
 }
+mkdirSync(`${usb}/daily`, { recursive: true })
+mkdirSync(replacementDisk)
+cpSync('disk-backups/files', `${usb}/files`, { recursive: true })
+const originalInstallation = readFileSync('disk-backups/.lesson3-installation', 'utf8').trim()
+writeFileSync(`${usb}/.lesson3-installation`, originalInstallation + '\n')
+writeFileSync(`${usb}/.lesson3-backup-volume`, '')
+// Only simulate USB mount discovery. The archive, password, app and database swap are real.
+writeFileSync(
+  mountTools,
+  `findmnt() {
+  case "$*" in
+    "-M $PROBE_USB_MOUNT -rn -o MAJ:MIN,SOURCE,ID,UUID") echo '8:211 /dev/sdprobe 931 ABCD-0931' ;;
+    "-T $PROBE_USB_MOUNT/lesson3-backups -rn -o ID") echo 931 ;;
+    *) command findmnt "$@" ;;
+  esac
+}
+lsblk() {
+  if [[ "\${@: -1}" == /dev/sdprobe ]]; then echo 'disk usb 351'; else command lsblk "$@"; fi
+}
+`,
+)
 await createRecoveryKey()
 
 // Stand in for systemd socket activation. The endpoint, host dispatcher, age, Postgres, migrations
@@ -76,6 +104,11 @@ const server = createServer({ allowHalfOpen: true }, (socket) => {
     env: {
       ...process.env,
       ...interrupt,
+      BASH_ENV: mountTools,
+      PROBE_USB_MOUNT: mount,
+      BACKUP_MEDIA_DIR: media,
+      BACKUP_DISK_DIR: replacementDisk,
+      BACKUP_RCLONE_REMOTE: '',
       RESTORE_APP_WAIT_SECONDS: '240',
       RESTORE_APP_POLL_SECONDS: '1',
     },
@@ -136,12 +169,14 @@ const expire = (file = journalPath) => {
   assert.notEqual(edited, raw)
   writeFileSync(file, edited)
 }
-async function login() {
+const backupAccount = 'probe-admin@restore.test'
+const replacementAccount = 'replacement-admin@restore.test'
+async function login(email) {
   return eventually('The app did not let the probe administrator sign in', async () => {
     const response = await fetchApi(
       '/users/login',
       jsonPost({
-        email: 'probe-admin@restore.test',
+        email,
         password: 'probe-only-1234',
       }),
     ).catch(() => null)
@@ -151,7 +186,7 @@ async function login() {
 let token
 const headers = () => ({ Authorization: `JWT ${token}` })
 const run = (body) => fetchApi('/backup-control/run', jsonPost(body, headers()))
-async function mutate(body, expected = 'restore-finished') {
+async function mutate(body, expected = 'restore-finished', account = backupAccount) {
   const completedBefore = completedHostJobs
   const response = await run(body)
   assert.equal(response.status, 202, body.job)
@@ -165,7 +200,7 @@ async function mutate(body, expected = 'restore-finished') {
   assert.equal(receipt?.id, id, `Host dispatcher exited without writing a receipt for ${body.job}`)
   assert.equal(receipt.result, expected, body.job)
   assert.equal(Buffer.from(receipt.actorHex, 'hex').toString(), 'Probe admin')
-  token = await login()
+  token = await login(account)
   await eventually('The Backups page did not receive the host result', async () => {
     const recent = await fetchApi('/backup-control/recent', { headers: headers() })
     assert.equal(recent.status, 200)
@@ -179,22 +214,33 @@ async function mutate(body, expected = 'restore-finished') {
 
 // Use the real backup with a fixed timestamp whose UTC and Kenya dates differ.
 const browserArchive = 'lesson3-20261031T220000Z-browser-probe.dump.age'
-const browserArchivePath = 'disk-backups/daily/' + browserArchive
+const browserArchivePath = `${usb}/daily/${browserArchive}`
 linkSync('disk-backups/daily/' + archive, browserArchivePath)
 try {
-  token = await login()
+  sql(
+    `UPDATE system_settings SET installation_id = 'a43b4198-12bd-4e91-a049-76bbce801234';
+    UPDATE users SET email = '${replacementAccount}' WHERE email = '${backupAccount}';`,
+    'lesson3',
+  )
+  token = await login(replacementAccount)
   assert.equal(plans(), '2')
   const response = await run({ job: 'list' })
   assert.equal(response.status, 200)
-  const id = 'disk/daily/' + browserArchive
-  const listed = (await response.json()).backups.find((backup) => backup.id === id)
-  assert(listed, 'the real host dispatcher lists the backup')
+  const [listed] = (await response.json()).backups
+  assert(listed, 'the real host dispatcher lists the USB backup without backup setup')
+  const { id } = listed
+  assert.match(id, /^usb-[0-9a-f]{16}\/daily\//)
+  assert.deepEqual(listed.drive, { label: 'SCHOOL USB', fromAnotherServer: true })
   assert.equal(listed.at, '2026-10-31T22:00:00.000Z')
   const restore = { job: 'restore', id, password, typed: '2026-11-01' }
 
   assert.equal((await run({ ...restore, typed: '2026-10-31' })).status, 400)
   assert.equal(journal(), null)
-  await mutate({ ...restore, password: 'wrong test password' }, 'restore-failed')
+  await mutate(
+    { ...restore, password: 'wrong test password' },
+    'restore-failed',
+    replacementAccount,
+  )
   assert.equal(journal(), null)
   assert.equal(plans(), '2')
   console.log('ok   browser restore refuses a wrong date or password without touching live data')
@@ -202,19 +248,25 @@ try {
   const restored = await mutate(restore)
   assert.equal(plans(), '1')
   assert.equal(journal().state, 'provisional')
-  await mutate({ job: 'undo', journal: restored, typed: 'undo' })
+  await mutate(
+    { job: 'undo', journal: restored, typed: 'undo' },
+    'restore-finished',
+    replacementAccount,
+  )
   assert.equal(plans(), '2')
   assert.equal(journal().state, 'undone')
   const { id: undoneId, undone, undoUntil } = journal()
+  assert(
+    existsSync(`${replacementDisk}/before-setup/undo-${undoneId}/premigrate`) &&
+      !existsSync(`${replacementDisk}/.lesson3-installation`),
+    'Undo keeps its safety backup apart from the replacement server’s future backup setup',
+  )
   discard()
   assert.equal(kept(undone), '1')
 
   // A new restore can start right away even though the undone copy is still being kept.
-  // This fixture owns the disposable recovery key. Recreate it so the next restore does not depend
-  // on artifacts left by the earlier restore and discard steps.
-  await createRecoveryKey()
   interruptNext = true
-  const interrupted = await mutate(restore, 'restore-failed')
+  const interrupted = await mutate(restore, 'restore-failed', replacementAccount)
   assert.equal(journal().state, 'approved')
   assert.equal(plans(), '2')
   await mutate({ job: 'resume', journal: interrupted })
@@ -240,6 +292,7 @@ try {
   assert.equal(kept(previous), '0')
   assert.equal(plans(), '1')
   assert.equal(journal(), null)
+  assert.equal(readFileSync(`${usb}/.lesson3-installation`, 'utf8').trim(), originalInstallation)
   assert(
     !readFileSync('out/ops/restore-browser.log', 'utf8').includes(password),
     'audit exposed password',

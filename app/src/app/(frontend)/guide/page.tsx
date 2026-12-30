@@ -2619,6 +2619,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     since the restore will be lost from the live site.
                   </p>
                   <p>
+                    On a replacement server, sign in as its Site Administrator and plug in the
+                    school’s USB backup drive. If <strong>Set up this school</strong> is open,
+                    choose <strong>Back to Manage</strong>. You can use{' '}
+                    <strong>Choose a backup</strong> before setting up backups. Pick the copy by its
+                    date and drive name. Restoring from another server replaces the data and
+                    accounts on this server. After the restore, sign in with an account from the
+                    backup.
+                  </p>
+                  <p>
                     See the <TechnicianGuideLink /> for backup setup and restore steps.
                   </p>
                 </GuideAccordionPanel>

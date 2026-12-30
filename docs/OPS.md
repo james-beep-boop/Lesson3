@@ -738,21 +738,30 @@ after that backup is lost. Agree the restore with the school's administrator fir
 ### Restore in the browser
 
 Use a trusted school network and sign in as a Site Administrator. Have the backup password from
-the recovery sheet ready. If the backup is on a USB drive, plug it in and leave it connected. Keep
-the `files/` folder on the drive with the backup. A backup made before the current school key was set
-up needs a different key: see [Which key opens a backup](#which-key-opens-a-backup).
+the recovery sheet ready. On a replacement server, create the first Site Administrator account
+in **Set up this school**. Choose **Back to Manage**. You can restore before setting up backups
+on that server.
+
+If the backup is on the school's USB drive, plug it into the server and leave it connected. Keep
+the `files/` folder and `school-recovery-key.age` with the backups on the drive. A backup made
+before the current school key was set up needs a different key. See
+[Which key opens a backup](#which-key-opens-a-backup).
 
 1. Open **Manage → Backups** and select **Choose a backup**.
-2. Pick the backup by its date and place. Select **Restore this backup** and read which work
-   will be lost.
+2. Pick the backup by its date and place. USB backups show the drive's name. Select
+   **Restore this backup** and read the warning. Restoring from another server replaces the data
+   and accounts on this server.
 3. Enter the backup password. Type the date shown on the form. Select **Start restore**.
 4. Keep the page open while the program checks the backup and restarts. The page checks again
-   by itself. If it asks you to sign in, use the account and password from the date of the backup.
+   by itself. Sign in with an account and password from the date of the backup.
 5. When the page says **The backup was restored**, open a lesson you know and check that it is
    back. Try downloading it as Word and PDF.
 6. If the school uses Classroom Navigator, open **Manage → School name and features**. If it says
    there is no school key, open the admin page in Classroom Navigator and press **Connect to Content
    Manager**. Do the same after an undo. A key that was revoked never comes back with a backup.
+
+If **This server was set up before** appears after a restart, sign in as the school's Site
+Administrator and choose **Keep everything**.
 
 The page shows **Undo available until** and the date. To put back the data you had before the
 restore, select **Undo restore**, type **undo**, and select **Undo restore** again. Anything saved
@@ -2382,6 +2391,8 @@ then takes a backup of the current database with `backup-db.sh --label premigrat
 (stopping first, so the backup holds every write), and only then swaps back in one transaction and
 restarts. The restored database is kept as `lesson3_undone_<UTC>` until `--discard-previous`. If that
 backup fails, nothing is undone and the app is started again.
+Before a school recovery key is set up, browser undo saves this copy in
+`before-setup/undo-<UTC>` inside the server's disk backup folder. It opens with ARES's key.
 
 **If the automatic check after the swap fails**, the script says so, offers `--undo` (or `--resume` to
 repeat the start and check), and does nothing else on its own.

@@ -33,6 +33,48 @@ const marked = 'lesson3-20261227T030000Z-without-notes.dump.age'
 const unmarked = 'lesson3-20261226T030000Z.dump.age'
 const json = (body: object) => ({ ok: true, json: async () => body })
 
+it('tells the technician to plug in the backup drive when the list is empty', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.endsWith('/recent') ? json({ jobs: [] }) : json({ result: 'listed', backups: [] }),
+    ),
+  )
+  render(<BackupJobsPanel usb={false} />)
+  await screen.findByText('No backup jobs yet.')
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a backup' }))
+  await screen.findByText(
+    "No backups found. Plug in the school's USB backup drive and choose this again.",
+  )
+})
+
+it('names the USB drive and warns about replacing accounts before a foreign restore', async () => {
+  const backup = {
+    id: `usb-0123456789abcdef/daily/${unmarked}`,
+    place: 'usb',
+    at: '2026-12-26T03:00:00Z',
+    bytes: 100,
+    stream: 'daily',
+    drive: { label: 'SCHOOL BACKUP', fromAnotherServer: true },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.endsWith('/recent') ? json({ jobs: [] }) : json({ result: 'listed', backups: [backup] }),
+    ),
+  )
+  render(<BackupJobsPanel usb={false} />)
+  await screen.findByText('No backup jobs yet.')
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a backup' }))
+  await screen.findByRole('option', { name: /SCHOOL BACKUP/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Restore this backup' }))
+  expect(
+    screen.getByText(
+      'This backup comes from another server. Restoring replaces everything on this server, including its accounts. After the restore, sign in with an account from the backup.',
+    ),
+  ).toBeTruthy()
+})
+
 it('warns before restoring a marked copy, including one downloaded to USB', async () => {
   const backups = [
     { id: `offsite/daily/${marked}`, place: 'offsite', at: '2026-12-27T03:00:00Z' },

@@ -6,8 +6,11 @@ let fx: RoleFixture
 let admin: string
 const password = 'school fixture password'
 const usb = 'usb/weekly/lesson3-20261212T223000Z-weekly.dump.age'
-const restore = { job: 'restore', id: usb, password, typed: '2026-12-13' }
+const oldUsb = 'usb-5c0f3a9e1b7d2c46/weekly/lesson3-20261212T222900Z-weekly.dump.age'
+const checkUsb = { job: 'check', id: oldUsb, password }
+const restore = { job: 'restore', id: oldUsb, password, typed: '2026-12-13' }
 const recoveryJobs = [
+  checkUsb,
   restore,
   { job: 'status' },
   { job: 'undo', journal: 'a'.repeat(32), typed: 'undo' },
@@ -81,6 +84,12 @@ it('lists, runs and records jobs through the host socket', async () => {
     result: 'listed',
     backups: [
       { id: usb, place: 'usb', bytes: 125000 },
+      {
+        id: oldUsb,
+        place: 'usb',
+        bytes: 100000,
+        drive: { label: 'SCHOOL BACKUP', fromAnotherServer: true },
+      },
       { place: 'disk', bytes: 23400 },
     ],
   })
@@ -100,7 +109,7 @@ it('lists, runs and records jobs through the host socket', async () => {
       result: 'usb',
     })
 
-  const check = await run({ job: 'check', id: usb, password }, admin)
+  const check = await run(checkUsb, admin)
   expect(check.status).toBe(202)
   const { id: checkId } = await check.json()
   await expect
@@ -115,6 +124,14 @@ it('lists, runs and records jobs through the host socket', async () => {
 }, 20_000)
 
 it('refuses mistaken confirmations before reaching the host and records recovery results', async () => {
+  for (const id of [
+    oldUsb.replace('5c0f3a9e1b7d2c46', 'short'),
+    oldUsb.replace('weekly/', '../'),
+    oldUsb.replace('usb-', '/media/school/'),
+  ]) {
+    expect((await run({ ...checkUsb, id }, admin)).status).toBe(400)
+    expect((await run({ ...restore, id }, admin)).status).toBe(400)
+  }
   for (const typed of ['2026-12-12', '2026-12-14', '13 Dec 2026', '']) {
     expect((await run({ ...restore, typed }, admin)).status).toBe(400)
   }
@@ -160,7 +177,7 @@ it('refuses mistaken confirmations before reaching the host and records recovery
     canUndo: true,
     backupDate: '2026-12-13',
   })
-  expect(status.restore.receipt).toMatchObject({ id, job: 'restore', target: usb })
+  expect(status.restore.receipt).toMatchObject({ id, job: 'restore', target: oldUsb })
   expect(JSON.stringify(status)).not.toContain(password)
   expect((await run({ job: 'undo', journal: id, typed: 'Undo' }, admin)).status).toBe(400)
   await complete({ job: 'resume', journal: id })

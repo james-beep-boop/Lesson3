@@ -646,6 +646,22 @@ BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.
 check "browser restore checks the date before doing database work" not_called 'CREATE DATABASE'
 check "wrong browser date leaves no journal" no_journal
 
+# Before school backup setup, undo still takes a safety backup before it swaps databases.
+prepare_case
+mkdir -p "$SANDBOX/repo/scripts" "$SANDBOX/disk"
+printf 'BACKUP_DISK_DIR=%s\n' "$SANDBOX/disk" >>"$SANDBOX/repo/.env"
+cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "$BACKUP_DISK_DIR" "${BACKUP_RCLONE_REMOTE-unset}" "$*" >>"$CALLS"
+EOF
+chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+BACKUP_BROWSER_CONTROL=1 RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up run undo --undo --browser-id "$BROWSER"
+check "undo before setup backed up to its own disk folder" called \
+  "$SANDBOX/disk/before-setup/undo-20261021T000000Z||--label premigrate-prerestore-undo-20261021T000000Z"
+check "undo before setup recorded the safety backup before the swap" state_is undo-backed-up
+check "undo before setup did not swap before taking the safety backup" not_called 'RENAME TO'
+
 second_restore() {
   BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.dump.age" \
     --into lesson3 --force-prod --browser-id 22222222222222222222222222222222 --backup-date 2026-10-20

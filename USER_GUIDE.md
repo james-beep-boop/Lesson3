@@ -1259,6 +1259,12 @@ backup will be lost. **Undo restore** is available for 30 days after a browser r
 Undo puts back the data you had before the restore. Work saved since the restore will be lost from
 the live site.
 
+On a replacement server, sign in as its Site Administrator and plug in the school's USB backup
+drive. If **Set up this school** is open, choose **Back to Manage**. You can use **Choose a backup**
+before setting up backups. Pick the copy by its date and drive name. Restoring from another server
+replaces the data and accounts on this server. After the restore, sign in with an account from the
+backup.
+
 See **Set up backups** and **Recover lost data** in the
 [Technician guide](docs/OPS.md#part-1--for-the-school-technician).
 

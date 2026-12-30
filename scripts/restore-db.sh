@@ -673,6 +673,20 @@ fail_staged() {
 
 # ─── Undo ────────────────────────────────────────────────────────────────────────────────────────────
 
+backup_before_undo() (
+  if [[ -n "$(j_get browserId)" && -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
+    # Like Back up now before setup, keep ARES-only copies out of the regular backup place.
+    # Use this restore's own folder: the live database may have brought a different installation ID.
+    local id disk
+    id="$(j_get id)"
+    disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+    [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$disk" == /* && -d "$disk" && ! -L "$disk" &&
+       ! -L "$disk/before-setup" ]] || return 1
+    export BACKUP_DISK_DIR="$disk/before-setup/undo-$id" BACKUP_RCLONE_REMOTE=''
+  fi
+  "$REPO_DIR/scripts/backup-db.sh" --label "premigrate-prerestore-undo-$(j_get id)"
+)
+
 do_undo_steps() {
   local previous undone services set state deadline
   previous="$(j_get previous)"; undone="$(j_get undone)"; services="$(j_get services)"
@@ -688,7 +702,7 @@ do_undo_steps() {
 
   if [[ "$state" == undo-services-stopped ]]; then
     echo "restore-db: taking a backup of the current database before undoing (work saved since the restore)"
-    if ! "$REPO_DIR/scripts/backup-db.sh" --label "premigrate-prerestore-undo-$(j_get id)"; then
+    if ! backup_before_undo; then
       start_services "$services"
       set_state "$(j_get undoFrom)"
       die "the pre-undo backup failed, so nothing was undone and the app was started again. Fix the backup destination, then run --undo again."

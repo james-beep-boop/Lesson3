@@ -120,26 +120,31 @@ check_space() { # [bytes to add] [folder that receives them, when not the backup
   STAGE=destination
 }
 
-# USB drives that browser setup may offer, one per line: <id> TAB <free bytes> TAB <mount point>.
+# USB drives for browser setup and recovery: <id> TAB <free bytes> TAB <mount point> TAB <mount ID>.
 # Ubuntu's desktop mounts a plugged-in drive for its signed-in login under /media/<login>; setup never
 # mounts or formats one. A drive must pass the same checks as open_local (its own mount point, not the
 # root filesystem) and sit on a USB disk, the check backup-db.sh makes before it removes a drive. Names
 # are limited to what .env and the job protocol keep intact. The id is a handle for this list only.
 USB_LABEL_RE='^[[:alnum:]][[:alnum:] ._+-]{0,63}$'
 usb_drives() {
-  local media="${BACKUP_MEDIA_DIR:-}" root mount info device free id
+  local media="${BACKUP_MEDIA_DIR:-}" root mount info major_minor device mount_id uuid free id disk_seq
   if [[ -z "$media" ]]; then media="/media/$(id -un)" || return 1; fi
   root="$(root_device)" || return 1
   [[ -n "$root" ]] || return 1
   for mount in "$media"/*; do
     [[ -d "$mount" && ! -L "$mount" && "${mount##*/}" =~ $USB_LABEL_RE ]] || continue
-    info="$(findmnt -M "$mount" -rn -o MAJ:MIN,SOURCE)" || continue
-    device="${info#* }"
-    [[ -n "$info" && "$info" != *$'\n'* && "${info%% *}" != "$root" && "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]] || continue
-    [[ "$(lsblk -snro TYPE,TRAN -- "$device" 2>/dev/null)" =~ (^|$'\n')disk\ usb($|$'\n') ]] || continue
+    info="$(findmnt -M "$mount" -rn -o MAJ:MIN,SOURCE,ID,UUID)" || continue
+    [[ "$info" != *$'\n'* ]] || continue
+    read -r major_minor device mount_id uuid <<<"$info"
+    [[ -n "$major_minor" && "$major_minor" != "$root" && "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ &&
+       "$mount_id" =~ ^[0-9]+$ ]] || continue
+    [[ "$(lsblk -snro TYPE,TRAN,DISK-SEQ -- "$device" 2>/dev/null)" =~ (^|$'\n')disk\ usb\ ([0-9]+)($|$'\n') ]] || continue
+    disk_seq="${BASH_REMATCH[2]}"
     free="$(free_kb "$mount")" || continue
     [[ "$free" =~ ^[0-9]{1,15}$ ]] || continue
-    id="$(printf '%s' "$mount" | sha256sum)"
-    printf '%s\t%s\t%s\n' "${id:0:16}" "$((free * 1024))" "$mount"
+    # PrivateTmp gives each socket job its own mount namespace. Mount IDs only identify a mount
+    # within one job. The kernel's disk sequence number changes when a device is replaced.
+    id="$(printf '%s\n' "$mount" "$major_minor" "$device" "$disk_seq" "$uuid" | sha256sum)"
+    printf '%s\t%s\t%s\t%s\n' "${id:0:16}" "$((free * 1024))" "$mount" "$mount_id"
   done
 }
