@@ -40,7 +40,8 @@ const nextConfig: NextConfig = {
       './src/decks/runner/buildAids.ts',
       './src/decks/figureGuards.ts',
       './src/decks/vendor/{config,data,generators}/**/*',
-      './node_modules/@napi-rs/canvas*/**/*',
+      // The slide builder's text measurement reads harfbuzzjs/hb.wasm with require.resolve.
+      './node_modules/harfbuzzjs/**/*',
       ...[
         'argparse',
         'core-util-is',

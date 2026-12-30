@@ -131,8 +131,10 @@ Next.js standalone output. The local `package.json` marks the vendored JavaScrip
   object used by the DOCX generator. It returns the `.pptx` as a buffer and removes its temporary
   files after calling the upstream builder. The PowerPoint and teacher aid builders use the shared
   fixed-year attribution at runtime. Mark's three PowerPoint byte fixtures use it too.
-- PptxGenJS `4.0.1` builds the slides. `@napi-rs/canvas` `0.1.80` measures text with the bundled
-  Carlito fonts. The Docker base image places the fonts where upstream looks for them. PptxGenJS's
+- PptxGenJS `4.0.1` builds the slides. `harfbuzzjs` `0.10.3` (MIT, WebAssembly, so it runs on
+  every processor) measures text with the bundled Carlito fonts. Pin it exactly: `require` cannot load
+  the 1.x line. Until 2026-12-30 this was `@napi-rs/canvas` `0.1.80`, whose binary stops with
+  "Illegal instruction" on a processor without AVX. The Docker base image places the fonts where upstream looks for them. PptxGenJS's
   declared `image-size` dependency is overridden to `2.0.4`, which fixes the two high-severity
   parsing advisories. The deck build uses PptxGenJS's bundled image handling.
   [PptxGenJS runtime](https://github.com/gitbrent/PptxGenJS/blob/v4.0.1/dist/pptxgen.cjs.js),

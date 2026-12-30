@@ -10,7 +10,7 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
   the code imports but `package.json` does not list. When it flags something you really need, use
   it, or say why in `app/knip.json` next to a narrow entry; don't add blanket ignores. An export
   kept only for a test is fine once the test imports it. The current ignores, each with its reason
-  as a comment in `app/knip.json`: `@napi-rs/canvas` (used only by the vendored deck builder),
+  as a comment in `app/knip.json`: `harfbuzzjs` (used only by the vendored deck builder),
   `@payloadcms/drizzle` (a unit test loads the copy `@payloadcms/db-postgres` installs, by path) and
   exports in `app/scripts/` (a separate cleanup).
 - **Tests:** `npm test` = `test:int` (Vitest, **needs a disposable test DB** — the isolated probe below) + `test:e2e` (Playwright).

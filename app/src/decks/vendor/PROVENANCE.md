@@ -1,6 +1,16 @@
 # Vendored ARES deck builder (do not edit)
 
-Current pin: `59c66f870ad80f4b1a58ec15b08fcd385100f5e9` (branch `lesson3/builder-set-2026-12-25`, coordination #297, 2026-12-30).
+Current pin: `bac9344d6c2865859cc1d683202dfb49a608d4a9` (branch `lesson3/builder-set-2026-12-25`, coordination #297, 2026-12-30).
+Copied from GitHub at that commit and checked against its `data/lesson3_builder_set_2026-12-25/FILES.csv`: `lib/measure.js` only.
+
+- Text is measured with HarfBuzz as WebAssembly (`harfbuzzjs`, exactly 0.10.3, MIT) instead of `@napi-rs/canvas`. The canvas binary stops with "Illegal instruction" on a processor without AVX, such as the Celeron N5105 of the school servers, so no presentation could be made there.
+- Only `harfbuzzjs/hb.wasm` is read, with `require.resolve`. Nothing is downloaded or compiled at installation.
+- Mark: all 771 presentations and the three builder-set examples are the same files as before, byte for byte. So deck render revision stays 23.
+- Upstream's `test_measure_widths.json` (346 widths of the old library) is `app/tests/fixtures/lesson3_builder_set_2026-12-25/measure_widths.json`, checked by `app/tests/unit/deckMeasure.spec.ts`.
+
+### Previous pin `59c66f87`
+
+`59c66f870ad80f4b1a58ec15b08fcd385100f5e9` (coordination #297, 2026-12-30).
 Copied from GitHub at that commit and checked against its `data/lesson3_builder_set_2026-12-25/FILES.csv`: `build_deck.js` and the new `assets/logo_ares_education.png`. `assets/logo_ares_trimmed.png` is removed.
 
 - Mark's final logos: the ARES Education logo (letters over EDUCATION, no map) and the same SeaVuria picture, smaller, at fixed places on the slide. The white panel behind them on dark slides is smaller too.
@@ -105,7 +115,7 @@ The folder **mirrors upstream's layout** because the builder finds its config, l
 - `fixtures/`: pilot spec `L1.spec.json` + `.manifest.json` (Biology SS1.1 Cell Structure) and its lesson data `Biology_Cell_Structure_data.json` from `data/outputs/v2` on the same commit. `L9.spec.json` is upstream's cd13c577 sample `data/presentations_specs_biosample/Biology/SS1.1_Cell_Structure/L9.spec.json`, written under the new CFU rules.
 - `fonts/carlito/`: Carlito TTFs (SIL OFL 1.1, see COPYRIGHT; Debian fonts-crosextra-carlito 20230309). Not from upstream: `lib/measure.js` needs them in `~/.fonts/carlito` or `/usr/share/fonts/truetype/crosextra`.
 
-Runtime npm dependencies: `pptxgenjs` (upstream ^4.0.1), `js-yaml`, `jszip`, `@napi-rs/canvas` (text measurement; prebuilt binaries, no install script).
+Runtime npm dependencies: `pptxgenjs` (upstream ^4.0.1), `js-yaml`, `jszip`, `harfbuzzjs` 0.10.3 (text measurement; WebAssembly, no native binary, no install script).
 
 Checked 2026-11-28: `node generators/presentations/build_deck.js fixtures/Biology_Cell_Structure_data.json 1 fixtures/L1.spec.json out.pptx` builds 21 slides (the manifest says 21). The only errors are 4 missing AI illustrations, which are not in git upstream; `DECK_ALLOW_MISSING_ART=1` turns them off.
 
@@ -752,7 +762,7 @@ d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/p
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 75daca67451add6ab48ad24f569c0428aa8ba88ce9a171a9e56f85dad2e5a18d  ./generators/presentations/lib/line_drawings.js
 4a73ee1b0a78c3ca569487415cee20c66d16e19dbd482470669802eaa211dda3  ./generators/presentations/lib/maize_outline.js
-36903a70b61613ab1a5ac26893f81451f18bd83f0e3f8be25c4995f776e6a54f  ./generators/presentations/lib/measure.js
+d723fc84308c298636924d30d33deb9d993f7d001cb9b8a56579d20f92a98e44  ./generators/presentations/lib/measure.js
 bfa6b82e89436bfdbb417b4b41becd9f8a7c633a15b9328ba378803bcc5f6ba0  ./generators/presentations/lib/model_frames.js
 abfc0b126b0213b7739c0140cd2b12c8f5129f4f0c8557339304e52c1b1ebdb4  ./generators/presentations/lib/normalise.js
 aa595d00ab802d4fb29963e931e4bcf095a9ace2e2e115641f0c87d6b8976466  ./generators/presentations/lib/notes_page.js
