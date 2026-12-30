@@ -19,13 +19,21 @@ export type ListColumn<Row> = {
 
 type Sort = { label: string; descending: boolean }
 
+type Selection<Row> = {
+  /** Progress while an action runs. Nothing can be ticked. */
+  busy?: string | null
+} & (
+  | { actionLabel: (count: number) => string; onAction: (rows: Row[]) => void }
+  | { ticked: ReadonlySet<string>; onChange: (ticked: ReadonlySet<string>) => void }
+)
+
 export function ListTable<Row>({
   label,
   rows,
   columns,
   rowId,
-  rowName,
-  disabledReason,
+  rowName = rowId,
+  muted = false,
   initialSort,
   selection,
   rowActions,
@@ -37,22 +45,18 @@ export function ListTable<Row>({
   columns: ListColumn<Row>[]
   rowId: (row: Row) => string
   /** Tells one row's tick box from another's. */
-  rowName: (row: Row) => string
-  /** Why this row cannot be ticked, shown under its title. */
-  disabledReason?: (row: Row) => string | undefined
+  rowName?: (row: Row) => string
+  muted?: boolean
   initialSort?: Sort
-  /** Tick boxes, and the action for the ticked rows. */
-  selection?: {
-    actionLabel: (count: number) => string
-    onAction: (rows: Row[]) => void
-    /** Progress while an action runs. It replaces the button's label, and nothing can be ticked. */
-    busy?: string | null
-  }
+  /** Own the selection in this table or take it from a parent sharing it across tables. */
+  selection?: Selection<Row>
   /** Buttons at the end of each row. */
   rowActions?: (row: Row) => ReactNode
 }) {
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [localTicked, setLocalTicked] = useState<ReadonlySet<string>>(new Set())
   const [sort, setSort] = useState(initialSort)
+  const controlled = selection && 'ticked' in selection ? selection : undefined
+  const ticked = controlled?.ticked ?? localTicked
 
   const sortBy = columns.find((column) => column.label === sort?.label)?.sortBy
   const sorted = sortBy
@@ -65,9 +69,8 @@ export function ListTable<Row>({
         return sort?.descending ? -order : order
       })
     : rows
-  const available = sorted.filter((row) => !disabledReason?.(row))
-  // Only rows on screen count: a ticked row can leave the table, or become disabled.
-  const selected = available.filter((row) => ticked.has(rowId(row)))
+  // Only rows on screen count: a ticked row can leave the table.
+  const selected = sorted.filter((row) => ticked.has(rowId(row)))
   const busy = Boolean(selection?.busy)
 
   function tick(changed: Row[], checked: boolean) {
@@ -76,7 +79,8 @@ export function ListTable<Row>({
       if (checked) next.add(rowId(row))
       else next.delete(rowId(row))
     }
-    setTicked(next)
+    if (controlled) controlled.onChange(next)
+    else setLocalTicked(next)
   }
 
   return (
@@ -89,10 +93,10 @@ export function ListTable<Row>({
                 <th scope="col" className="list-table__tick">
                   <GridCheck
                     label={`Select all: ${label}`}
-                    checked={available.length > 0 && selected.length === available.length}
-                    mixed={selected.length > 0 && selected.length < available.length}
-                    disabled={busy || available.length === 0}
-                    onChange={(checked) => tick(available, checked)}
+                    checked={sorted.length > 0 && selected.length === sorted.length}
+                    mixed={selected.length > 0 && selected.length < sorted.length}
+                    disabled={busy || sorted.length === 0}
+                    onChange={(checked) => tick(sorted, checked)}
                   />
                 </th>
               )}
@@ -130,18 +134,17 @@ export function ListTable<Row>({
               )}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={muted ? 'list-table__muted' : undefined}>
             {sorted.map((row) => {
               const id = rowId(row)
-              const reason = disabledReason?.(row)
               return (
-                <tr key={id} className={reason ? 'list-table__row--disabled' : undefined}>
+                <tr key={id}>
                   {selection && (
                     <td className="list-table__tick">
                       <GridCheck
                         label={`Select ${rowName(row)}`}
-                        checked={!reason && ticked.has(id)}
-                        disabled={busy || Boolean(reason)}
+                        checked={ticked.has(id)}
+                        disabled={busy}
                         onChange={(checked) => tick([row], checked)}
                       />
                     </td>
@@ -150,7 +153,6 @@ export function ListTable<Row>({
                     index === 0 ? (
                       <th key={column.label} scope="row" className="list-table__title">
                         {column.render(row)}
-                        {reason && <div className="list-table__reason">{reason}</div>}
                       </th>
                     ) : (
                       <td key={column.label} className="list-table__detail">
@@ -169,12 +171,12 @@ export function ListTable<Row>({
           </tbody>
         </table>
       </div>
-      {selection && selected.length > 0 && (
+      {selection && 'onAction' in selection && selected.length > 0 && (
         <SelectionBar
           summary={`${selected.length} selected`}
           busy={selection.busy}
           actionLabel={selection.actionLabel(selected.length)}
-          onClear={() => setTicked(new Set())}
+          onClear={() => setLocalTicked(new Set())}
           onAction={() => selection.onAction(selected)}
         />
       )}
@@ -192,6 +194,7 @@ export function SelectionBar({
   busy,
   actionLabel,
   danger = false,
+  disabled = false,
   onClear,
   onAction,
 }: {
@@ -201,6 +204,7 @@ export function SelectionBar({
   actionLabel: string
   /** A destructive action gets the danger colour. */
   danger?: boolean
+  disabled?: boolean
   onClear: () => void
   onAction: () => void
 }) {
@@ -216,7 +220,7 @@ export function SelectionBar({
       <button
         type="button"
         className={danger ? 'btn btn--danger' : 'btn btn--primary'}
-        disabled={locked}
+        disabled={locked || disabled}
         onClick={onAction}
       >
         {busy || actionLabel}

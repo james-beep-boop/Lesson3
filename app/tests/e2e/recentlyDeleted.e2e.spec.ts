@@ -1,5 +1,5 @@
 /**
- * Manage → Recently deleted as a table (issue 1143): tick and restore, a refusal on its own row, and
+ * Manage → Recently deleted as a table: tick and restore, a section for a refusal, and
  * the two-line rows on a phone.
  */
 import { expect, test, type Page } from '@playwright/test'
@@ -81,7 +81,7 @@ test('restores the ticked items and leaves the third', async ({ page }) => {
   expect(await live('lesson-plans', second.id)).toBe(0)
 })
 
-test('shows a refused restore on its own row', async ({ page }) => {
+test('moves a refused restore to a section at the bottom', async ({ page }) => {
   // The version cannot come back before its plan does, which the list does not know in advance.
   const plan = await createPlan('Refused parent')
   const version = await createVersion(plan.id, '7.2.0')
@@ -93,10 +93,11 @@ test('shows a refused restore on its own row', async ({ page }) => {
   const pick = panel.getByLabel(`Select deleted ${version.title} version 7.2.0`)
   await pick.check()
   await panel.getByRole('button', { name: 'Restore selected (1)' }).click()
-  const reason = "Can't restore: Restore the lesson plan first."
-  await expect(panel.getByRole('row').filter({ hasText: version.title })).toContainText(reason)
-  await expect(pick).toBeDisabled()
-  await expect(panel.getByText('Restore the lesson plan first.')).toHaveCount(1)
+  const reason = "Can't restore: Restore the lesson plan first"
+  await expect(panel.getByRole('heading', { name: `${reason} (1)` })).toBeVisible()
+  const blocked = panel.getByRole('table', { name: reason })
+  await expect(blocked.getByRole('rowheader', { name: version.title })).toBeVisible()
+  await expect(blocked.getByRole('checkbox')).toHaveCount(0)
   await expect(panel.getByRole('alert')).toHaveCount(0)
 })
 

@@ -1494,6 +1494,18 @@
     flex: 1 1 14rem;
   }
 
+  &__password {
+    display: grid;
+    gap: var(--app-space-1);
+    width: fit-content;
+    max-width: 100%;
+    margin-block-start: var(--app-space-2);
+
+    input {
+      min-width: 0;
+    }
+  }
+
   &__sort {
     padding: 0;
     border: 0;
@@ -1516,19 +1528,17 @@
     color: var(--app-text-muted);
   }
 
-  &__row--disabled .list-table__title {
-    color: var(--app-text-muted);
-  }
-
-  &__reason {
-    color: var(--app-danger);
-    font-size: var(--app-secondary-size);
-  }
-
   // Not long left.
   &__soon {
     color: var(--app-warning);
     font-weight: 600;
+  }
+
+  &__muted {
+    .list-table__title,
+    .list-table__soon {
+      color: var(--app-text-muted);
+    }
   }
 
   &__actions > div {

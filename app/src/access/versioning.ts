@@ -78,7 +78,7 @@ export const lessonBundleVersionCreate: Access = () => false
 //
 // ⚑ A REPLACED VERSION IS NEVER DELETABLE THIS WAY, by anyone, Site administrators included (issue 770,
 // review of #795, R1). It leaves only through Manage → Replaced plans and presentations, whose Delete
-// now and Empty ask for the password again, or the one-year purge; both delete as the system. So the
+// selected and Delete everything ask for the password again, or the one-year purge; both delete as the system. So the
 // native route, the editor's Delete button and Save's delete-the-source all refuse it, the same rule
 // in both forms below.
 const notReplaced: Where = { replacedAt: { exists: false } }

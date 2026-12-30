@@ -63,6 +63,7 @@ export function computeGuideAvailablePanels(
     siteAdmin && 'manage.delete',
     subjectOrSiteAdmin && 'manage.document-cleanup',
     subjectOrSiteAdmin && 'manage.recently-deleted',
+    siteAdmin && 'manage.replaced',
     subjectOrSiteAdmin && 'manage.usage',
     siteAdmin && 'manage.system',
     siteAdmin && 'manage.backups',

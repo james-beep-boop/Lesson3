@@ -172,31 +172,51 @@ it('restores the ticked items one after another and leaves the others', async ()
   expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Cells'])
 })
 
-it('shows a refusal on its own row, carries on, and keeps it through later restores', async () => {
-  const { ids } = stubRestore({ '2': 'Restore the lesson plan first.' })
+it('groups refusals at the bottom, carries on, and keeps them through later restores', async () => {
+  const { ids } = stubRestore({
+    '2': 'Restore the lesson plan first.',
+    '5': 'Restore the lesson plan first.',
+    '6': 'Restore the presentation first.',
+  })
   render(
     <RecentlyDeleted
-      items={[item('1', 'Fractions'), version('2', 'Cells'), item('3', 'Water'), item('4', 'Soil')]}
+      items={[
+        item('1', 'Fractions'),
+        version('2', 'Cells'),
+        item('3', 'Water'),
+        item('4', 'Soil'),
+        version('5', 'Plants'),
+        version('6', 'Heat'),
+      ]}
     />,
   )
   tick('Select deleted Cells version 1.2.0')
   tick('Select deleted Water')
-  press('Restore selected (2)')
-  expect(await screen.findByText(/^Restored 1 of 2 items\./)).toBeTruthy()
-  expect(ids()).toEqual(['2', '3'])
+  tick('Select deleted Plants version 1.2.0')
+  tick('Select deleted Heat version 1.2.0')
+  press('Restore selected (4)')
   expect(
-    within(row('Cells')).getByText("Can't restore: Restore the lesson plan first."),
+    await screen.findByText(
+      'Restored 1 of 4 items. The ones that could not be restored are at the bottom, under the reason.',
+    ),
   ).toBeTruthy()
-  expect(screen.getAllByText(/Restore the lesson plan first/)).toHaveLength(1)
+  expect(ids()).toEqual(['2', '3', '5', '6'])
+  expect(screen.getAllByRole('heading').map(({ textContent }) => textContent)).toEqual([
+    'Lesson plans (2)',
+    "Can't restore: Restore the lesson plan first (2)",
+    "Can't restore: Restore the presentation first (1)",
+  ])
   expect(screen.queryByRole('alert')).toBeNull()
-  const refused = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Select deleted Cells/ })
-  expect(refused.disabled).toBe(true)
   expect(screen.queryByText('Water')).toBeNull()
 
   // Neither kind of later restore clears the reason, or ticks or retries the refused row.
   const stillRefused = () => {
-    expect(within(row('Cells')).getByText(/^Can't restore: Restore the lesson/)).toBeTruthy()
-    expect([refused.disabled, refused.checked]).toEqual([true, false])
+    const refused = within(
+      screen.getByRole('table', { name: "Can't restore: Restore the lesson plan first" }),
+    )
+    expect(refused.getByRole('rowheader', { name: 'Cells' })).toBeTruthy()
+    expect(refused.getByRole('rowheader', { name: 'Plants' })).toBeTruthy()
+    expect(refused.queryByRole('checkbox')).toBeNull()
   }
   tick('Select deleted Soil')
   press('Restore selected (1)')
@@ -206,21 +226,46 @@ it('shows a refusal on its own row, carries on, and keeps it through later resto
   await waitFor(() => expect(screen.queryByText('Fractions')).toBeNull())
   expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
   stillRefused()
-  expect(ids()).toEqual(['2', '3', '4', '1'])
+  expect(ids()).toEqual(['2', '3', '5', '6', '4', '1'])
 })
 
-it('starts a known conflict disabled and leaves it out of Restore everything', async () => {
+it('groups known ARES conflicts below restorable items and leaves them out of both restore actions', async () => {
   const { ids } = stubRestore()
+  const conflict = 'An uploaded lesson plan already uses this ARES unit.'
+  const title = "Can't restore: An uploaded lesson plan already uses this ARES unit"
   render(
     <RecentlyDeleted
-      items={[item('1', 'Fractions', { conflict: 'Already in use.' }), item('2', 'Cells')]}
+      items={[
+        item('1', 'Fractions', { conflict }),
+        item('2', 'Cells'),
+        item('3', 'Water'),
+        item('4', 'Decimals', { conflict }),
+      ]}
     />,
   )
-  expect(within(row('Fractions')).getByText("Can't restore: Already in use.")).toBeTruthy()
+  expect(screen.getAllByRole('heading').map(({ textContent }) => textContent)).toEqual([
+    'Lesson plans (2)',
+    `${title} (2)`,
+  ])
   expect(
-    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select deleted Fractions' }).disabled,
+    screen.getByText(
+      'To bring one back, first delete the newer lesson plan that uses its ARES unit.',
+    ),
+  ).toBeTruthy()
+  const refused = within(screen.getByRole('table', { name: title }))
+  expect(refused.getAllByRole('rowheader').map(({ textContent }) => textContent)).toEqual([
+    'Fractions',
+    'Decimals',
+  ])
+  expect(refused.queryByRole('checkbox')).toBeNull()
+  expect(
+    screen
+      .getByRole('button', { name: 'Restore everything (2)' })
+      .classList.contains('btn--primary'),
   ).toBe(true)
-  press('Restore everything (1)')
-  expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
-  expect(ids()).toEqual(['2'])
+  tick('Select all: Lesson plans')
+  expect(screen.getByRole('button', { name: 'Restore selected (2)' })).toBeTruthy()
+  press('Restore everything (2)')
+  expect(await screen.findByText('Restored 2 items.')).toBeTruthy()
+  expect(ids()).toEqual(['2', '3'])
 })

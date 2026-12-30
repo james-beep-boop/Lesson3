@@ -1562,7 +1562,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </tr>
                   <tr>
                     <th scope="row">Lesson Materials → Replaced plans and presentations</th>
-                    <td>See earlier ARES releases when there are replacements.</td>
+                    <td>Open or delete earlier ARES releases.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
@@ -2316,15 +2316,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    <em>Restore everything</em> brings back every item shown. If you have searched,
-                    it brings back only the items that match.
+                    <em>Restore everything</em> brings back the items shown that can be restored. If
+                    you have searched, it brings back only the items that match.
                   </p>
                   <p>
-                    <em>Can’t restore</em> under a title gives the reason that item cannot come
-                    back. For example, another upload uses the same unit, a different version now
-                    uses the same number, or the lesson plan it belongs to must be restored first.
-                    The item stays in the list, and the other items are still restored. Once you
-                    have put the problem right, open the page again and restore the item.
+                    Look in the <em>{"Can't restore"}</em> sections at the bottom for items that
+                    could not come back. Each section gives the reason. The other items can still be
+                    restored. Once you have put the problem right, open the page again and restore
+                    the item.
                   </p>
                   <p>
                     Subject-grade administrators can restore saved versions and supporting files in
@@ -2332,6 +2331,35 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     plans and presentations, with their Official version. A restored individual
                     version is Not Official. The green word <em>Official</em> beside a deleted
                     version means it was once the Official version.
+                  </p>
+                </GuideAccordionPanel>
+              )}
+
+              {can('manage.replaced') && (
+                <GuideAccordionPanel
+                  id="manage.replaced"
+                  title="Delete replaced plans and presentations"
+                  who={['site']}
+                >
+                  <OpenInManage panel="replaced" />
+                  <ol className="guide-steps">
+                    <li>
+                      Open <em>Manage → Replaced plans and presentations</em>. This panel appears
+                      when earlier ARES releases are being kept.
+                    </li>
+                    <li>
+                      Search by title in the Lesson plans and Presentations lists. Choose{' '}
+                      <em>Open</em> to look at a version.
+                    </li>
+                    <li>Enter your current password.</li>
+                    <li>
+                      Tick the versions you want to remove and choose <em>Delete selected</em>. To
+                      remove all versions in the list, choose <em>Delete everything</em> at the top.
+                      This also deletes versions hidden by your search.
+                    </li>
+                  </ol>
+                  <p>
+                    The deleted versions go to <em>Recently deleted</em> for 30 days.
                   </p>
                 </GuideAccordionPanel>
               )}
