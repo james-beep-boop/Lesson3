@@ -44,7 +44,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-common.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-offsite.sh"
 
-BACKUP_RCLONE_REMOTE="$(env_get BACKUP_RCLONE_REMOTE)"
+BACKUP_RCLONE_REMOTE="$(destination_setting BACKUP_RCLONE_REMOTE '')"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
 die() { echo "restore-db: ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' not found on PATH — see docs/OPS.md setup"; }
@@ -673,16 +673,58 @@ fail_staged() {
 
 # ─── Undo ────────────────────────────────────────────────────────────────────────────────────────────
 
+undo_destination_is_foreign() {
+  local root="${1%/}" live_installation="$2" marker saved
+  [[ -n "$root" ]] || return 1
+  marker="$root/.lesson3-installation"
+  if [[ "$(external_kind "$root")" == remote ]]; then
+    saved="$(timeout -k 1s 10s rclone cat "$marker" --count 38 --drive-skip-shortcuts 2>/dev/null)" || return 1
+  else
+    [[ "$root" == /* && ! -L "$root" && -f "$marker" && ! -L "$marker" ]] || return 1
+    saved="$(head -c 38 -- "$marker")" || return 1
+  fi
+  [[ "$saved" =~ $STORAGE_KEY_RE && "$saved" != "$live_installation" ]]
+}
+
 backup_before_undo() (
-  if [[ -n "$(j_get browserId)" && -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
-    # Like Back up now before setup, keep ARES-only copies out of the regular backup place.
-    # Use this restore's own folder: the live database may have brought a different installation ID.
-    local id disk
-    id="$(j_get id)"
+  local disk id installation separate='' folder key
+  if [[ -n "$(j_get browserId)" ]]; then
     disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+    if [[ -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
+      # Like Back up now before setup, keep ARES-only copies out of the regular backup place.
+      separate=before-setup
+    else
+      installation="$(offsite_sql "$LIVE_DB" "$DB_USER" 'SELECT installation_id FROM public.system_settings LIMIT 1;')" ||
+        return 1
+      [[ "$installation" =~ $STORAGE_KEY_RE ]] || return 1
+      if undo_destination_is_foreign "$disk" "$installation" ||
+         undo_destination_is_foreign "$BACKUP_RCLONE_REMOTE" "$installation"; then
+        # The restored database has a different installation ID. Leave the existing backups alone.
+        separate=restore-undo
+      fi
+    fi
+  fi
+  if [[ -n "$separate" ]]; then
+    id="$(j_get id)"
     [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$disk" == /* && -d "$disk" && ! -L "$disk" &&
-       ! -L "$disk/before-setup" ]] || return 1
-    export BACKUP_DISK_DIR="$disk/before-setup/undo-$id" BACKUP_RCLONE_REMOTE=''
+       ! -L "$disk/$separate" ]] || return 1
+    if [[ "$separate" == before-setup ]]; then
+      folder="$disk/before-setup/undo-$id"
+    else
+      folder="$disk/restore-undo/$id"
+      key="$disk/school-recovery-key.age"
+      if [[ -f "$key" && ! -L "$key" ]]; then
+        # Keep the configured locked key beside this copy for recovery and the key status check.
+        # A hard link on the server disk publishes the whole file without replacing it on retry.
+        [[ ! -L "$folder" && ! -L "$folder/school-recovery-key.age" ]] || return 1
+        (umask 077; mkdir -p -- "$folder") || return 1
+        if [[ ! -e "$folder/school-recovery-key.age" ]]; then
+          ln -T -- "$key" "$folder/school-recovery-key.age" || return 1
+        fi
+        [[ "$key" -ef "$folder/school-recovery-key.age" ]] && sync -f "$folder" || return 1
+      fi
+    fi
+    export BACKUP_DISK_DIR="$folder" BACKUP_RCLONE_REMOTE=''
   fi
   "$REPO_DIR/scripts/backup-db.sh" --label "premigrate-prerestore-undo-$(j_get id)"
 )

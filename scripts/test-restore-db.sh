@@ -50,6 +50,7 @@ printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
   *"features_online_school IS TRUE"*) printf '%s' "${OFFSITE_TEST_ID:-}"; exit 0 ;;
+  *"SELECT installation_id FROM public.system_settings"*) cat "$BACKUP_REPO_DIR/installation-id" ;;
   # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
   # derived from its name, unless it is in LEGACY_DBS (no key table, until this run creates it anew:
   # its OID, 12345, names the folder),
@@ -661,6 +662,53 @@ check "undo before setup backed up to its own disk folder" called \
   "$SANDBOX/disk/before-setup/undo-20261021T000000Z||--label premigrate-prerestore-undo-20261021T000000Z"
 check "undo before setup recorded the safety backup before the swap" state_is undo-backed-up
 check "undo before setup did not swap before taking the safety backup" not_called 'RENAME TO'
+
+replacement_id=11111111-1111-4111-8111-111111111111
+restored_id=22222222-2222-4222-8222-222222222222
+for destination in disk usb remote matching; do
+  prepare_case
+  disk="$SANDBOX/disk"
+  external="$SANDBOX/external"
+  mkdir -p "$SANDBOX/repo/scripts" "$disk" "$external"
+  printf 'BACKUP_DISK_DIR=%s\nBACKUP_AGE_RECIPIENT_SCHOOL=age1school\n' "$disk" >>"$SANDBOX/repo/.env"
+  printf '%s\n' "$restored_id" >"$SANDBOX/repo/installation-id"
+  printf 'locked school key\n' >"$disk/school-recovery-key.age"
+  printf '%s\n' "$restored_id" >"$disk/.lesson3-installation"
+  printf '%s\n' "$restored_id" >"$external/.lesson3-installation"
+  remote="$external"
+  case "$destination" in
+    disk) printf '%s\n' "$replacement_id" >"$disk/.lesson3-installation" ;;
+    usb) printf '%s\n' "$replacement_id" >"$external/.lesson3-installation" ;;
+    remote)
+      printf '%s\n' "$replacement_id" >"$external/.lesson3-installation"
+      remote="fixture:$external" ;;
+  esac
+  cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+disk="${BACKUP_DISK_DIR:-$(sed -n 's/^BACKUP_DISK_DIR=//p' "$BACKUP_REPO_DIR/.env")}"
+printf '%s|%s|%s\n' "$disk" "$BACKUP_RCLONE_REMOTE" "$*" >>"$CALLS"
+for place in "$disk" "${BACKUP_RCLONE_REMOTE#fixture:}"; do
+  [[ -n "$place" && -f "$place/.lesson3-installation" ]] || continue
+  cmp -s "$place/.lesson3-installation" "$BACKUP_REPO_DIR/installation-id" || exit 1
+done
+EOF
+  chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+  journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+  BACKUP_BROWSER_CONTROL=1 BACKUP_RCLONE_REMOTE="$remote" RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up \
+    run undo --undo --browser-id "$BROWSER"
+  check "configured undo ($destination) records the safety backup" state_is undo-backed-up
+  check "configured undo ($destination) does not swap before the safety backup" not_called 'RENAME TO'
+  if [[ "$destination" == matching ]]; then
+    check "matching markers keep the configured destinations" called \
+      "$disk|$remote|--label premigrate-prerestore-undo-20261021T000000Z"
+  else
+    safety="$disk/restore-undo/20261021T000000Z"
+    check "foreign $destination marker keeps the safety backup on a separate disk path" called \
+      "$safety||--label premigrate-prerestore-undo-20261021T000000Z"
+    check "foreign $destination marker leaves the school key available to the safety backup" \
+      cmp -s "$disk/school-recovery-key.age" "$safety/school-recovery-key.age"
+  fi
+done
 
 second_restore() {
   BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.dump.age" \

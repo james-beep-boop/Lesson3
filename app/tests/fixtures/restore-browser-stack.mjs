@@ -1,7 +1,7 @@
 // Run only by test-restore-db-stack.sh, on its private Compose network.
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   chmodSync,
   cpSync,
@@ -10,6 +10,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -27,12 +28,15 @@ const replacementDisk = `${process.cwd()}/replacement-disk`
 const recoveryKeyPath = `${usb}/school-recovery-key.age`
 const mountTools = `${process.cwd()}/probe-recovery-mounts.sh`
 const password = randomBytes(16).toString('hex')
+const replacementInstallation = 'a43b4198-12bd-4e91-a049-76bbce801234'
+const setupReceipt = 'out/ops/backup-setup.json'
+let replacementRecipient = ''
 let interruptNext = false
 let completedHostJobs = 0
 
 // The first backup uses the probe identity. Put its password-locked key beside the USB copy,
 // in the same format as school setup. The password travels only over pipes and a PTY.
-async function createRecoveryKey() {
+async function createRecoveryKey(target, identity) {
   await new Promise((resolve, reject) => {
     const age = spawn('script', [
       '-q',
@@ -40,7 +44,7 @@ async function createRecoveryKey() {
       '--echo',
       'never',
       '-c',
-      `age -p -a -o "${recoveryKeyPath}" keys/identity`,
+      `age -p -a -o "${target}" ${identity}`,
       '/dev/null',
     ])
     const timer = setTimeout(() => age.kill(), 15_000)
@@ -63,9 +67,9 @@ async function createRecoveryKey() {
       else reject(new Error('Could not create the locked test key'))
     })
   })
-  const keyFile = lstatSync(recoveryKeyPath)
+  const keyFile = lstatSync(target)
   assert(keyFile.isFile() && keyFile.size <= 8192, 'The restore probe needs a bounded key file')
-  const lockedKey = readFileSync(recoveryKeyPath, 'utf8')
+  const lockedKey = readFileSync(target, 'utf8')
   assert(
     lockedKey.startsWith('-----BEGIN AGE ENCRYPTED FILE-----\n') &&
       lockedKey.endsWith('\n-----END AGE ENCRYPTED FILE-----\n'),
@@ -93,7 +97,7 @@ lsblk() {
 }
 `,
 )
-await createRecoveryKey()
+await createRecoveryKey(recoveryKeyPath, 'keys/identity')
 
 // Stand in for systemd socket activation. The endpoint, host dispatcher, age, Postgres, migrations
 // and app restart are real. Like the host service, the child outlives a disconnected app socket.
@@ -109,6 +113,7 @@ const server = createServer({ allowHalfOpen: true }, (socket) => {
       BACKUP_MEDIA_DIR: media,
       BACKUP_DISK_DIR: replacementDisk,
       BACKUP_RCLONE_REMOTE: '',
+      BACKUP_AGE_RECIPIENT_SCHOOL: replacementRecipient,
       RESTORE_APP_WAIT_SECONDS: '240',
       RESTORE_APP_POLL_SECONDS: '1',
     },
@@ -218,7 +223,7 @@ const browserArchivePath = `${usb}/daily/${browserArchive}`
 linkSync('disk-backups/daily/' + archive, browserArchivePath)
 try {
   sql(
-    `UPDATE system_settings SET installation_id = 'a43b4198-12bd-4e91-a049-76bbce801234';
+    `UPDATE system_settings SET installation_id = '${replacementInstallation}';
     UPDATE users SET email = '${replacementAccount}' WHERE email = '${backupAccount}';`,
     'lesson3',
   )
@@ -264,6 +269,27 @@ try {
   discard()
   assert.equal(kept(undone), '1')
 
+  // Stand in for completed backup setup on the replacement server before a second USB restore.
+  const replacementKey = `${replacementDisk}/school-recovery-key.age`
+  await createRecoveryKey(replacementKey, 'keys/wrong')
+  replacementRecipient = execFileSync('age-keygen', ['-y', 'keys/wrong'], {
+    encoding: 'utf8',
+  }).trim()
+  const keyHash = createHash('sha256').update(readFileSync(replacementKey)).digest('hex')
+  writeFileSync(`${replacementDisk}/.lesson3-installation`, replacementInstallation + '\n')
+  const setupAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  writeFileSync(
+    setupReceipt,
+    JSON.stringify({
+      version: 1,
+      installationId: replacementInstallation,
+      recipient: replacementRecipient,
+      keyCreatedAt: setupAt,
+      completedAt: setupAt,
+      keySha256: keyHash,
+    }),
+  )
+
   // A new restore can start right away even though the undone copy is still being kept.
   interruptNext = true
   const interrupted = await mutate(restore, 'restore-failed', replacementAccount)
@@ -287,10 +313,37 @@ try {
   assert.equal(kept(undone), '0')
   assert.equal(kept(previous), '1')
   console.log('ok   the earlier undo copy keeps its own deadline after a second restore')
+
+  const safetyDir = `${replacementDisk}/restore-undo/${journal().id}`
+  await mutate(
+    { job: 'undo', journal: interrupted, typed: 'undo' },
+    'restore-finished',
+    replacementAccount,
+  )
+  assert.equal(journal().state, 'undone')
+  assert.equal(plans(), '2')
+  assert(readdirSync(`${safetyDir}/premigrate`).some((file) => file.endsWith('.dump.age')))
+  assert.equal(
+    readFileSync(`${safetyDir}/.lesson3-installation`, 'utf8').trim(),
+    originalInstallation,
+  )
+  assert.deepEqual(
+    readFileSync(`${safetyDir}/school-recovery-key.age`),
+    readFileSync(replacementKey),
+  )
+  assert.equal(readRecord('out/ops/backup/school-key.json').observedSha256, keyHash)
+  assert.equal(
+    readFileSync(`${replacementDisk}/.lesson3-installation`, 'utf8').trim(),
+    replacementInstallation,
+  )
+  console.log('ok   undo after completed setup backs up to a separate folder')
+
+  const latestUndone = journal().undone
+  assert.equal(kept(latestUndone), '1')
   expire()
   discard()
-  assert.equal(kept(previous), '0')
-  assert.equal(plans(), '1')
+  assert.equal(kept(latestUndone), '0')
+  assert.equal(plans(), '2')
   assert.equal(journal(), null)
   assert.equal(readFileSync(`${usb}/.lesson3-installation`, 'utf8').trim(), originalInstallation)
   assert(
@@ -303,4 +356,5 @@ try {
 } finally {
   server.close()
   unlinkSync(browserArchivePath)
+  if (existsSync(setupReceipt)) unlinkSync(setupReceipt)
 }
