@@ -1,0 +1,1 @@
+- The shared sign-in page shows the new ARES logo (the four coloured letters) in place of the ARES Education logo with the circuit-board map of Africa, and SeaVuria's own logo file.
