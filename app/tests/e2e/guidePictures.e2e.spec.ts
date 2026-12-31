@@ -13,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
 import { pictureFiles, pictureSrc } from '../../src/components/Guide/steps/stepGuide'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { recoveryHarness, retireAllActiveFor } from '../helpers/editRecovery'
+import { retireAllActiveFor } from '../helpers/editRecovery'
 import { awaitCaptured, openEditor, OVERVIEW, typeProse } from '../helpers/editRecoveryUi'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { takeGuidePicture } from '../helpers/guidePictures'
@@ -101,8 +101,6 @@ test.beforeEach(async ({ page }) => {
   })
   await loginAs(page, fx, 'editor')
 })
-
-const { startFor, captureFor } = recoveryHarness(() => fx)
 
 type Shot = Omit<Parameters<typeof takeGuidePicture>[2], 'testTag'>
 
@@ -213,17 +211,14 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
   },
 
   'drafts.png': async (page) => {
-    const source = await fx.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: sample.official,
-      depth: 0,
-      overrideAccess: true,
-    })
-    const token = await startFor(sample.official, { userId: fx.users.editor.id })
-    const saved = await captureFor(sample.official, token.generation, token.revision, {
-      lessons: [{ id: source.lessons![0].id, overview: NEW_OVERVIEW }],
-    })
-    expect(saved.ok, 'the sample draft must be saved').toBe(true)
+    // Saved in the app, as in step 4: a draft written straight to the database counts as out of date,
+    // and its row then says "Open to copy".
+    await changeOverview(page)
+    await page.getByRole('button', { name: 'Save as draft' }).click()
+    await expect(page.locator('.lesson-controls__notice')).toContainText(
+      'Your draft is saved until',
+      { timeout: 30_000 },
+    )
     await page.goto(`${BASE}/manage`)
     await openPanel(page, 'Your drafts')
     const drafts = await panelRegion(page, 'Your drafts')
