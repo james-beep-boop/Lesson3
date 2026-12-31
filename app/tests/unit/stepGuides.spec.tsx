@@ -13,6 +13,7 @@ import type { User } from '@/payload-types'
 
 const state = vi.hoisted(() => ({ user: null as unknown }))
 vi.mock('@/lib/session', () => ({ getSession: async () => ({ payload: {}, user: state.user }) }))
+vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => ({ forumEnabled: true }) }))
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`)
@@ -21,11 +22,13 @@ vi.mock('next/navigation', () => ({
 
 import EditLessonPlanGuidePage from '@/app/(frontend)/guide/edit-lesson-plan/page'
 import EditPresentationGuidePage from '@/app/(frontend)/guide/edit-presentation/page'
+import DiscussGuidePage from '@/app/(frontend)/guide/discuss/page'
 import { OTHER_NOTES } from '@/decks/buildMessages'
 import { STEP_PAGES } from '@/components/GuideMenu/stepPages'
 import { STEP_GUIDES } from '@/components/Guide/steps'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '@/components/Guide/steps/editPresentation'
+import { discuss, discussGuideForForumState } from '@/components/Guide/steps/discuss'
 import { pictureFiles, pictureSrc, stepGuidePath } from '@/components/Guide/steps/stepGuide'
 import { withStepGuides } from '@/components/Guide/steps/userGuide'
 
@@ -290,5 +293,26 @@ describe('/guide/edit-presentation', () => {
     // The star in the Presentation menu is for the version the menu shows, usually the Official one.
     const [part] = editPresentation.steps[5].parts
     expect(part.do.join('\n')).toMatch(/your new version is on the page[^]*\*Your saved versions\*/)
+  })
+})
+
+describe('/guide/discuss', () => {
+  it('shows all seven steps when Discussions are on and only messages and Most edited when off', () => {
+    expect(discussGuideForForumState(true).steps).toEqual(discuss.steps)
+    expect(discussGuideForForumState(false).steps.map(({ title }) => title)).toEqual([
+      'Send a message',
+      'Reply to a message and check unread messages',
+      'See what teachers discuss and change most',
+    ])
+  })
+
+  it('sends a signed-out visitor to sign in, and opens for every staff user', async () => {
+    await expect(DiscussGuidePage()).rejects.toThrow('redirect /login?next=%2Fguide%2Fdiscuss')
+    for (const [, who] of users) {
+      state.user = who
+      const html = renderToStaticMarkup(await DiscussGuidePage())
+      expect(html).toContain('<h1 class="title-accent">Discuss with colleagues</h1>')
+      expect(html).toContain('Do not write learners’ names or ID numbers')
+    }
   })
 })

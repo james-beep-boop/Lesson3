@@ -1221,6 +1221,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               subtitle="Messages to one person, group discussions, and lesson references."
               who={everyone}
             >
+              <p>
+                <Link href="/guide/discuss">Step by step: Discuss with colleagues</Link>
+              </p>
               {can('talk.messages') && (
                 <GuideAccordionPanel
                   id="talk.messages"

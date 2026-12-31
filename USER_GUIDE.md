@@ -956,6 +956,103 @@ Teachers can be given editing access for a subject and grade. Ask from **What I 
 account menu, or from the bottom of any lesson page. You will get a short tour of editing when
 access is given.
 
+<!-- START discuss: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Discuss with colleagues
+
+Use Messages to write to one colleague. Use the forum to share a question or an idea with everyone.
+
+Do not write learners’ names or ID numbers in messages, notes or posts.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Send a message
+
+A message lets you share a note with one colleague.
+
+1. Open *Messages* from the menu under your initials.
+2. Choose a person, write your message, then choose *Send*.
+3. From a lesson plan, choose *Share* or *More*, then *Message a colleague*, to attach that plan.
+
+[![Messages with a person selected and a message ready to send.](app/public/guide/steps/discuss/send-message.png)](app/public/guide/steps/discuss/send-message.png)
+
+**When it worked:** The message appears in Messages, and the page says *Message sent.*
+
+#### 2. Reply to a message and check unread messages
+
+Replies keep a conversation going, and the count shows when a message is waiting.
+
+1. Open *Messages* from the menu under your initials.
+2. Choose *Reply* on a message, write your reply, then choose *Send*.
+3. Look at the count on your initials to see unread messages.
+
+[![A message with its Reply button and an unread count on the initials menu.](app/public/guide/steps/discuss/reply-message.png)](app/public/guide/steps/discuss/reply-message.png)
+
+**When it worked:** Your reply appears in Messages. Opening Messages marks the messages shown as read.
+
+#### 3. Start a discussion
+
+A discussion lets colleagues share ideas about a lesson or a question.
+
+1. Open *Discuss*.
+2. Choose *Start a discussion*.
+3. Write a title and your post, then choose *Post*.
+
+[![The Start a discussion form with title and post fields.](app/public/guide/steps/discuss/start-discussion.png)](app/public/guide/steps/discuss/start-discussion.png)
+
+**When it worked:** Your discussion opens with its title and post.
+
+#### 4. Reply and edit your own post
+
+A reply adds to a discussion. You can correct your own post soon after writing it.
+
+1. Open a discussion.
+2. Choose *Add a reply*, write your reply, then choose *Post*.
+3. To correct a post or reply you wrote, choose *Edit* within 15 minutes, make the change and save it.
+
+[![A discussion post with Add a reply and Edit buttons.](app/public/guide/steps/discuss/reply-discussion.png)](app/public/guide/steps/discuss/reply-discussion.png)
+
+**When it worked:** Your reply appears in the discussion. An edited post shows *Edited*.
+
+#### 5. Add a lesson reference
+
+A reference shows which lesson or slide your post is about.
+
+1. In the discussion form, choose *Add lesson reference*.
+2. Find a lesson by title, then choose *Add reference* beside the version you want.
+3. If you like, choose *Which lesson?* or *Which slide?*, then choose up to three tags.
+
+[![Add lesson reference with a lesson, optional lesson or slide choice, and tags.](app/public/guide/steps/discuss/add-reference.png)](app/public/guide/steps/discuss/add-reference.png)
+
+**When it worked:** The lesson or presentation appears under your post. Your lesson, slide and tag choices appear with it when selected.
+
+#### 6. Keep a note for later
+
+A private note helps you remember something to share when you have time.
+
+1. On a lesson plan page, open a lesson and choose *Note for later*.
+2. Choose a tag or write a few words, then choose *Save*.
+3. Later, open *Discuss* and find *Notes for later*.
+4. Choose *Post to forum*, add a title or change the text if you like, then choose *Post*.
+
+[![A saved note under Notes for later with its Post to forum button.](app/public/guide/steps/discuss/note-for-later.png)](app/public/guide/steps/discuss/note-for-later.png)
+
+**When it worked:** The note moves to Posted notes, and its discussion opens.
+
+#### 7. See what teachers discuss and change most
+
+These lists help you see the lesson topics and changes teachers share most often.
+
+1. Open *Discuss*, then choose *Most discussed* to see lessons with the most discussion.
+2. Choose *Most edited* to see what teachers change most.
+3. Choose a subject, grade, period or reason to make the Most edited list shorter, then choose *Show*.
+
+[![The Most edited page with its filters and lesson plan and presentation lists.](app/public/guide/steps/discuss/most-edited.png)](app/public/guide/steps/discuss/most-edited.png)
+
+**When it worked:** The list shows lesson plans and presentations that teachers changed in the most saved versions.
+
+<!-- END discuss -->
+
 ## Manage
 
 *Who: Subject-grade admin, Site admin*
