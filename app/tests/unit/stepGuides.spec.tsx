@@ -30,6 +30,22 @@ import { REPO_ROOT } from '../helpers/repoRoot'
 
 const userGuide = readFileSync(join(REPO_ROOT, 'USER_GUIDE.md'), 'utf8')
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/**
+ * Fails unless the file is a PNG with a width and a height above zero, under 100 KB (the limit for the
+ * pictures committed for offline schools). A picture that is not a PNG, or is 0 pixels wide, shows nothing.
+ */
+function expectRealPng(path: string) {
+  const png = readFileSync(path)
+  expect(png.subarray(0, 8).equals(PNG_SIGNATURE), `${path} is not a PNG`).toBe(true)
+  // The IHDR chunk holds the width and the height, as 4-byte big-endian numbers, at bytes 16 to 23.
+  const width = png.readUInt32BE(16)
+  const height = png.readUInt32BE(20)
+  expect(width > 0 && height > 0, `${path} is ${width} × ${height} pixels`).toBe(true)
+  expect(png.length, `${path} is over 100 KB`).toBeLessThan(100_000)
+}
+
 const user = (overrides: Partial<User> = {}) =>
   ({ id: 1, roles: [], assignments: [], ...overrides }) as User
 const users: [string, User, boolean][] = [
@@ -84,6 +100,16 @@ describe('the USER_GUIDE.md sections', () => {
     }
   })
 
+  it('point every picture link at a real PNG in public/, not only the ones the page makes', () => {
+    // A link typed by hand is not checked by the staleness test above, so check each target here.
+    const targets = [...userGuide.matchAll(/\]\((app\/public\/[^)]+)\)/g)].map((m) => m[1])
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of new Set(targets)) {
+      // `app/public` is inside `app/`, the folder this spec runs in, so read it from there.
+      expectRealPng(join(process.cwd(), target.replace(/^app\//, '')))
+    }
+  })
+
   it('name the place when a page has no section yet', () => {
     expect(() => withStepGuides('# Guide', STEP_GUIDES)).toThrow(/START edit-lesson-plan/)
   })
@@ -98,9 +124,8 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
     for (const { parts } of guide.steps) expect(parts.length).toBeGreaterThan(0)
   })
 
-  it.each(pictureFiles(guide))('has %s in public/, as a PNG', (file) => {
-    const png = readFileSync(join(process.cwd(), 'public', pictureSrc(guide, file)))
-    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+  it.each(pictureFiles(guide))('has %s in public/, as a real PNG', (file) => {
+    expectRealPng(join(process.cwd(), 'public', pictureSrc(guide, file)))
   })
 
   it('never says "Editor"', () => {
