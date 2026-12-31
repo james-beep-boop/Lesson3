@@ -17,6 +17,7 @@ export const editLessonPlan: StepGuide = {
           do: [
             'Open *Lessons*, open the strand and choose the lesson plan.',
             'Choose *Edit*. If you already have a draft of this version, the button says *Continue editing*.',
+            'If you have a draft, a box shows what you changed. Choose *Edit my draft*.',
           ],
           picture: {
             file: 'open.png',
@@ -83,7 +84,11 @@ export const editLessonPlan: StepGuide = {
       parts: [
         {
           title: 'To finish later: Save as draft',
-          do: ['Choose *Save as draft*.'],
+          do: [
+            'Choose *Save as draft*.',
+            'If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to structure, rubrics and answer keys are lost.',
+            'To save only your wording, choose *OK*. To keep the other changes too, choose *Cancel*, then save a new version instead.',
+          ],
           picture: {
             file: 'save-draft.png',
             alt: 'The buttons at the top of the editing page. An arrow points to Save as draft.',
@@ -191,14 +196,16 @@ export const editLessonPlan: StepGuide = {
             'Open your version, as in step 7.',
             'Choose *PDF* to read or print it, or *Word* to download a Word copy.',
             'To share it, choose *Share*.',
-            'Choose *Message a colleague*, then write your message and send it.',
+            'Choose *Message a colleague*. A message form opens.',
+            'In *To*, choose your colleague’s name.',
+            'Write your message, then choose *Send*.',
           ],
           picture: {
             file: 'share.png',
             alt: 'The Share menu, open on a lesson plan’s page. Arrows point to PDF, Share and Message a colleague.',
           },
           worked:
-            'The PDF opens in a new tab, and the Word copy is in your downloads. A message has a link to your version.',
+            'The PDF opens in a new tab, and the Word copy is in your downloads. After you choose *Send*, the page says *Message sent.* The message has a link to your version.',
         },
       ],
       more: [

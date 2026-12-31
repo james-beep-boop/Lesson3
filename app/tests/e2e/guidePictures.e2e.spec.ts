@@ -303,7 +303,8 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     ).toBeVisible()
     return {
       area: [page.locator('.export-bar'), page.locator('.share-menu')],
-      room: { above: 72 },
+      // Arrow 4 stands outside the menu, whose right edge is also the toolbar's.
+      room: { above: 72, right: 80 },
       arrows: [
         { line: 2, to: pdf, from: 'above' },
         { line: 3, to: share, from: 'above' },

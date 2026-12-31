@@ -304,6 +304,7 @@ This takes you to the page where you can change the words.
 
 1. Open *Lessons*, open the strand and choose the lesson plan.
 2. Choose *Edit*. If you already have a draft of this version, the button says *Continue editing*.
+3. If you have a draft, a box shows what you changed. Choose *Edit my draft*.
 
 ![The buttons on a lesson plan’s page. An arrow points to Edit.](app/public/guide/steps/edit-lesson-plan/open.png)
 
@@ -356,6 +357,8 @@ Save a draft if you want to finish later, or save a new version when you are rea
 **To finish later: Save as draft**
 
 1. Choose *Save as draft*.
+2. If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to structure, rubrics and answer keys are lost.
+3. To save only your wording, choose *OK*. To keep the other changes too, choose *Cancel*, then save a new version instead.
 
 ![The buttons at the top of the editing page. An arrow points to Save as draft.](app/public/guide/steps/edit-lesson-plan/save-draft.png)
 
@@ -439,11 +442,13 @@ Take a copy to class, or let a colleague read it.
 1. Open your version, as in step 7.
 2. Choose *PDF* to read or print it, or *Word* to download a Word copy.
 3. To share it, choose *Share*.
-4. Choose *Message a colleague*, then write your message and send it.
+4. Choose *Message a colleague*. A message form opens.
+5. In *To*, choose your colleague’s name.
+6. Write your message, then choose *Send*.
 
 ![The Share menu, open on a lesson plan’s page. Arrows point to PDF, Share and Message a colleague.](app/public/guide/steps/edit-lesson-plan/share.png)
 
-**When it worked:** The PDF opens in a new tab, and the Word copy is in your downloads. A message has a link to your version.
+**When it worked:** The PDF opens in a new tab, and the Word copy is in your downloads. After you choose *Send*, the page says *Message sent.* The message has a link to your version.
 
 More detail:
 

@@ -124,10 +124,22 @@ describe('/guide/edit-lesson-plan', () => {
     )
     for (const [, href, src] of linked) expect(src).toBe(href)
     // The marks are drawn, never shown; "More detail" starts closed.
-    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/[*`]/)
+    expect(html).not.toMatch(/[*`]/)
     expect(html).toContain('<em>Save as draft</em>')
     expect(html).toContain('<code>- </code>')
     expect(html).toContain('<details><summary>More detail</summary>')
+  })
+
+  it('names every choice the app makes a teacher take on the way', () => {
+    const lines = (step: number) =>
+      editLessonPlan.steps[step - 1].parts.flatMap((part) => part.do).join('\n')
+    // A draft opens on a box that keeps the form locked until this is chosen.
+    expect(lines(1)).toContain('*Edit my draft*')
+    expect(lines(5)).toContain('*Edit my draft*')
+    // An administrator's draft keeps wording only, and the app asks first.
+    expect(lines(4)).toMatch(/administrator[^]*only your wording[^]*answer keys[^]*new version/)
+    // *Send* stays off until a colleague is chosen in *To*.
+    expect(lines(8)).toMatch(/\*Message a colleague\*[^]*\*To\*[^]*\*Send\*/)
   })
 
   // David, 2026-12-31.
