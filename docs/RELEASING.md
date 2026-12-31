@@ -15,15 +15,20 @@ cat docs/changes/[0-9]*.md   # the bullets to copy into CHANGELOG
 git rm docs/changes/[0-9]*.md
 ```
 
-In the same PR, refresh the pictures in the step-by-step Guide pages. Look at each changed picture, then
-commit it. With the stack that CI starts for its browser tests running (`docs/TESTING.md`):
+In the same PR, refresh the pictures in the step-by-step Guide pages, look at each changed picture, then
+commit it. The script writes sample data, so it runs on its own throwaway stack. ⚑ Keep every
+`-p lesson3-ci-probe`: without it these commands reach the preserved `lesson3` database.
 
 ```bash
-docker run --rm --network lesson3_default -v "$PWD/app:/app" -v /app/node_modules -w /app --env-file .env \
+docker build --target e2e -t lesson3-e2e ./app
+LESSON3_HTTP_PORT=3101 docker compose -p lesson3-ci-probe -f docker-compose.yml -f docker-compose.test.yml up -d --build app
+until curl -fsS -o /dev/null http://localhost:3101/; do sleep 5; done
+docker run --rm --network lesson3-ci-probe_default -v "$PWD/app:/app" -v /app/node_modules -w /app --env-file .env \
   -e E2E_BASE_URL=http://lesson3-e2e:3000 -e GUIDE_PICTURES_WRITE=1 lesson3-e2e npm run test:e2e -- guidePictures.e2e
+docker compose -p lesson3-ci-probe down -v --remove-orphans
 ```
 
-Without that stack, copy them from the release PR's CI run: in its `test-results` files, `guide-pictures/`
+Without Docker, copy them from the release PR's CI run: in its `test-results` files, `guide-pictures/`
 has the same folders as `app/public/`.
 
 ## Publishing

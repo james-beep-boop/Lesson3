@@ -2,8 +2,9 @@
  * Takes one picture for a step-by-step Guide page (issue 1449): draws an arrow with a numbered circle
  * to each control on the live page, then saves the area around them at full size.
  *
- * It fails unless every arrow and every control it points to is on the screen and wholly inside the
- * picture, so a moved or missing control stops CI instead of leaving a wrong picture in the Guide.
+ * The picture is the asked-for area, made larger where an arrow needs the space. It fails unless
+ * every control is on the screen and inside that area, and every arrow is wholly on the screen, so a moved
+ * or missing control stops CI instead of leaving a wrong picture in the Guide.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -46,6 +47,21 @@ function expectInside(inner: Box, outer: Box, what: string) {
   ).toBe(true)
 }
 
+/** The smallest box of whole pixels around all of these, with a margin, cut at the window's edge. */
+function around(boxes: Box[], window: { width: number; height: number }): Box {
+  const MARGIN = 16
+  const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - MARGIN))
+  const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - MARGIN))
+  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + MARGIN)
+  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + MARGIN)
+  return {
+    x,
+    y,
+    width: Math.min(right, window.width) - x,
+    height: Math.min(bottom, window.height) - y,
+  }
+}
+
 /** Takes the test tag out of the names on the page, which only fixture clean-up needs. */
 const hideTestTag = (page: Page, tag: string) =>
   page.evaluate((text) => {
@@ -59,7 +75,7 @@ const hideTestTag = (page: Page, tag: string) =>
 /** Draws the arrows over the page and returns the box each one fills. Runs in the browser. */
 function drawArrows(arrows: { line: number; from: Side; box: Box }[]): Box[] {
   const RADIUS = 14
-  const LENGTH = 34
+  const LENGTH = 24
   const HEAD = 10
   const add = (parent: Element, name: string, attributes: Record<string, string | number>) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', name)
@@ -113,14 +129,11 @@ export async function takeGuidePicture(
   path: string,
   {
     area,
-    room = {},
     arrows,
     testTag,
   }: {
     /** What the picture shows: the smallest box around all of these, cut at the window's edge. */
     area: Locator[]
-    /** Space to add on each side, for the arrows. 16 px where not given. */
-    room?: Partial<Record<Side, number>>
     arrows: GuideArrow[]
     /** Text that must not show: the tag the fixtures put on every name (`MARK`). */
     testTag: string
@@ -137,24 +150,15 @@ export async function takeGuidePicture(
       box: await boxOf(to, `what arrow ${line} points to`),
     })),
   )
-  const window = page.viewportSize()!
-  const left = Math.max(0, Math.min(...areas.map((b) => b.x)) - (room.left ?? 16))
-  const top = Math.max(0, Math.min(...areas.map((b) => b.y)) - (room.above ?? 16))
-  const right = Math.max(...areas.map((b) => b.x + b.width)) + (room.right ?? 16)
-  const bottom = Math.max(...areas.map((b) => b.y + b.height)) + (room.below ?? 16)
-  const x = Math.floor(left)
-  const y = Math.floor(top)
-  const clip = {
-    x,
-    y,
-    width: Math.ceil(Math.min(right, window.width)) - x,
-    height: Math.ceil(Math.min(bottom, window.height)) - y,
-  }
-
   const drawn = await page.evaluate(drawArrows, targets)
+
+  const window = page.viewportSize()!
+  const areaClip = around(areas, window)
+  const clip = around([...areas, ...drawn], window)
   drawn.forEach((box, i) => {
     expectInside(box, clip, `arrow ${targets[i].line}`)
-    expectInside(targets[i].box, clip, `what arrow ${targets[i].line} points to`)
+    // Against the area alone: a control that moved out of it must not be let in by its own arrow.
+    expectInside(targets[i].box, areaClip, `what arrow ${targets[i].line} points to`)
   })
   expect((await page.locator('body').innerText()).toLowerCase()).not.toContain(
     testTag.toLowerCase(),

@@ -103,6 +103,7 @@ export const editLessonPlan: StepGuide = {
             'If you like, choose up to three of *Mistake*, *Unclear*, *Too long* and *Idea*. You do not have to answer.',
             'If you like, write a short note. Do not write learners’ names or ID numbers.',
             'Choose *Save as new version* in the box.',
+            'Another box may open: *This save affects these documents*. Read the list, then choose *Confirm and save version*. Your version is not saved until you do.',
           ],
           picture: {
             file: 'save-version.png',

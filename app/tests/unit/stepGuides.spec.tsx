@@ -138,6 +138,10 @@ describe('/guide/edit-lesson-plan', () => {
     expect(lines(5)).toContain('*Edit my draft*')
     // An administrator's draft keeps wording only, and the app asks first.
     expect(lines(4)).toMatch(/administrator[^]*only your wording[^]*answer keys[^]*new version/)
+    // A save that affects attached documents asks once more, and saves nothing until it is confirmed.
+    expect(lines(4)).toMatch(
+      /\*This save affects these documents\*[^]*\*Confirm and save version\*/,
+    )
     // *Send* stays off until a colleague is chosen in *To*.
     expect(lines(8)).toMatch(/\*Message a colleague\*[^]*\*To\*[^]*\*Send\*/)
   })

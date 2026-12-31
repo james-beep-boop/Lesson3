@@ -489,6 +489,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="materials.kit"
                   title="What comes with a lesson"
+                  legacyAnchors={['teach.kit']}
                   who={everyone}
                 >
                   <p>
@@ -621,6 +622,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="materials.present"
                   title="Download and present a presentation"
+                  legacyAnchors={['teach.present']}
                   who={everyone}
                 >
                   <ol className="guide-steps">
@@ -705,6 +707,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="materials.share"
                   title="Email or share documents"
+                  legacyAnchors={['teach.share']}
                   who={everyone}
                 >
                   <ol className="guide-steps">

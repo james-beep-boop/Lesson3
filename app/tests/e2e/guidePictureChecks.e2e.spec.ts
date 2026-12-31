@@ -1,6 +1,6 @@
 /**
  * The checks inside `takeGuidePicture` (issue 1449), on a page of their own: a picture is refused when a
- * control is missing, or when an arrow or its control is not wholly inside it. The Guide's real
+ * control is missing or outside the area, or when an arrow does not fit on the screen. The Guide's real
  * pictures are taken in `guidePictures.e2e.spec.ts`.
  */
 import { stat } from 'node:fs/promises'
@@ -36,41 +36,50 @@ test('saves the area at full size, with the arrow drawn and the test tag gone', 
   await expect(edit).toHaveText('Edit')
   const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true })
   expect([info.width, info.height]).toEqual([432, 152])
-  // The red circle's edge is to the right of the button, 2 + 34 px out.
+  // The red circle's edge is to the right of the button, 2 + 24 px out.
   const box = (await edit.boundingBox())!
-  const x = Math.round(box.x + box.width + 2 + 34 + 4) - 184
+  const x = Math.round(box.x + box.width + 2 + 24 + 4) - 184
   const y = Math.round(box.y + box.height / 2) - 184
   const at = (y * info.width + x) * info.channels
   expect([...data.subarray(at, at + 3)]).toEqual([0xc8, 0x1e, 0x1e])
   expect((await stat(path)).size).toBeLessThan(100_000)
 })
 
-for (const [what, name, from, message] of [
-  ['the control is outside the picture', 'Elsewhere', 'left', /arrow 1 must be inside/],
-  ['the arrow leaves the picture', 'Edit', 'above', /arrow 1 must be inside/],
-] as const) {
-  test(`refuses a picture when ${what}`, async ({ page }, testInfo) => {
-    await expect(
-      takeGuidePicture(page, testInfo.outputPath('picture.png'), {
-        area: [page.locator('#box')],
-        room: { above: 0 },
-        arrows: [{ line: 1, to: page.getByRole('button', { name }), from }],
-        testTag: TAG,
-      }),
-    ).rejects.toThrow(message)
+for (const from of ['above', 'below', 'left', 'right'] as const) {
+  test(`makes room for an arrow that stands ${from} the area`, async ({ page }, testInfo) => {
+    const path = testInfo.outputPath('picture.png')
+    // As wide and high as the area itself, like a heading's button or the last item of a menu.
+    await takeGuidePicture(page, path, {
+      area: [page.locator('#box')],
+      arrows: [{ line: 1, to: page.locator('#box'), from }],
+      testTag: TAG,
+    })
+    const { width, height } = await sharp(path).metadata()
+    const across = from === 'left' || from === 'right'
+    expect(across ? height : width).toBe(across ? 152 : 432)
+    expect(across ? width : height).toBeGreaterThan(across ? 480 : 200)
   })
 }
 
-test('refuses a picture when only the control is outside it', async ({ page }, testInfo) => {
+test('refuses a picture when the control is outside the area', async ({ page }, testInfo) => {
   await expect(
     takeGuidePicture(page, testInfo.outputPath('picture.png'), {
       area: [page.locator('#box')],
-      // The arrow stands left of the button at x 900, so it fits; the button itself does not.
-      room: { right: 300, below: 400 },
-      arrows: [{ line: 1, to: page.getByRole('button', { name: 'Elsewhere' }), from: 'left' }],
+      arrows: [{ line: 1, to: page.getByRole('button', { name: 'Elsewhere' }), from: 'right' }],
       testTag: TAG,
     }),
   ).rejects.toThrow(/what arrow 1 points to must be inside/)
+})
+
+test('refuses a picture when the arrow does not fit on the screen', async ({ page }, testInfo) => {
+  await page.locator('#box').evaluate((el) => (el.style.top = '0'))
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box')],
+      arrows: [{ line: 1, to: page.locator('#box'), from: 'above' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/^arrow 1 must be inside/)
 })
 
 test('refuses a picture when a control is not on the screen', async ({ page }, testInfo) => {

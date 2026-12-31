@@ -370,6 +370,7 @@ Save a draft if you want to finish later, or save a new version when you are rea
 2. If you like, choose up to three of *Mistake*, *Unclear*, *Too long* and *Idea*. You do not have to answer.
 3. If you like, write a short note. Do not write learners’ names or ID numbers.
 4. Choose *Save as new version* in the box.
+5. Another box may open: *This save affects these documents*. Read the list, then choose *Confirm and save version*. Your version is not saved until you do.
 
 ![The box that asks why you changed it. Arrows point to the four reasons, the note and Save as new version.](app/public/guide/steps/edit-lesson-plan/save-version.png)
 

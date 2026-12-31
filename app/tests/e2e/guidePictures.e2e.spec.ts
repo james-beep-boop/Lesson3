@@ -132,7 +132,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await openLesson(page)
     return {
       area: [page.locator('.page-heading'), page.locator('.lesson-toolbar')],
-      room: { below: 48 },
       arrows: [
         { line: 2, to: page.getByRole('button', { name: 'Edit', exact: true }), from: 'below' },
       ],
@@ -159,7 +158,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await expect(field).toHaveValue(NEW_OVERVIEW)
     return {
       area: [chip, field],
-      room: { right: 80, left: 80 },
       arrows: [
         { line: 1, to: chip, from: 'below' },
         { line: 2, to: field, from: 'right' },
@@ -175,7 +173,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     const pdf = page.getByRole('button', { name: 'Formatted PDF, opens in a new tab' })
     return {
       area: [editingButtons(page), quick, pdf],
-      room: { above: 72, below: 24 },
       arrows: [
         { line: 1, to: preview, from: 'above' },
         { line: 2, to: quick, from: 'left' },
@@ -190,7 +187,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await expect(save).toBeEnabled()
     return {
       area: [editingButtons(page)],
-      room: { below: 80 },
       arrows: [{ line: 1, to: save, from: 'below' }],
     }
   },
@@ -208,7 +204,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await note.fill('Learners understand cells better when they see them.')
     return {
       area: [box],
-      room: { right: 80 },
       arrows: [
         { line: 2, to: box.getByRole('group', { name: /Why did you change it/ }), from: 'right' },
         { line: 3, to: note, from: 'right' },
@@ -234,12 +229,12 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     const drafts = await panelRegion(page, 'Your drafts')
     return {
       area: [panelTrigger(page, 'Your drafts'), drafts],
-      room: { below: 72 },
       arrows: [
         {
           line: 2,
-          to: panelTrigger(page, 'Your drafts').getByText('Your drafts'),
-          from: 'right',
+          // The heading's button is as wide as the page: the words are at its left end.
+          to: panelTrigger(page, 'Your drafts'),
+          from: 'left',
         },
         { line: 3, to: drafts.getByRole('link', { name: 'Continue editing' }), from: 'below' },
       ],
@@ -285,7 +280,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await expect(row).toHaveCount(1)
     return {
       area: [page.locator('.lp-views'), row],
-      room: { below: 72 },
       arrows: [
         { line: 3, to: tab, from: 'right' },
         { line: 4, to: row.getByText('v1.0.1 (pinned)'), from: 'below' },
@@ -303,8 +297,6 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     ).toBeVisible()
     return {
       area: [page.locator('.export-bar'), page.locator('.share-menu')],
-      // Arrow 4 stands outside the menu, whose right edge is also the toolbar's.
-      room: { above: 72, right: 80 },
       arrows: [
         { line: 2, to: pdf, from: 'above' },
         { line: 3, to: share, from: 'above' },
