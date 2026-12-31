@@ -1,8 +1,8 @@
 /**
  * The Guide arranged by task (issue 742): at desktop and phone widths, with every section and task
  * open, nothing scrolls the page sideways; the task cards and role labels render; and the lesson kit
- * table drops its "Where to find it" column on a phone. The screenshots of the open Teach a lesson and
- * Adapt a lesson sections are attached for the pull request.
+ * table drops its "Where to find it" column on a phone. The screenshots of the open "Open and download
+ * teaching materials" and "Adapt a lesson" sections are attached for the pull request.
  */
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -79,7 +79,7 @@ for (const width of [1280, 390, 320]) {
     else await expect(inline).toBeVisible()
 
     // The kit table keeps File and Who on a phone and drops Where to find it.
-    const kit = page.locator('#teach\\.kit .guide-table')
+    const kit = page.locator('#materials\\.kit .guide-table')
     await expect(kit.locator('th')).toHaveCount(3)
     const visibleHeads = await kit
       .locator('th')
@@ -91,7 +91,7 @@ for (const width of [1280, 390, 320]) {
       'horizontal page scroll',
     ).toBeLessThanOrEqual(0)
 
-    await attachSection(page, 'teach', `teach-${width}px`)
+    await attachSection(page, 'materials', `materials-${width}px`)
     await attachSection(page, 'adapt', `adapt-${width}px`)
   })
 }
@@ -110,7 +110,11 @@ test('a plain Teacher has three tasks and can reach What I teach from the Guide'
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/guide`)
   const cards = page.getByRole('navigation', { name: 'Tasks' }).locator('strong')
-  await expect(cards).toHaveText(['Find and read', 'Teach a lesson', 'Talk to colleagues'])
+  await expect(cards).toHaveText([
+    'Find and read',
+    'Open and download teaching materials',
+    'Talk to colleagues',
+  ])
   await openEverything(page)
   await expect(page.locator('#who, #role-notes, .guide-chip')).toHaveCount(0)
   // The Manage page, not the "Manager" in the app's own name.
@@ -133,7 +137,7 @@ test('a Teacher with editing access keeps the full teacher and editing Guide sec
   const cards = page.getByRole('navigation', { name: 'Tasks' }).locator('strong')
   await expect(cards).toHaveText([
     'Find and read',
-    'Teach a lesson',
+    'Open and download teaching materials',
     'Adapt a lesson',
     'Talk to colleagues',
     'Who can do what',

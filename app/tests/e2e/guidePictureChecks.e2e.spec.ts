@@ -1,0 +1,131 @@
+/**
+ * The checks inside `takeGuidePicture` (issue 1449), on a page of their own: a picture is refused when a
+ * control is missing, invisible or outside the area, or when an arrow does not fit on the screen. The
+ * Guide's real pictures are taken in `guidePictures.e2e.spec.ts`.
+ */
+import { stat } from 'node:fs/promises'
+
+import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
+
+import { takeGuidePicture } from '../helpers/guidePictures'
+
+test.use({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 })
+
+const TAG = 'ZZ_TEST_1_'
+
+test.beforeEach(async ({ page }) => {
+  await page.setContent(`
+    <div id="box" style="position:absolute;left:200px;top:200px;width:400px;height:120px;background:#eee">
+      <button style="position:absolute;left:150px;top:40px">${TAG}Edit</button>
+    </div>
+    <button style="position:absolute;left:900px;top:600px">Elsewhere</button>
+    <button hidden>Hidden</button>`)
+})
+
+test('saves the area at full size, with the arrow drawn and the test tag gone', async ({
+  page,
+}, testInfo) => {
+  const path = testInfo.outputPath('picture.png')
+  const edit = page.getByRole('button', { name: 'Edit' })
+  await takeGuidePicture(page, path, {
+    area: [page.locator('#box')],
+    arrows: [{ line: 2, to: edit, from: 'right' }],
+    testTag: TAG,
+  })
+  await expect(edit).toHaveText('Edit')
+  const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true })
+  expect([info.width, info.height]).toEqual([432, 152])
+  // The red circle's edge is to the right of the button, 2 + 24 px out.
+  const box = (await edit.boundingBox())!
+  const x = Math.round(box.x + box.width + 2 + 24 + 4) - 184
+  const y = Math.round(box.y + box.height / 2) - 184
+  const at = (y * info.width + x) * info.channels
+  expect([...data.subarray(at, at + 3)]).toEqual([0xc8, 0x1e, 0x1e])
+  expect((await stat(path)).size).toBeLessThan(100_000)
+})
+
+for (const from of ['above', 'below', 'left', 'right'] as const) {
+  test(`makes room for an arrow that stands ${from} the area`, async ({ page }, testInfo) => {
+    const path = testInfo.outputPath('picture.png')
+    // As wide and high as the area itself, like a heading's button or the last item of a menu.
+    await takeGuidePicture(page, path, {
+      area: [page.locator('#box')],
+      arrows: [{ line: 1, to: page.locator('#box'), from }],
+      testTag: TAG,
+    })
+    const { width, height } = await sharp(path).metadata()
+    const across = from === 'left' || from === 'right'
+    expect(across ? height : width).toBe(across ? 152 : 432)
+    expect(across ? width : height).toBeGreaterThan(across ? 480 : 200)
+  })
+}
+
+test('refuses a picture when the control is outside the area', async ({ page }, testInfo) => {
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box')],
+      arrows: [{ line: 1, to: page.getByRole('button', { name: 'Elsewhere' }), from: 'right' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/what arrow 1 points to must be inside/)
+})
+
+test('refuses a picture when the arrow does not fit on the screen', async ({ page }, testInfo) => {
+  await page.locator('#box').evaluate((el) => (el.style.top = '0'))
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box')],
+      arrows: [{ line: 1, to: page.locator('#box'), from: 'above' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/^arrow 1 must be inside/)
+})
+
+// Playwright calls each of these controls visible, and its box is inside the area.
+for (const [how, css] of [
+  ['see-through', 'button { opacity: 0 }'],
+  ['nearly see-through', 'button { opacity: 0.05 }'],
+  ['inside something see-through', '#box { opacity: 0 }'],
+  ['cut away', 'button { clip-path: inset(50%) }'],
+  ['the colour of its background', 'button { color: #eee; background: #eee; border: 0 }'],
+  [
+    'covered',
+    'body::after { content: ""; position: fixed; inset: 0; background: #fff; z-index: 9 }',
+  ],
+]) {
+  test(`refuses a picture when the control is ${how}`, async ({ page }, testInfo) => {
+    await page.addStyleTag({ content: css })
+    await expect(
+      takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+        area: [page.locator('#box')],
+        arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+        testTag: TAG,
+      }),
+    ).rejects.toThrow(/what arrow 1 points to must show in the picture/)
+  })
+}
+
+test('refuses a picture when a part of the area without an arrow does not show', async ({
+  page,
+}, testInfo) => {
+  await page.addStyleTag({ content: 'body > button { opacity: 0 }' })
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box'), page.getByRole('button', { name: 'Elsewhere' })],
+      arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/the area of the picture must show/)
+})
+
+test('refuses a picture when a control is not on the screen', async ({ page }, testInfo) => {
+  test.setTimeout(20_000)
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box')],
+      arrows: [{ line: 3, to: page.getByText('Hidden'), from: 'left' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/what arrow 3 points to/)
+})

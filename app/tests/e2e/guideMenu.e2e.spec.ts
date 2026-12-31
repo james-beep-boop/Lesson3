@@ -39,6 +39,7 @@ for (const [width, height] of [
       const rows = menu.locator('.user-menu__item')
       await expect(rows).toHaveText([
         /^Overview/,
+        /^Edit a lesson plan/,
         /^Technician guide/,
         ...(surface === 'frontend' ? ['Take the guided tour again'] : []),
       ])

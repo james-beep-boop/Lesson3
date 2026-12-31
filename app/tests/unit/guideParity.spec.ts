@@ -948,7 +948,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     const sections = [
       'Who can do what',
       'Find and read',
-      'Teach a lesson',
+      'Open and download teaching materials',
       'Adapt a lesson',
       'Talk to colleagues',
       'Manage',

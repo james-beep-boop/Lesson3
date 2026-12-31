@@ -2488,6 +2488,38 @@ summary.strand-head::before,
   background: none;
 }
 
+/* A step-by-step page (issue 1449). Its headings use the Guide's section and subsection title sizes. */
+.guide-step {
+  margin-top: var(--app-space-4);
+}
+.guide-step h2 {
+  margin: 0 0 var(--app-space-2);
+  font-size: var(--app-section-title-size);
+  font-weight: 600;
+}
+.guide-step h3 {
+  margin: var(--app-space-3) 0 var(--app-space-1);
+  font-size: var(--app-body-size);
+  font-weight: 600;
+}
+.guide-step__picture {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--app-space-2) 0;
+}
+.guide-step__picture img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--app-radius);
+}
+.guide-step summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
 /* Boxes: tips. */
 .guide-box {
   margin: var(--app-space-2) 0;
