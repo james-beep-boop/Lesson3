@@ -1928,6 +1928,8 @@ echo '  ok: with HOME unset the updater gets past lib.sh to its next refusal, an
 
 # lib.sh's PATH: the operator's ~/bin goes first only when HOME is set. An empty or missing HOME must never
 # put /bin (or any other folder) in front of the usual ones.
+# $1 and $PATH belong to the inner bash, not to this script, so they stay in single quotes.
+# shellcheck disable=SC2016
 path_after_lib() { env -i "$@" PATH=/usr/bin:/bin bash -c 'set -u; source "$1"; printf %s "$PATH"' _ "$ROOT/scripts/lib.sh"; }
 [[ "$(path_after_lib HOME=/home/operator)" == /home/operator/bin:/usr/local/bin:/usr/bin:/bin:/usr/bin:/bin ]] \
   || fail 'lib.sh changed the PATH when HOME is set'
