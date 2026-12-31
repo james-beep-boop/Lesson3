@@ -10,6 +10,11 @@
  * The fixture's weeks are in 2026 and 2027, the years the shipped term dates cover. Counting is
  * moved to start on 2 February 2026 for this file and put back afterwards, so last year's comparison
  * columns have counts too.
+ *
+ * The new report also counts the people seen so far in a running period (`usage_seen`), which the
+ * old reads never did. Other specs sign people in at the real time, so from 1 January 2027 (Nairobi)
+ * their rows fall in the periods this file reads, and the two reports differ. This file moves
+ * those rows out of the way while it runs and puts them back afterwards, as it does the marker.
  */
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq } from 'payload'
@@ -41,6 +46,9 @@ const countIds: number[] = []
 const STARTED = '2026-02-02'
 const DELETED_GRADE = 987_654_321
 const marker = sql`"action" = 'counting-started'`
+/** The periods the compared reports read live counts for: every one that starts in 2027. */
+const FIXTURE_YEAR = '2027'
+const SET_ASIDE = 'set-aside-by-usageReportEquivalence:'
 const db = () => drizzleOf(fx.payload)
 
 /** Days the reports are read on: in Term 3 and Term 2, in the holiday after Term 1, after Term 3. */
@@ -144,6 +152,10 @@ beforeAll(async () => {
     await db().execute(sql`SELECT "week" FROM "usage_counts" WHERE ${marker}`),
   ).map((row) => row.week)
   await db().execute(sql`UPDATE "usage_counts" SET "week" = ${STARTED} WHERE ${marker}`)
+  await db().execute(sql`
+    UPDATE "usage_seen" SET "period_start" = ${SET_ASIDE} || "period_start"
+    WHERE "period_start" LIKE ${`${FIXTURE_YEAR}%`}
+  `)
 
   // Weeks in each term, in holidays and in December; 12 January 2026 is before counting began.
   const weeks = [
@@ -293,6 +305,10 @@ afterAll(async () => {
   if (keptStart) {
     await db().execute(sql`UPDATE "usage_counts" SET "week" = ${keptStart} WHERE ${marker}`)
   }
+  await db().execute(sql`
+    UPDATE "usage_seen" SET "period_start" = SUBSTRING("period_start" FROM ${SET_ASIDE.length + 1}::integer)
+    WHERE "period_start" LIKE ${`${SET_ASIDE}%`}
+  `)
   await fx.teardown()
 })
 
