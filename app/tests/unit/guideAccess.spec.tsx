@@ -311,6 +311,22 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(screen.queryByRole('button', { name: 'Grant or remove editing access' })).toBeNull()
   })
 
+  it.each([
+    ['Edit a lesson plan', '/guide/edit-lesson-plan'],
+    ['Edit a presentation', '/guide/edit-presentation'],
+  ])('links "%s" to its step-by-step page, at the top of its panel', async (title, href) => {
+    await renderGuide(
+      user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
+    )
+    openSections('Adapt a lesson', title)
+    const panel = screen.getByRole('region', { name: title })
+    const link = within(panel).getByRole('link', { name: `Step by step: ${title}` })
+    expect(link.getAttribute('href')).toBe(href)
+    // Before the panel's own steps.
+    const steps = panel.querySelector('ol')!
+    expect(link.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows Site Admin workflows without the Subject Admin self-demotion handover', async () => {
     await renderGuide(user({ roles: ['siteAdmin'] }))
 

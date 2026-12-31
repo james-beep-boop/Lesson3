@@ -84,6 +84,28 @@ export default function StepGuideArticle({
                   </li>
                 ))}
               </ul>
+              {step.table && (
+                <table className="guide-table">
+                  <thead>
+                    <tr>
+                      {step.table.head.map((cell) => (
+                        <th key={cell} scope="col">
+                          {cell}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {step.table.rows.map((row) => (
+                      <tr key={row[0]}>
+                        {row.map((cell, column) => (
+                          <td key={column}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </details>
           )}
         </section>

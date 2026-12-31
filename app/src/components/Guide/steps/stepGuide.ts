@@ -29,6 +29,8 @@ interface Step {
   parts: StepPart[]
   /** Shown closed, under "More detail". */
   more?: string[]
+  /** A table after the lines of `more`. */
+  table?: { head: string[]; rows: string[][] }
 }
 
 export interface StepGuide {

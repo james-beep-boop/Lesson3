@@ -27,6 +27,16 @@ export function agentdE2eEnv(env: Env): Record<string, string> | null {
   return agentdAppEnv(env)
 }
 
+/**
+ * Whether `guidePictures.e2e.spec.ts` replaces the pictures the Guide shows, in `public/guide/steps/`,
+ * instead of only leaving them with the test results: when asked to, and in agentd's browser check between
+ * coder rounds (issue 1450). agentd deletes what that check made straight after it, so the pictures to
+ * commit come from the files it saves when CI fails, under `.agentd/ci/<run>/` (David, 2026-12-31).
+ */
+export function writesGuidePictures(env: Env): boolean {
+  return env.GUIDE_PICTURES_WRITE === '1' || agentdE2eEnv(env) !== null
+}
+
 /** App settings for an agentd-run test suite, independent of how the suite starts the app. */
 export function agentdAppEnv(env: Env): Record<string, string> | null {
   const databaseUri = env.AGENTD_DATABASE_URL

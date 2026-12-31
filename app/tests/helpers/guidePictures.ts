@@ -7,11 +7,14 @@
  * controls really show in the picture, so a moved, missing or invisible control stops CI instead of
  * leaving a wrong picture in the Guide.
  */
+import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { expect, type Locator, type Page } from '@playwright/test'
 import sharp from 'sharp'
+
+import { writesGuidePictures } from './e2eConfig'
 
 type Side = 'above' | 'below' | 'left' | 'right'
 
@@ -49,12 +52,11 @@ function expectInside(inner: Box, outer: Box, what: string) {
 }
 
 /** The smallest box of whole pixels around all of these, with a margin, cut at the window's edge. */
-function around(boxes: Box[], window: { width: number; height: number }): Box {
-  const MARGIN = 16
-  const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - MARGIN))
-  const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - MARGIN))
-  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + MARGIN)
-  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + MARGIN)
+function around(boxes: Box[], window: { width: number; height: number }, margin: number): Box {
+  const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - margin))
+  const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - margin))
+  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + margin)
+  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + margin)
   return {
     x,
     y,
@@ -188,15 +190,23 @@ export async function takeGuidePicture(
     area,
     arrows,
     testTag,
+    margin = 16,
   }: {
     /** What the picture shows: the smallest box around all of these, cut at the window's edge. */
     area: Locator[]
     arrows: GuideArrow[]
     /** Text that must not show: the tag the fixtures put on every name (`MARK`). */
     testTag: string
+    /** The space around it all, in pixels. Smaller where other controls stand close to the area. */
+    margin?: number
   },
 ): Promise<void> {
   await hideTestTag(page, testTag)
+  // `next dev`, which agentd runs, puts its own badge in the corner of every page.
+  await page.evaluate(() => {
+    const badge = document.querySelector<HTMLElement>('nextjs-portal')
+    if (badge) badge.style.display = 'none'
+  })
   await page.evaluate(() => document.fonts.ready)
 
   const areas = await Promise.all(area.map((locator) => boxOf(locator, 'the area of the picture')))
@@ -210,8 +220,8 @@ export async function takeGuidePicture(
   const drawn = await page.evaluate(drawArrows, targets)
 
   const window = page.viewportSize()!
-  const areaClip = around(areas, window)
-  const clip = around([...areas, ...drawn], window)
+  const areaClip = around(areas, window, margin)
+  const clip = around([...areas, ...drawn], window, margin)
   drawn.forEach((box, i) => {
     expectInside(box, clip, `arrow ${targets[i].line}`)
     // Against the area alone: a control that moved out of it must not be let in by its own arrow.
@@ -231,8 +241,40 @@ export async function takeGuidePicture(
     ...area.map((locator, i) => ({ locator, box: areas[i], what: 'the area of the picture' })),
   ]
   for (const { locator, box, what } of shown) {
-    await expectShows(page, { picture, clip, locator, part: around([box], window), what })
+    await expectShows(page, { picture, clip, locator, part: around([box], window, margin), what })
   }
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, await sharp(picture).png({ palette: true, effort: 10 }).toBuffer())
+}
+
+/**
+ * Takes the picture a Guide page shows at `src`, into `publicFolder` or `resultsFolder`
+ * (`writesGuidePictures`), then fails if the picture was not in `publicFolder` before. Looking first
+ * matters in agentd's browser check, which writes there and then throws the new file away (issue 1450).
+ *
+ * A person who sets `GUIDE_PICTURES_WRITE=1` is making the pictures to commit, so a new one passes: the
+ * command in `docs/RELEASING.md` keeps the pictures only when this spec passes.
+ */
+export async function takeCommittedPicture(
+  page: Page,
+  {
+    src,
+    publicFolder,
+    resultsFolder,
+    env,
+  }: {
+    src: string
+    publicFolder: string
+    resultsFolder: string
+    env: Record<string, string | undefined>
+  },
+  shot: Parameters<typeof takeGuidePicture>[2],
+): Promise<void> {
+  const committed = existsSync(join(publicFolder, src))
+  const folder = writesGuidePictures(env) ? publicFolder : resultsFolder
+  await takeGuidePicture(page, join(folder, src), shot)
+  expect(
+    committed || env.GUIDE_PICTURES_WRITE === '1',
+    `app/public${src} is missing. Commit the picture this test has just taken.`,
+  ).toBe(true)
 }
