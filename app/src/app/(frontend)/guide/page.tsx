@@ -17,7 +17,8 @@ import { OpenInManage } from '@/components/Guide/OpenInManage'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
-import { stepGuidePath } from '@/components/Guide/steps/stepGuide'
+import { editPresentation } from '@/components/Guide/steps/editPresentation'
+import { stepGuidePath, type StepGuide } from '@/components/Guide/steps/stepGuide'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import {
   resolveGuidePanelState,
@@ -61,9 +62,9 @@ const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
   },
 ]
 
-const StepGuideLink = () => (
+const StepGuideLink = ({ guide }: { guide: StepGuide }) => (
   <p>
-    <Link href={stepGuidePath(editLessonPlan)}>Step by step: {editLessonPlan.title}</Link>
+    <Link href={stepGuidePath(guide)}>Step by step: {guide.title}</Link>
   </p>
 )
 
@@ -774,7 +775,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               subtitle="Edit lesson plans and presentations, save versions, and make a version Official."
               who={['edit', 'sga']}
             >
-              <StepGuideLink />
+              <StepGuideLink guide={editLessonPlan} />
               <p>
                 With editing access, you can change most lesson content in {PRODUCT_NAME}. The
                 subjects and grades you can edit depend on your role. Subject-grade and Site
@@ -783,7 +784,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('adapt.edit-plan') && (
                 <GuideAccordionPanel id="adapt.edit-plan" title="Edit a lesson plan" who={EDITORS}>
-                  <StepGuideLink />
+                  <StepGuideLink guide={editLessonPlan} />
                   <ol className="guide-steps">
                     <li>Open a lesson in a subject and grade where you have editing access.</li>
                     <li>
@@ -840,6 +841,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Edit a presentation"
                   who={EDITORS}
                 >
+                  <StepGuideLink guide={editPresentation} />
                   <ol className="guide-steps">
                     <li>
                       On the lesson’s row, choose <em>Presentation → Edit presentation</em>.

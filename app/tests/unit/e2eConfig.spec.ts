@@ -5,6 +5,7 @@ import {
   agentdAppEnv,
   agentdE2eEnv,
   needsNodeEsmFixes,
+  writesGuidePictures,
 } from '../helpers/e2eConfig'
 
 const DATABASE = 'postgres://coder@/lesson3?host=/run/agentd/pg'
@@ -39,6 +40,28 @@ describe('agentdE2eEnv (the variables agentd gives the app and the test process)
     expect(agentdE2eEnv({ AGENTD_DATABASE_URL: DATABASE, E2E_BASE_URL: 'http://app:3000' })).toBe(
       null,
     )
+  })
+})
+
+describe('writesGuidePictures (whether the picture spec replaces the pictures in public/)', () => {
+  it('writes them when agentd runs the browser check, with nothing else set', () => {
+    expect(writesGuidePictures({ AGENTD_DATABASE_URL: DATABASE })).toBe(true)
+  })
+
+  it('writes them when a person asks, against any app', () => {
+    expect(writesGuidePictures({ GUIDE_PICTURES_WRITE: '1' })).toBe(true)
+    expect(
+      writesGuidePictures({ GUIDE_PICTURES_WRITE: '1', E2E_BASE_URL: 'http://app:3000' }),
+    ).toBe(true)
+  })
+
+  it('leaves them alone in CI and in a local run', () => {
+    expect(writesGuidePictures({ E2E_BASE_URL: 'http://app:3000' })).toBe(false)
+    expect(
+      writesGuidePictures({ AGENTD_DATABASE_URL: DATABASE, E2E_BASE_URL: 'http://app:3000' }),
+    ).toBe(false)
+    expect(writesGuidePictures({})).toBe(false)
+    expect(writesGuidePictures({ GUIDE_PICTURES_WRITE: '0' })).toBe(false)
   })
 })
 

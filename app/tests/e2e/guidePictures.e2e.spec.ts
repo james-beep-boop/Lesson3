@@ -1,49 +1,85 @@
 /**
- * The pictures in the step-by-step Guide pages (issue 1449), taken from the running app with one made-up
- * lesson plan. Each test opens the screen its step describes and draws the arrows on the real controls;
+ * The pictures in the step-by-step Guide pages (issue 1449), taken from the running app with made-up
+ * lesson plans. Each test opens the screen its step describes and draws the arrows on the real controls;
  * `takeGuidePicture` fails when one is missing or falls outside the picture.
  *
  * The pictures go to `test-results/guide-pictures/`, which CI uploads. With `GUIDE_PICTURES_WRITE=1` they
- * replace the ones the Guide shows, in `public/guide/steps/` (`docs/RELEASING.md` has the command).
+ * replace the ones the Guide shows, in `public/guide/steps/` (`docs/RELEASING.md` has the command), and
+ * so they do when agentd runs this spec between coder rounds (`writesGuidePictures`).
+ *
+ * A picture that is not in `public/guide/steps/` fails its own test here, after it is taken: agentd runs
+ * only failing tests again, and that run is what puts the picture in place (issue 1450).
  */
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
-import { pictureFiles, pictureSrc } from '../../src/components/Guide/steps/stepGuide'
+import { editPresentation } from '../../src/components/Guide/steps/editPresentation'
+import {
+  pictureFiles,
+  pictureSrc,
+  type StepGuide,
+} from '../../src/components/Guide/steps/stepGuide'
+import { storeDeckSpec } from '../../src/decks/storage'
+import type { DeckVersion } from '../../src/payload-types'
+import { writesGuidePictures } from '../helpers/e2eConfig'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { retireAllActiveFor } from '../helpers/editRecovery'
-import { awaitCaptured, openEditor, OVERVIEW, typeProse } from '../helpers/editRecoveryUi'
+import {
+  awaitCaptured,
+  indicator,
+  openEditor,
+  OVERVIEW,
+  typeProse,
+} from '../helpers/editRecoveryUi'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { takeGuidePicture } from '../helpers/guidePictures'
 import { openPanel, panelRegion, panelTrigger } from '../helpers/manageUi'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { saveBox, saveBoxButton } from '../helpers/saveBox'
 
 test.use({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 })
 test.setTimeout(120_000)
 
 const PUBLIC = join(process.cwd(), 'public')
-const WRITE = process.env.GUIDE_PICTURES_WRITE === '1'
 
 const TITLE = 'Cell structure and function'
 const OLD_OVERVIEW = 'Learners read about cells and answer questions.'
 const NEW_OVERVIEW =
   'Learners look at onion skin under a microscope.\n- Each pair draws one cell.\n- Each pair labels three parts.'
 
+/** The lesson plan whose lesson 1 has a presentation, and the slide that is changed in it. */
+const HEALING_TITLE = 'How the body heals'
+const SLIDE = 3
+const NEW_SLIDE_TITLE = 'Tell your partner your idea'
+
 let fx: RoleFixture
 /** The sample lesson plan: its Official 1.0.0, and 1.0.1, saved by the teacher with editing access. */
 let sample: { planId: number; official: number; mine: number }
+/** The sample presentation, on a plan of its own: its Official 1.0.0, and the same teacher's 1.0.1. */
+let slides: { planId: number; planVersion: number; official: number; mine: number }
 
-function sampleContent(overview: string) {
+const CELLS = {
+  title: TITLE,
+  substrandId: '1.2',
+  lessons: ['Looking at onion cells', 'The parts of a cell', 'Plant and animal cells'],
+}
+const HEALING = {
+  title: HEALING_TITLE,
+  substrandId: '1.3',
+  lessons: ['The healing cut', 'Cells that repair skin', 'Keeping a cut clean'],
+}
+
+function sampleContent(overview: string, { title: name, substrandId, lessons } = CELLS) {
   const base = minimalBundleContent()
-  const titles = ['Looking at onion cells', 'The parts of a cell', 'Plant and animal cells']
   return {
     ...base,
-    title: `${MARK}${TITLE}`,
-    meta: { ...base.meta, substrand_id: '1.2', substrand_name: TITLE, titleDoc: TITLE },
+    title: `${MARK}${name}`,
+    meta: { ...base.meta, substrand_id: substrandId, substrand_name: name, titleDoc: name },
     unit: { strand: 'Cell biology' },
-    lessons: titles.map((title, i) => ({
+    lessons: lessons.map((title, i) => ({
       ...base.lessons[0],
       title,
       overview: i === 0 ? overview : `Learners study: ${title.toLowerCase()}.`,
@@ -85,7 +121,75 @@ test.beforeAll(async () => {
     sourceVersion: official,
   })
   sample = { planId: plan.id, official, mine }
+  slides = await samplePresentation()
 })
+
+async function samplePresentation() {
+  const { payload } = fx
+  const plan = await payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}${HEALING_TITLE}`, subjectGrade: fx.subjectGrade.id },
+    overrideAccess: true,
+  })
+  const planVersion = await payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...sampleContent('Learners talk about a cut that heals.', HEALING),
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+    overrideAccess: true,
+  })
+  await payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+    overrideAccess: true,
+  })
+  const deck = await payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK}${HEALING.lessons[0]}`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: HEALING.substrandId,
+      lessonNumber: 1,
+      importFingerprint: 'guide-pictures',
+    },
+    overrideAccess: true,
+  })
+  const spec = pilotDeckSpec()
+  const version = async (semver: string, title: string, extra = {}) =>
+    (
+      await payload.create({
+        collection: 'deck-versions',
+        data: {
+          deck: deck.id,
+          subjectGrade: fx.subjectGrade.id,
+          semver,
+          spec: storeDeckSpec({
+            ...spec,
+            slides: spec.slides.map((slide, i) => (i === SLIDE - 1 ? { ...slide, title } : slide)),
+          }) as DeckVersion['spec'],
+          ...extra,
+        },
+        overrideAccess: true,
+      })
+    ).id
+  const official = await version('1.0.0', spec.slides[SLIDE - 1]!.title)
+  await payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: official },
+    overrideAccess: true,
+  })
+  const mine = await version('1.0.1', NEW_SLIDE_TITLE, {
+    author: fx.users.editor.id,
+    sourceVersion: official,
+  })
+  return { planId: plan.id, planVersion: planVersion.id, official, mine }
+}
 
 test.afterAll(async () => {
   await fx?.teardown()
@@ -123,6 +227,78 @@ async function changeOverview(page: Page) {
 
 const editingButtons = (page: Page) =>
   page.locator('.lesson-controls-wrap--editing .lesson-controls__group--output')
+
+/** The box *Save as new version* opens, with a reason and this note. The same for a presentation. */
+async function saveBoxShot(page: Page, words: string): Promise<Shot> {
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  const box = saveBox(page)
+  await expect(box.getByText('Why did you change it?')).toBeVisible()
+  // The number arrives a moment after the box, and makes its first line longer.
+  await expect(box.getByText('This should make version 1.0.2.')).toBeVisible()
+  for (const reason of ['Mistake', 'Unclear', 'Too long', 'Idea']) {
+    await expect(box.getByRole('button', { name: reason })).toBeVisible()
+  }
+  await box.getByRole('button', { name: 'Unclear' }).click()
+  const note = box.getByLabel('Note (optional)')
+  await note.fill(words)
+  return {
+    area: [box],
+    arrows: [
+      { line: 2, to: box.getByRole('group', { name: /Why did you change it/ }), from: 'right' },
+      { line: 3, to: note, from: 'right' },
+      { line: 4, to: saveBoxButton(page), from: 'right' },
+    ],
+  }
+}
+
+/** Opens the menu on the row of the lesson that has the presentation. */
+async function openPresentationMenu(page: Page) {
+  await page.goto(`${BASE}/lessons/${slides.planId}`)
+  await expect(page.getByRole('heading', { level: 1, name: HEALING_TITLE })).toBeVisible()
+  const button = page.getByRole('button', { name: 'Lesson 1 presentation' })
+  await button.click()
+  const menu = page.locator('.presentation-menu .share-menu')
+  await expect(menu).toBeVisible()
+  return { button, menu }
+}
+
+const quickPreview = (page: Page) => page.getByTestId('quick-preview')
+const slideList = (page: Page) => page.getByRole('navigation', { name: 'Slide list' })
+
+/** Opens the Official presentation for editing, as *Edit presentation* does, on the sample slide. */
+async function openSlide(page: Page) {
+  await page.goto(
+    `${BASE}/admin/collections/deck-versions/${slides.official}?edit=1&planVersion=${slides.planVersion}`,
+  )
+  await expect(indicator(page)).toBeVisible()
+  const entry = slideList(page).getByRole('button', { name: new RegExp(`^${SLIDE} · `) })
+  await entry.click()
+  await expect(page.getByRole('heading', { name: new RegExp(`^Slide ${SLIDE} of `) })).toBeVisible()
+  return entry
+}
+
+/** Changes the sample slide's title, as in step 3. */
+async function changeSlide(page: Page) {
+  await openSlide(page)
+  await page.getByRole('tab', { name: 'Words on the slide' }).click()
+  const title = page.getByLabel('Title', { exact: true })
+  await title.fill(NEW_SLIDE_TITLE)
+  await expect(quickPreview(page)).toContainText(NEW_SLIDE_TITLE)
+  await awaitCaptured(page)
+  return title
+}
+
+/** Opens the teacher's own version of the presentation and gives it their star. */
+async function favouriteSlides(page: Page) {
+  await page.goto(
+    `${BASE}/admin/collections/deck-versions/${slides.mine}?planVersion=${slides.planVersion}`,
+  )
+  await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
+  await page.getByRole('button', { name: 'Add to favourites' }).click()
+  const star = page.getByRole('button', { name: 'Remove from favourites' })
+  await expect(star).toBeEnabled()
+  return star
+}
 
 /** How each picture's screen is reached, by the file name in the page's source. */
 const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
@@ -191,23 +367,7 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
 
   'save-version.png': async (page) => {
     await changeOverview(page)
-    await page.getByRole('button', { name: 'Save as new version' }).click()
-    const box = saveBox(page)
-    await expect(box.getByText('Why did you change it?')).toBeVisible()
-    for (const reason of ['Mistake', 'Unclear', 'Too long', 'Idea']) {
-      await expect(box.getByRole('button', { name: reason })).toBeVisible()
-    }
-    await box.getByRole('button', { name: 'Unclear' }).click()
-    const note = box.getByLabel('Note (optional)')
-    await note.fill('Learners understand cells better when they see them.')
-    return {
-      area: [box],
-      arrows: [
-        { line: 2, to: box.getByRole('group', { name: /Why did you change it/ }), from: 'right' },
-        { line: 3, to: note, from: 'right' },
-        { line: 4, to: saveBoxButton(page), from: 'right' },
-      ],
-    }
+    return saveBoxShot(page, 'Learners understand cells better when they see them.')
   },
 
   'drafts.png': async (page) => {
@@ -304,16 +464,134 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
   },
 }
 
-for (const file of pictureFiles(editLessonPlan)) {
-  test(`${editLessonPlan.title}: ${file}`, async ({ page }, testInfo) => {
-    const shot = await EDIT_LESSON_PLAN[file](page)
-    const folder = WRITE
-      ? PUBLIC
-      : // One fixed folder, so all the pictures are together in the uploaded results.
-        join(testInfo.project.outputDir, 'guide-pictures')
-    await takeGuidePicture(page, join(folder, pictureSrc(editLessonPlan, file)), {
-      ...shot,
-      testTag: MARK,
+const EDIT_PRESENTATION: typeof EDIT_LESSON_PLAN = {
+  'open.png': async (page) => {
+    const { button, menu } = await openPresentationMenu(page)
+    const edit = menu.getByRole('link', { name: 'Edit presentation' })
+    return {
+      area: [page.locator('#lesson-1 > summary'), menu.locator('.share-menu__heading'), edit],
+      arrows: [
+        { line: 2, to: button, from: 'left' },
+        { line: 3, to: edit, from: 'left' },
+      ],
+    }
+  },
+
+  'pick.png': async (page) => {
+    const entry = await openSlide(page)
+    const next = page.getByRole('button', { name: 'Next slide' })
+    return {
+      area: [slideList(page), page.locator('.slide-editor__steps'), quickPreview(page)],
+      arrows: [
+        { line: 1, to: entry, from: 'right' },
+        { line: 3, to: next, from: 'right' },
+      ],
+    }
+  },
+
+  'pick-phone.png': async (page) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const entry = await openSlide(page)
+    // The buttons above the list are taller than on a computer: bring the list to the top.
+    await slideList(page).evaluate((el) =>
+      window.scrollBy({ top: el.getBoundingClientRect().top - 40, behavior: 'instant' }),
+    )
+    return {
+      area: [slideList(page), page.locator('.slide-editor__steps'), quickPreview(page)],
+      arrows: [{ line: 1, to: entry, from: 'right' }],
+    }
+  },
+
+  'words.png': async (page) => {
+    const title = await changeSlide(page)
+    const tabs = page.getByRole('tablist', { name: 'Parts of the slide' })
+    for (const name of ['Teacher notes', 'Words on the slide', 'Details']) {
+      await expect(tabs.getByRole('tab', { name })).toBeVisible()
+    }
+    return {
+      area: [quickPreview(page), tabs, title],
+      arrows: [
+        { line: 1, to: tabs, from: 'left' },
+        { line: 2, to: title, from: 'left' },
+      ],
+    }
+  },
+
+  // Before the button is pressed: the build needs the slides' font and the PDF converter, which agentd
+  // may not have. `deckEditing.e2e.spec.ts` checks what the page shows afterwards.
+  'real-slide.png': async (page) => {
+    await changeSlide(page)
+    return {
+      area: [quickPreview(page), page.locator('.slide-editor__preview-bar')],
+      arrows: [
+        { line: 1, to: page.getByRole('button', { name: 'Show real slide' }), from: 'below' },
+      ],
+    }
+  },
+
+  'save-draft.png': async (page) => {
+    await changeSlide(page)
+    const save = page.getByRole('button', { name: 'Save as draft' })
+    await expect(save).toBeEnabled()
+    return {
+      area: [editingButtons(page)],
+      arrows: [{ line: 1, to: save, from: 'below' }],
+    }
+  },
+
+  'save-version.png': async (page) => {
+    await changeSlide(page)
+    return saveBoxShot(page, 'Learners did not know what to share.')
+  },
+
+  'favourite.png': async (page) => {
+    const star = await favouriteSlides(page)
+    return {
+      area: [page.locator('.lesson-controls__info')],
+      arrows: [{ line: 1, to: star, from: 'right' }],
+    }
+  },
+
+  'present.png': async (page) => {
+    await favouriteSlides(page)
+    const { button, menu } = await openPresentationMenu(page)
+    const favourite = menu
+      .locator('.share-menu__row')
+      .filter({ hasText: 'Your favourite: version 1.0.1' })
+    await expect(favourite.getByRole('button', { name: /PowerPoint$/ })).toBeVisible()
+    // The menu can end below the window's edge. The row's button stays well below the bar at the top.
+    await favourite.evaluate((el) => {
+      const below = el.getBoundingClientRect().bottom + 40 - window.innerHeight
+      if (below > 0) window.scrollBy({ top: below, behavior: 'instant' })
     })
-  })
+    return {
+      area: [button, menu.locator('.share-menu__heading'), favourite],
+      arrows: [
+        { line: 2, to: button, from: 'left' },
+        { line: 3, to: favourite, from: 'left' },
+      ],
+    }
+  },
+}
+
+const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
+  [editLessonPlan, EDIT_LESSON_PLAN],
+  [editPresentation, EDIT_PRESENTATION],
+]
+for (const [guide, shots] of PAGES) {
+  for (const file of pictureFiles(guide)) {
+    test(`${guide.title}: ${file}`, async ({ page }, testInfo) => {
+      const shot = await shots[file](page)
+      const src = pictureSrc(guide, file)
+      const folder = writesGuidePictures(process.env)
+        ? PUBLIC
+        : // One fixed folder, so all the pictures are together in the uploaded results.
+          join(testInfo.project.outputDir, 'guide-pictures')
+      await takeGuidePicture(page, join(folder, src), { ...shot, testTag: MARK })
+      expect(
+        existsSync(join(PUBLIC, src)),
+        `app/public${src} is missing. Commit the picture this test has just taken.`,
+      ).toBe(true)
+    })
+  }
 }

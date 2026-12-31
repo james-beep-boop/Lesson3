@@ -27,6 +27,15 @@ export function agentdE2eEnv(env: Env): Record<string, string> | null {
   return agentdAppEnv(env)
 }
 
+/**
+ * Whether `guidePictures.e2e.spec.ts` replaces the pictures the Guide shows, in `public/guide/steps/`,
+ * instead of only leaving them with the test results. agentd commits what its browser check leaves in the
+ * worktree with the next coder round, so new pictures need no person (issue 1450).
+ */
+export function writesGuidePictures(env: Env): boolean {
+  return env.GUIDE_PICTURES_WRITE === '1' || agentdE2eEnv(env) !== null
+}
+
 /** App settings for an agentd-run test suite, independent of how the suite starts the app. */
 export function agentdAppEnv(env: Env): Record<string, string> | null {
   const databaseUri = env.AGENTD_DATABASE_URL

@@ -40,6 +40,7 @@ for (const [width, height] of [
       await expect(rows).toHaveText([
         /^Overview/,
         /^Edit a lesson plan/,
+        /^Edit a presentation/,
         /^Technician guide/,
         ...(surface === 'frontend' ? ['Take the guided tour again'] : []),
       ])

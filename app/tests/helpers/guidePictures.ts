@@ -197,6 +197,11 @@ export async function takeGuidePicture(
   },
 ): Promise<void> {
   await hideTestTag(page, testTag)
+  // `next dev`, which agentd runs, puts its own badge in the corner of every page.
+  await page.evaluate(() => {
+    const badge = document.querySelector<HTMLElement>('nextjs-portal')
+    if (badge) badge.style.display = 'none'
+  })
   await page.evaluate(() => document.fonts.ready)
 
   const areas = await Promise.all(area.map((locator) => boxOf(locator, 'the area of the picture')))
