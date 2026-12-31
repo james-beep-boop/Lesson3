@@ -2,7 +2,7 @@
 /**
  * The editing-access tour (issue 634): shown once per subject-grade to a Teacher newly given editing
  * access, several new grants named in one tour, never to an administrator, never in the same page load
- * as the teacher tour, and the Guide's replay button, which runs both and stores nothing.
+ * as the teacher tour, and the Guide menu's replay item, which runs both and stores nothing.
  * Issue 642: an administrator gets the teacher tour too (checked in welcomeDialog.spec.tsx).
  */
 import React from 'react'
@@ -10,9 +10,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 
+import GuideMenu from '@/components/GuideMenu'
 import WelcomeDialog from '@/components/WelcomeDialog'
-import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { editingSteps, teacherSteps } from '@/components/WelcomeDialog/tours'
+import { editingSteps, teacherSteps, type TourHeader } from '@/components/WelcomeDialog/tours'
 import {
   canEditSomewhere,
   editingTourScopeIds,
@@ -30,6 +30,19 @@ const physics = { id: 23, subject: 'Physics', grade: 12 }
 /** What the header shows a Teacher: no Manage. */
 const nav = { classroomManager: false, showManage: false, typeLabel: 'Teacher' as const }
 const header = (forumEnabled: boolean) => ({ forumEnabled, ...nav })
+
+/** The Guide menu on a frontend page, for someone with these editing-access grants. */
+const guideMenu = (tourHeader: TourHeader, editingGrants: (typeof biology)[] = []) => (
+  <GuideMenu
+    steps={[]}
+    showTechnicianGuide={false}
+    tour={{ name: user.name, header: tourHeader, editingGrants }}
+  />
+)
+function replay() {
+  fireEvent.click(screen.getByRole('button', { name: 'Guide' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Take the guided tour again' }))
+}
 
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const heading = () => screen.getByRole('heading', { level: 3 }).textContent
@@ -237,17 +250,9 @@ describe('editing-access tour', () => {
 describe('Guide tour replay', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
-    render(
-      <TakeTourAgain
-        name={user.name}
-        {...nav}
-        showManage
-        forumEnabled={false}
-        editingGrants={[biology]}
-      />,
-    )
+    render(guideMenu({ ...header(false), showManage: true }, [biology]))
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
+    replay()
     // Six teacher steps (Discuss has one with Discussions off too), then the four editing steps.
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 10')
     next()
@@ -273,8 +278,8 @@ describe('Guide tour replay', () => {
   })
 
   it('runs the teacher tour alone for someone without editing access', () => {
-    render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
+    render(guideMenu(header(true)))
+    replay()
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 6')
     for (let i = 0; i < 5; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
@@ -282,16 +287,14 @@ describe('Guide tour replay', () => {
 
   it('replays the teacher tour for a Site administrator without editing grants', () => {
     render(
-      <TakeTourAgain
-        name={user.name}
-        showManage
-        typeLabel="Site administrator"
-        forumEnabled
-        classroomManager={false}
-        editingGrants={[]}
-      />,
+      guideMenu({
+        forumEnabled: true,
+        classroomManager: false,
+        showManage: true,
+        typeLabel: 'Site administrator',
+      }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
+    replay()
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 6')
     for (let i = 0; i < 5; i++) next()
     expect(heading()).toBe('Message someone directly')
@@ -419,13 +422,11 @@ describe('button order', () => {
 
 describe('when the steps change under an open tour', () => {
   it('stays on the last step when a refresh drops the Classroom Navigator step mid-replay', () => {
-    const { rerender } = render(
-      <TakeTourAgain name={user.name} {...nav} classroomManager forumEnabled editingGrants={[]} />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
+    const { rerender } = render(guideMenu({ ...header(true), classroomManager: true }))
+    replay()
     for (let i = 0; i < 6; i++) next()
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 7 of 7')
-    rerender(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />)
+    rerender(guideMenu(header(true)))
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 6 of 6')
     expect(heading()).toBe('Message someone directly')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

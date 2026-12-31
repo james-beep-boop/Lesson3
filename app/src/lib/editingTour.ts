@@ -24,7 +24,7 @@ export const canEditSomewhere = (user: User | null | undefined): boolean =>
   isSiteAdmin(user) || isSubjectAdminForAny(user) || editingAccessScopeIds(user).length > 0
 
 /**
- * The subject-grades "Take the tour again" names: anywhere the user may edit by a grant, as an
+ * The subject-grades "Take the guided tour again" names: anywhere the user may edit by a grant, as an
  * administrator included. A Site administrator with no grant rows gets the teacher tour alone.
  */
 export const replayTourScopeIds = (user: User | null | undefined): number[] => [
@@ -59,7 +59,7 @@ async function loadEditingTourGrants(payload: Payload, ids: number[]): Promise<E
 
 /**
  * `loadEditingTourGrants`, best effort: a failed read logs and names no subject-grades, so the page
- * (the site shell or the Guide) still renders and the tour shows another time.
+ * (the site shell and its top menu) still renders and the tour shows another time.
  */
 export const loadEditingTourGrantsOrNone = (
   payload: Payload,

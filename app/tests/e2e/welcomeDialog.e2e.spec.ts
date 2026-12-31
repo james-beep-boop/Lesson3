@@ -9,7 +9,7 @@
  *   W2  a reload part-way through brings it back from step 1
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
- *   W5  "Take the Guided Tour Again" on the Guide replays it and changes nothing stored
+ *   W5  "Take the guided tour again" in the Guide menu replays it and changes nothing stored
  *   W6  on a computer each drawing sits beside its real page in the desktop screenshots
  *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
  *       size, with Next in the same place
@@ -68,6 +68,13 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fx?.teardown()
 })
+
+/** Plays the tour again from the Guide menu in the page's header (issue 1448). */
+async function replayTour(page: Page) {
+  const nav = page.getByRole('navigation', { name: 'Primary' })
+  await nav.getByRole('button', { name: 'Guide', exact: true }).click()
+  await nav.getByRole('button', { name: 'Take the guided tour again' }).click()
+}
 
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Content Manager, / })
 
@@ -486,7 +493,7 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   await real.setViewportSize({ width, height })
   await real.goto(BASE)
   await page.goto(`${BASE}/guide`)
-  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
+  await replayTour(page)
   const dialog = welcome(page)
   const drawing = dialog.locator('.tour-step:not([inert]) .tour-diagram')
   const next = () => dialog.getByRole('button', { name: 'Next' }).click()
@@ -676,27 +683,28 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
   await expect(primary).toHaveText('Start browsing')
 })
 
-test('W5 Take the Guided Tour Again on the Guide replays it and changes nothing stored', async ({
+test('W5 the Guide menu replays it on the page they are on and changes nothing stored', async ({
   page,
 }) => {
   await loginAs(page, fx, 'teacher')
-  await page.goto(`${BASE}/guide`)
+  await page.goto(`${BASE}/messages`)
   await expect(welcome(page)).toHaveCount(0)
   const stored = () => page.evaluate(() => JSON.stringify({ ...window.localStorage }))
   const before = await stored()
   const accountBefore = await accountTourSeenAt()
   expect(accountBefore).not.toBeNull()
 
-  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
+  await replayTour(page)
   await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
   await walkToEnd(page)
   await welcome(page).getByRole('button', { name: 'Start browsing' }).click()
   await expect(welcome(page)).toHaveCount(0)
+  await expect(page).toHaveURL(`${BASE}/messages`)
   expect(await stored()).toBe(before)
   expect(await accountTourSeenAt()).toBe(accountBefore)
 
   // Escape closes it, like Skip tour.
-  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
+  await replayTour(page)
   await expect(welcome(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(welcome(page)).toHaveCount(0)

@@ -28,8 +28,8 @@ import { AppNav } from '../../src/components/AppNav'
 const teacher = { id: 7, collection: 'users', email: 'pat@example.com', roles: [] } as never
 
 /** The Discuss item's address and text, in the frontend header or the admin one. */
-async function discuss(watchNavigation: boolean) {
-  const html = renderToStaticMarkup(await AppNav({ user: teacher, watchNavigation }))
+async function discuss(frontend: boolean) {
+  const html = renderToStaticMarkup(await AppNav({ user: teacher, frontend }))
   const [, href, content] = html.match(/href="([^"]*)">(Discuss.*?)<\/a>/) ?? []
   return { href, unread: content?.includes('unread discussions') }
 }
@@ -37,14 +37,14 @@ async function discuss(watchNavigation: boolean) {
 describe.each([
   ['frontend', true],
   ['admin', false],
-])('Discuss in the %s header', (_where, watchNavigation) => {
+])('Discuss in the %s header', (_where, frontend) => {
   it('opens the forum, with its unread dot', async () => {
     forum.on = true
-    expect(await discuss(watchNavigation)).toEqual({ href: '/discuss', unread: true })
+    expect(await discuss(frontend)).toEqual({ href: '/discuss', unread: true })
   })
 
   it('opens Most edited while the forum is off, without a dot', async () => {
     forum.on = false
-    expect(await discuss(watchNavigation)).toEqual({ href: '/discuss/most-edited', unread: false })
+    expect(await discuss(frontend)).toEqual({ href: '/discuss/most-edited', unread: false })
   })
 })

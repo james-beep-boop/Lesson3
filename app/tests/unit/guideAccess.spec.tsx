@@ -323,28 +323,15 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(screen.getByRole('button', { name: `Update ${PRODUCT_NAME}` })).not.toBeNull()
   })
 
-  it('offers the guided tour again, adding the editing-access steps where the user may edit', async () => {
-    const find = vi.fn(async () => ({
-      docs: [{ id: 10, subject: { name: 'Biology' }, grade: 10 }],
-    }))
-    session.requireUser.mockResolvedValue({
-      payload: { find },
-      user: user({ name: 'Amina', assignments: [{ subjectGrade: 10, role: 'editor' }] }),
-    })
-    render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
-
-    const tour = screen.getByRole('button', { name: 'Take the Guided Tour Again' })
-    expect(screen.queryByRole('link', { name: 'Back to lesson plans' })).toBeNull()
-    expect(tour.className).toBe('btn')
-    expect(tour.closest('.page-heading__actions')?.lastElementChild).toBe(tour)
-    expect(screen.queryByText('User guide', { exact: true })).toBeNull()
-    fireEvent.click(tour)
-    // Six teacher steps, then four editing ones.
-    expect(
-      screen.getByRole('dialog', { name: 'Welcome to Content Manager, Amina! · Step 1 of 10' }),
-    ).not.toBeNull()
-    expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: 'subject-grades', where: { id: { in: [10] } } }),
+  // The tour is replayed from the Guide menu now (issue 1448): `guideMenu.spec.tsx`.
+  it('has no tour button beside its title, and says where the tour is', async () => {
+    const { container } = await renderGuide(user())
+    expect(screen.queryByRole('button', { name: /guided tour/i })).toBeNull()
+    expect(container.querySelector('.page-heading__actions')).toBeNull()
+    expect(container.querySelector('.guide-intro')!.textContent).toContain(
+      'Open the Guide menu and choose Take the guided tour again.',
     )
+    expect(screen.queryByRole('link', { name: 'Back to lesson plans' })).toBeNull()
+    expect(screen.queryByText('User guide', { exact: true })).toBeNull()
   })
 })

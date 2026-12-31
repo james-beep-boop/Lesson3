@@ -290,10 +290,10 @@ describe('teacher welcome tour', () => {
   })
 
   it.each([
-    [true, false, ['Lessons', 'Discuss', 'Guide']],
-    [true, true, ['Lessons', 'Discuss', 'Manage', 'Guide']],
-    [false, true, ['Lessons', 'Discuss', 'Manage', 'Guide']],
-    [false, false, ['Lessons', 'Discuss', 'Guide']],
+    [true, false, ['Lessons', 'Discuss', 'Guide ▾']],
+    [true, true, ['Lessons', 'Discuss', 'Manage', 'Guide ▾']],
+    [false, true, ['Lessons', 'Discuss', 'Manage', 'Guide ▾']],
+    [false, false, ['Lessons', 'Discuss', 'Guide ▾']],
   ])(
     'draws the top menu in the header order (discussions on: %s, sees Manage: %s), initials last',
     (forumEnabled, showManage, items) => {
@@ -393,12 +393,12 @@ describe('teacher welcome tour', () => {
     expect(seen[0].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
     expect(seen[5].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 6 of 6')
     expect(seen.map(({ menu }) => menu)).toEqual([
-      ['Lessons', 'Discuss', 'Guide'],
+      ['Lessons', 'Discuss', 'Guide ▾'],
       null,
       null,
       null,
-      ['Lessons', 'Discuss', 'Guide'],
-      ['Lessons', 'Discuss', 'Guide'],
+      ['Lessons', 'Discuss', 'Guide ▾'],
+      ['Lessons', 'Discuss', 'Guide ▾'],
     ])
   })
 

@@ -133,7 +133,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
           </Link>
           {/* The ONE shared nav (Lessons · [Manage] · Guide · avatar). The admin surface renders the
              same <AppNav> via admin.components.header, so the two match exactly. */}
-          <AppNav user={user} watchNavigation />
+          <AppNav user={user} frontend />
         </header>
       )}
       <DeletedItemsRetention days={deletedItemsRetentionDays}>
