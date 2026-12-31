@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 
 import EditLessonPlanGuidePage from '@/app/(frontend)/guide/edit-lesson-plan/page'
 import EditPresentationGuidePage from '@/app/(frontend)/guide/edit-presentation/page'
+import { OTHER_NOTES } from '@/decks/buildMessages'
 import { STEP_PAGES } from '@/components/GuideMenu/stepPages'
 import { STEP_GUIDES } from '@/components/Guide/steps'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
@@ -235,6 +236,27 @@ describe('/guide/edit-presentation', () => {
     expect(editPresentation.steps[6].parts[0].do.join('\n')).toMatch(
       /\*Your favourite\*[^]*no \*Your favourite\*[^]*\*PPTX\*[^]*\*DOWNLOAD\*/,
     )
+  })
+
+  it('tells what must be fixed on the real slide from what is only worth checking', () => {
+    const { parts, more } = editPresentation.steps[3]
+    const [{ do: lines, worked }] = parts
+    expect(lines.find((line) => line.includes('*Fix these before saving*'))).toMatch(/shorter/)
+    expect(lines.find((line) => line.includes('*Worth checking*'))).toMatch(
+      /do not stop you from saving/,
+    )
+    // `BuilderMessages`: *Everything fits* never shows beside a note, so it cannot be the only sign.
+    expect(worked).toMatch(/does not say \*Fix these before saving\*[^]*If there are no notes/)
+    expect(more!.join('\n')).toContain(`*${OTHER_NOTES}*`)
+    // The editor shows these words.
+    const editor = readFileSync('src/components/DeckEditor/index.tsx', 'utf8')
+    for (const words of [
+      'Fix these before saving',
+      'Worth checking',
+      'Everything fits. Nothing to fix.',
+    ]) {
+      expect(editor).toContain(words)
+    }
   })
 
   it('sends a teacher to the star of their own version, not the one in the lesson’s menu', () => {

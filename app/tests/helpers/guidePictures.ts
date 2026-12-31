@@ -7,11 +7,14 @@
  * controls really show in the picture, so a moved, missing or invisible control stops CI instead of
  * leaving a wrong picture in the Guide.
  */
+import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { expect, type Locator, type Page } from '@playwright/test'
 import sharp from 'sharp'
+
+import { writesGuidePictures } from './e2eConfig'
 
 type Side = 'above' | 'below' | 'left' | 'right'
 
@@ -242,4 +245,36 @@ export async function takeGuidePicture(
   }
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, await sharp(picture).png({ palette: true, effort: 10 }).toBuffer())
+}
+
+/**
+ * Takes the picture a Guide page shows at `src`, into `publicFolder` or `resultsFolder`
+ * (`writesGuidePictures`), then fails if the picture was not in `publicFolder` before. Looking first
+ * matters in agentd's browser check, which writes there and then throws the new file away (issue 1450).
+ *
+ * A person who sets `GUIDE_PICTURES_WRITE=1` is making the pictures to commit, so a new one passes: the
+ * command in `docs/RELEASING.md` keeps the pictures only when this spec passes.
+ */
+export async function takeCommittedPicture(
+  page: Page,
+  {
+    src,
+    publicFolder,
+    resultsFolder,
+    env,
+  }: {
+    src: string
+    publicFolder: string
+    resultsFolder: string
+    env: Record<string, string | undefined>
+  },
+  shot: Parameters<typeof takeGuidePicture>[2],
+): Promise<void> {
+  const committed = existsSync(join(publicFolder, src))
+  const folder = writesGuidePictures(env) ? publicFolder : resultsFolder
+  await takeGuidePicture(page, join(folder, src), shot)
+  expect(
+    committed || env.GUIDE_PICTURES_WRITE === '1',
+    `app/public${src} is missing. Commit the picture this test has just taken.`,
+  ).toBe(true)
 }

@@ -3,12 +3,13 @@
  * control is missing, invisible or outside the area, or when an arrow does not fit on the screen. The
  * Guide's real pictures are taken in `guidePictures.e2e.spec.ts`.
  */
-import { stat } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 
-import { takeGuidePicture } from '../helpers/guidePictures'
+import { takeCommittedPicture, takeGuidePicture } from '../helpers/guidePictures'
 
 test.use({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 })
 
@@ -150,3 +151,44 @@ test('refuses a picture when a control is not on the screen', async ({ page }, t
     }),
   ).rejects.toThrow(/what arrow 3 points to/)
 })
+
+const AGENTD = { AGENTD_DATABASE_URL: 'postgres://coder@/lesson3?host=/run/agentd/pg' }
+const CI = { E2E_BASE_URL: 'http://app:3000' }
+for (const { who, env, folder, passesNew } of [
+  { who: 'agentd', env: AGENTD, folder: 'public', passesNew: false },
+  { who: 'CI', env: CI, folder: 'results', passesNew: false },
+  // The command in docs/RELEASING.md, which keeps the pictures only when the spec passes.
+  {
+    who: 'a person who asks for the pictures',
+    env: { ...CI, GUIDE_PICTURES_WRITE: '1' },
+    folder: 'public',
+    passesNew: true,
+  },
+]) {
+  for (const committed of [false, true]) {
+    const passes = committed || passesNew
+    test(`${passes ? 'passes' : 'fails'} for ${who} when the picture was ${committed ? '' : 'not '}committed, and takes it`, async ({
+      page,
+    }, testInfo) => {
+      const src = '/guide/steps/sample/picture.png'
+      const publicFolder = testInfo.outputPath('public')
+      if (committed) {
+        await mkdir(join(publicFolder, 'guide/steps/sample'), { recursive: true })
+        await writeFile(join(publicFolder, src), 'old')
+      }
+      const taking = takeCommittedPicture(
+        page,
+        { src, publicFolder, resultsFolder: testInfo.outputPath('results'), env },
+        {
+          area: [page.locator('#box')],
+          arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+          testTag: TAG,
+        },
+      )
+      if (passes) await taking
+      else await expect(taking).rejects.toThrow(`app/public${src} is missing`)
+      const taken = await readFile(testInfo.outputPath(folder, src))
+      expect((await sharp(taken).metadata()).width).toBe(432)
+    })
+  }
+}

@@ -592,19 +592,19 @@ This shows the slide exactly as it will download, and finds text that does not f
 
 1. Choose *Show real slide* below the big slide. It takes up to a minute.
 2. Choose *Open the real slide ↗*. The slide opens in a new tab. Close that tab to go back to your changes.
-3. Read the list below the slide. It names each slide with text that doesn’t fit.
-4. Make that text shorter, then choose *Show real slide* again.
+3. Read the notes below the slide. If you see *Fix these before saving*, fix what is listed there. If text doesn’t fit, make it shorter. Then choose *Show real slide* again.
+4. If you see *Worth checking*, read those notes too. They do not stop you from saving, and you may not need to change anything.
 
 [![The big slide with its buttons below it. An arrow points to Show real slide.](app/public/guide/steps/edit-presentation/real-slide.png)](app/public/guide/steps/edit-presentation/real-slide.png)
 
-**When it worked:** The page says *Everything fits. Nothing to fix.*
+**When it worked:** The real slide opens, and the page does not say *Fix these before saving*. If there are no notes at all, the page says *Everything fits. Nothing to fix.*
 
 More detail:
 
 - You cannot save a new version if your changes add text that doesn’t fit. The app lists what to fix.
 - If some text already did not fit before your changes, you can still save. But nobody can download your version until that text fits, so make it shorter too.
-- The list covers the whole presentation, not only the slide you are looking at.
-- Notes under *Worth checking* do not stop you from saving.
+- The notes cover the whole presentation, not only the slide you are looking at.
+- You may also see *Other notes from the builder*. If one of them stops you from saving, the app tells you when you save.
 
 #### 5. Save your work in one of two ways
 

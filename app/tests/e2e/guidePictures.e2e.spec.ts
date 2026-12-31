@@ -7,11 +7,11 @@
  * replace the ones the Guide shows, in `public/guide/steps/` (`docs/RELEASING.md` has the command), and
  * so they do when agentd runs this spec between coder rounds (`writesGuidePictures`).
  *
- * A picture that is not in `public/guide/steps/` fails its own test here, after it is taken. agentd then
+ * A picture that was not in `public/guide/steps/` fails its own test here, after it is taken, unless a
+ * person asked for the pictures with `GUIDE_PICTURES_WRITE=1` (`takeCommittedPicture`). agentd then
  * saves CI's files under `.agentd/ci/<run>/`, where the next coder round finds the picture to commit
  * (issue 1450).
  */
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
@@ -25,7 +25,6 @@ import {
 } from '../../src/components/Guide/steps/stepGuide'
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
-import { writesGuidePictures } from '../helpers/e2eConfig'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { retireAllActiveFor } from '../helpers/editRecovery'
 import {
@@ -36,7 +35,7 @@ import {
   typeProse,
 } from '../helpers/editRecoveryUi'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
-import { takeGuidePicture } from '../helpers/guidePictures'
+import { takeCommittedPicture, type takeGuidePicture } from '../helpers/guidePictures'
 import { openPanel, panelRegion, panelTrigger } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { saveBox, saveBoxButton } from '../helpers/saveBox'
@@ -590,16 +589,17 @@ for (const [guide, shots] of PAGES) {
   for (const file of pictureFiles(guide)) {
     test(`${guide.title}: ${file}`, async ({ page }, testInfo) => {
       const shot = await shots[file](page)
-      const src = pictureSrc(guide, file)
-      const folder = writesGuidePictures(process.env)
-        ? PUBLIC
-        : // One fixed folder, so all the pictures are together in the uploaded results.
-          join(testInfo.project.outputDir, 'guide-pictures')
-      await takeGuidePicture(page, join(folder, src), { ...shot, testTag: MARK })
-      expect(
-        existsSync(join(PUBLIC, src)),
-        `app/public${src} is missing. Commit the picture this test has just taken.`,
-      ).toBe(true)
+      await takeCommittedPicture(
+        page,
+        {
+          src: pictureSrc(guide, file),
+          publicFolder: PUBLIC,
+          // One fixed folder, so all the pictures are together in the uploaded results.
+          resultsFolder: join(testInfo.project.outputDir, 'guide-pictures'),
+          env: process.env,
+        },
+        { ...shot, testTag: MARK },
+      )
     })
   }
 }

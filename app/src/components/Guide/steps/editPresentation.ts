@@ -108,21 +108,22 @@ export const editPresentation: StepGuide = {
           do: [
             'Choose *Show real slide* below the big slide. It takes up to a minute.',
             'Choose *Open the real slide ↗*. The slide opens in a new tab. Close that tab to go back to your changes.',
-            'Read the list below the slide. It names each slide with text that doesn’t fit.',
-            'Make that text shorter, then choose *Show real slide* again.',
+            'Read the notes below the slide. If you see *Fix these before saving*, fix what is listed there. If text doesn’t fit, make it shorter. Then choose *Show real slide* again.',
+            'If you see *Worth checking*, read those notes too. They do not stop you from saving, and you may not need to change anything.',
           ],
           picture: {
             file: 'real-slide.png',
             alt: 'The big slide with its buttons below it. An arrow points to Show real slide.',
           },
-          worked: 'The page says *Everything fits. Nothing to fix.*',
+          worked:
+            'The real slide opens, and the page does not say *Fix these before saving*. If there are no notes at all, the page says *Everything fits. Nothing to fix.*',
         },
       ],
       more: [
         'You cannot save a new version if your changes add text that doesn’t fit. The app lists what to fix.',
         'If some text already did not fit before your changes, you can still save. But nobody can download your version until that text fits, so make it shorter too.',
-        'The list covers the whole presentation, not only the slide you are looking at.',
-        'Notes under *Worth checking* do not stop you from saving.',
+        'The notes cover the whole presentation, not only the slide you are looking at.',
+        'You may also see *Other notes from the builder*. If one of them stops you from saving, the app tells you when you save.',
       ],
     },
     {
