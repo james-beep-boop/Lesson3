@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react'
  *
  * Disclosure pattern, NOT ARIA menu roles (D6): role="menu"/aria-haspopup promise arrow-key navigation
  * these never implemented. For a few items, plain tab order through a toggled region is the honest
- * semantics (APG disclosure-navigation pattern). Escape and a click outside close it.
+ * semantics (APG disclosure-navigation pattern). Escape, a click outside and moving focus outside close
+ * it, so the two are never open together and Escape returns focus to the right button.
  */
 export function useHeaderMenu() {
   const [open, setOpen] = useState(false)
@@ -17,7 +18,7 @@ export function useHeaderMenu() {
 
   useEffect(() => {
     if (!open) return
-    const onPointer = (e: MouseEvent) => {
+    const onOutside = (e: Event) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
@@ -28,10 +29,12 @@ export function useHeaderMenu() {
         triggerRef.current?.focus()
       }
     }
-    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('focusin', onOutside)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('focusin', onOutside)
       document.removeEventListener('keydown', onKey)
     }
   }, [open])

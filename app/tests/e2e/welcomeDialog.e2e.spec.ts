@@ -10,6 +10,7 @@
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the guided tour again" in the Guide menu replays it and changes nothing stored
+ *   W5b the replay includes editing access granted since the page loaded
  *   W6  on a computer each drawing sits beside its real page in the desktop screenshots
  *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
  *       size, with Next in the same place
@@ -708,6 +709,30 @@ test('W5 the Guide menu replays it on the page they are on and changes nothing s
   await expect(welcome(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(welcome(page)).toHaveCount(0)
+})
+
+test('W5b replaying after a client navigation includes editing access granted since the page loaded', async ({
+  page,
+}) => {
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Granted while browsing`,
+    email: `replay-${randomUUID()}@example.com`,
+    password: fx.password,
+  })
+  await loginUser(page, fx, teacher)
+  await page.goto(`${BASE}/messages`)
+  await fx.payload.update({
+    collection: 'users',
+    id: teacher.id,
+    data: { assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }] },
+  })
+  // The brand is a client-side link, so the header drawn before the grant is kept.
+  await page.locator('.app-header .brand').click()
+  await expect(page).toHaveURL(`${BASE}/`)
+
+  await replayTour(page)
+  // The editing tour's four steps follow the teacher tour's six or seven.
+  await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of 1[01]$/)
 })
 
 test('a Site administrator reads a short welcome and works through setup on a phone', async ({

@@ -10,6 +10,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useRouter: () => ({ refresh: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 import GuideMenu from '@/components/GuideMenu'
 import WelcomeDialog from '@/components/WelcomeDialog'
 import { editingSteps, teacherSteps, type TourHeader } from '@/components/WelcomeDialog/tours'

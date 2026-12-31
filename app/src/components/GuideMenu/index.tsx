@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { startTransition, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 
 import type { EditingTourGrant } from '@/lib/editingTour'
 import { TECHNICIAN_GUIDE_PATH } from '../Guide/TechnicianGuideLink'
@@ -47,13 +47,19 @@ export default function GuideMenu(props: GuideMenuProps) {
 function Menu({ steps, showTechnicianGuide, tour }: GuideMenuProps) {
   const { open, setOpen, wrapRef, triggerRef } = useHeaderMenu()
   const [touring, setTouring] = useState(false)
+  const router = useRouter()
   const editing = !!tour && tour.editingGrants.length > 0
 
   const startTour = () => {
     // The menu item is about to go; the tour gives focus back to whatever holds it now.
     triggerRef.current?.focus()
     setOpen(false)
-    setTouring(true)
+    // The header is kept across client navigation, so what it was given may be out of date (editing access
+    // granted since). In one transition, the tour opens with what the refresh brings.
+    startTransition(() => {
+      router.refresh()
+      setTouring(true)
+    })
   }
 
   return (
