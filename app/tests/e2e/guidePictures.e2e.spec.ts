@@ -222,6 +222,9 @@ const EDIT_LESSON_PLAN: Record<string, (page: Page) => Promise<Shot>> = {
     await page.goto(`${BASE}/manage`)
     await openPanel(page, 'Your drafts')
     const drafts = await panelRegion(page, 'Your drafts')
+    // The opened list ends below the window's edge, which would cut the picture and arrow 3 off.
+    // `instant`: the page scrolls smoothly by default, and the picture must not be taken on the way.
+    await drafts.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     return {
       area: [panelTrigger(page, 'Your drafts'), drafts],
       arrows: [
