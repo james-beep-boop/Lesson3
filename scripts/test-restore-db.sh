@@ -116,7 +116,12 @@ case "$args" in
     [[ "${FAIL_COUNT:-0}" == "1" ]] && { echo "ERROR: relation vanished" >&2; exit 1; }
     printf '%s\n' "$COUNTS_FIXTURE" ;;
   *"FROM payload_migrations"*) printf '%s\n' "$BACKUP_MIGRATIONS" ;;
-  *"RESTORE_CHECK_MODE=migrations"*) printf '%s\n' "$INSTALLED_FIXTURE" | sed 's/^/MIGRATION /' ;;
+  *"RESTORE_CHECK_MODE=migrations"*)
+    if [[ -f "$BACKUP_REPO_DIR/migrations.txt" ]]; then
+      sed 's/^/MIGRATION /' "$BACKUP_REPO_DIR/migrations.txt"
+    else
+      printf '%s\n' "$INSTALLED_FIXTURE" | sed 's/^/MIGRATION /'
+    fi ;;
   *"restore-check.ts"*)
     [[ "${CHECK_FAILS:-0}" == "1" ]] && { echo "restore-check: FAILED — relation does not exist" >&2; exit 1; }
     echo "restore-check: rendered PDF"; echo "RESTORE_CHECK_OK version=7 plan=3 docx=10 pdf=20" ;;
@@ -554,6 +559,19 @@ check "the refused restore never touches live" not_called 'ALLOW_CONNECTIONS fal
 prepare_case
 BACKUP_MIGRATIONS=$'20260608_024132_initial\n20260608_224715_bundle_versioning' live ""
 check "a gap in the backup's migrations is refused" has 'not a prefix'
+
+# Put the known migration first, with enough remaining data to exceed a pipe buffer.
+# Quiet grep used to close the pipe on the first match, making printf fail under pipefail.
+prepare_case
+first_migration=${INSTALLED%%$'\n'*}
+{
+  printf '%s\n' "$first_migration"
+  awk 'BEGIN { for (i = 1; i <= 65536; i++) printf "20261230_125412_test_migration_%05d\n", i }'
+} >"$SANDBOX/repo/migrations.txt"
+BACKUP_MIGRATIONS="$first_migration" live ""
+check "a known migration is accepted even when the installed list exceeds a pipe buffer" \
+  has 'backup has 1 of the installed migrations; 65536 to apply'
+check "a long installed migration list does not break a pipe" lacks 'Broken pipe'
 
 prepare_case
 BACKUP_MIGRATIONS=$'20260608_024132_initial' live "2026-10-19"

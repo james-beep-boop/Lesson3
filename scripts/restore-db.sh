@@ -1393,7 +1393,7 @@ fi
 
 FILE_COUNT="$(printf '%s\n' "$COUNTS" | awk '$1=="supporting_files" || $1=="recently_deleted_files" {n+=$2} END {print n+0}')"
 FILE_QUERY="SELECT COALESCE(filename, '') FROM supporting_files ORDER BY filename;"
-if printf '%s\n' "$COUNTS" | grep -q '^recently_deleted_files '; then
+if grep -q '^recently_deleted_files ' <<< "$COUNTS"; then
   FILE_QUERY="SELECT COALESCE(filename, '') FROM supporting_files
     UNION ALL SELECT filename FROM recently_deleted_files ORDER BY 1;"
 fi
@@ -1449,18 +1449,19 @@ echo "restore-db: schema check —"
 BACKUP_MIGRATIONS="$(psql_q "SELECT name FROM payload_migrations WHERE name <> 'dev' ORDER BY id;")" \
   || fail_staged "the backup has no payload_migrations table; it is not a Content Manager database this software can run."
 UNKNOWN=""; COUNT=0
+# Give quiet grep its input directly. If it exits early in a pipeline, pipefail can report a false miss.
 while IFS= read -r m; do
   [[ -n "$m" ]] || continue
   COUNT=$((COUNT + 1))
-  printf '%s\n' "$INSTALLED_MIGRATIONS" | grep -Fxq "$m" || UNKNOWN+=" $m"
+  grep -Fxq "$m" <<< "$INSTALLED_MIGRATIONS" || UNKNOWN+=" $m"
 done <<< "$BACKUP_MIGRATIONS"
 [[ -z "$UNKNOWN" ]] \
   || fail_staged "the backup is from NEWER software than is installed ($INSTALLED): it has migrations this software does not know:$UNKNOWN. Install the matching or a later release first. Nothing live was changed."
 GAP=""
 while IFS= read -r m; do
   [[ -n "$m" ]] || continue
-  printf '%s\n' "$BACKUP_MIGRATIONS" | grep -Fxq "$m" || GAP+=" $m"
-done < <(printf '%s\n' "$INSTALLED_MIGRATIONS" | head -n "$COUNT")
+  grep -Fxq "$m" <<< "$BACKUP_MIGRATIONS" || GAP+=" $m"
+done < <(head -n "$COUNT" <<< "$INSTALLED_MIGRATIONS")
 [[ -z "$GAP" ]] \
   || fail_staged "the backup's migrations are not a prefix of the installed ones (missing:$GAP). Not guessing; nothing live was changed."
 PENDING=$(( $(printf '%s\n' "$INSTALLED_MIGRATIONS" | wc -l) - COUNT ))
