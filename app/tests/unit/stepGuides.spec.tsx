@@ -33,6 +33,22 @@ import { REPO_ROOT } from '../helpers/repoRoot'
 
 const userGuide = readFileSync(join(REPO_ROOT, 'USER_GUIDE.md'), 'utf8')
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/**
+ * Fails unless the file is a PNG with a width and a height above zero, under 100 KB (the limit for the
+ * pictures committed for offline schools). A picture that is not a PNG, or is 0 pixels wide, shows nothing.
+ */
+function expectRealPng(path: string) {
+  const png = readFileSync(path)
+  expect(png.subarray(0, 8).equals(PNG_SIGNATURE), `${path} is not a PNG`).toBe(true)
+  // The IHDR chunk holds the width and the height, as 4-byte big-endian numbers, at bytes 16 to 23.
+  const width = png.readUInt32BE(16)
+  const height = png.readUInt32BE(20)
+  expect(width > 0 && height > 0, `${path} is ${width} × ${height} pixels`).toBe(true)
+  expect(png.length, `${path} is over 100 KB`).toBeLessThan(100_000)
+}
+
 const user = (overrides: Partial<User> = {}) =>
   ({ id: 1, roles: [], assignments: [], ...overrides }) as User
 const users: [string, User, boolean][] = [
@@ -87,6 +103,18 @@ describe('the USER_GUIDE.md sections', () => {
     }
   })
 
+  it('point every picture link that is in public/ at a real PNG, not only the ones the page makes', () => {
+    // A link typed by hand is not checked by the staleness test above, so check each target here.
+    // A missing file is left to the browser check, as for the page's own pictures (see above).
+    const targets = [...userGuide.matchAll(/\]\((app\/public\/[^)]+)\)/g)].map((m) => m[1])
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of new Set(targets)) {
+      // `app/public` is inside `app/`, the folder this spec runs in, so read it from there.
+      const path = join(process.cwd(), target.replace(/^app\//, ''))
+      if (existsSync(path)) expectRealPng(path)
+    }
+  })
+
   it('name the place when a page has no section yet', () => {
     expect(() => withStepGuides('# Guide', STEP_GUIDES)).toThrow(/START edit-lesson-plan/)
   })
@@ -101,13 +129,12 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
     for (const { parts } of guide.steps) expect(parts.length).toBeGreaterThan(0)
   })
 
-  // A picture that is missing fails `guidePictures.e2e.spec.ts`, which also makes it. It must not fail here
-  // as well: agentd runs these tests first, and would never reach that one.
-  it.each(pictureFiles(guide))('%s is a PNG, when it is in public/', (file) => {
+  // A picture that is missing fails the browser check in `guideStepPages.e2e.spec.ts`, and
+  // `guidePictures.e2e.spec.ts` makes it. It must not fail here as well: agentd runs these tests first,
+  // and would never reach those, so the picture would never be made. A picture that is there must be a real PNG.
+  it.each(pictureFiles(guide))('%s is a real PNG, when it is in public/', (file) => {
     const path = join(process.cwd(), 'public', pictureSrc(guide, file))
-    if (!existsSync(path)) return
-    const png = readFileSync(path)
-    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+    if (existsSync(path)) expectRealPng(path)
   })
 
   it('never says "Editor"', () => {
