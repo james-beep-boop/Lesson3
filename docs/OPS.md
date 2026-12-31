@@ -222,14 +222,15 @@ Open **Manage → Backups** and read the **School recovery key** line. It shows 
 
 | You see | What it means | What opens the new backups |
 | --- | --- | --- |
-| **Password-locked (set up …)** | The school has its own key, locked with the backup password. The date is the day it was set up. | `school-recovery-key.age` with the backup password from the recovery sheet. ARES's key also opens them. |
+| **Password-locked (set up …)** | The school has its own key, locked with the backup password. The date shows when the key was set up on this server. | `school-recovery-key.age` with the backup password from the recovery sheet. ARES's key also opens them. |
 | **School recovery key configured** | The school has its own key, but this server has no record of locking it with a backup password. The matching private key should be kept away from the server. Under it, the page says **Recorded as kept in:** and the place, or **Where the private key is kept is not recorded.** | That private key. ARES's key also opens them. If nobody knows where the school's key is, contact ARES at MarkK@AresEducation.org. |
 | **Recovery needs ARES** | The server has no school key set up. | Only ARES's key. Contact ARES at MarkK@AresEducation.org. To make a school key, follow [Set up backups](#school-setup-password-locked-recovery-key). |
 
-**An older backup may need a different key.** Compare the date of the backup with the date the key was
-set up. A backup made before the current school key was set up needs the earlier school key, or ARES.
-The current key and password do not open it. If you are not sure, contact ARES at
-MarkK@AresEducation.org before you start.
+**An older backup may need a different key.** If setup reused the school’s earlier key, the same
+key and password open backups made with it before the setup date. A backup made with a different
+school key needs the earlier school key, or ARES. Use [Check a backup](#check-a-backup) for the copy
+you plan to restore.
+If you are not sure which key to use, contact ARES at MarkK@AresEducation.org before you start.
 
 **The key is not all you need.** Keep each backup file together with the `files/` folder from the same
 backup place. New backups cannot be fully restored without that folder. For the full list, see
@@ -285,6 +286,25 @@ page says so: type the password from your paper and press **Show recovery sheet*
 It does not need the USB drive for this. Setup counts as finished only when the receipt that
 switches the school timer on is saved.
 
+**After restoring this school onto another server**, setup may find the school's earlier backups on
+its own USB drive. You can choose what to do before a new key is made.
+
+- **Carry on with this school’s earlier key (recommended).** Type the backup password from the
+  earlier recovery sheet. Setup checks the locked key on the drive against the keys used for the
+  old backups. When they match, the same password opens both the earlier and the new backups.
+- **Start again with a new key.** Choose a new backup password and write it down. Type it back, then
+  type your sign-in password and press **Move old backups aside**. The old backup files, their
+  locked key and installation marker go into a dated folder on the same drive. Keep the earlier
+  sheet. If you need help opening one of those backups, contact ARES at MarkK@AresEducation.org.
+- If setup stops during a move, keep the same drive plugged in. Open setup, type the new backup
+  password from your paper and press **Carry on**.
+
+If an older version stopped after saving a disk key, setup keeps that locked key as
+`.school-recovery-key.age.before-recovery` in the disk backup folder when you choose how to carry on.
+An update made before setup finished can leave a backup that only ARES can open. When setup
+continues, it moves those disk backups into a dated folder on the server. If you need to restore
+one of those copies, contact ARES at MarkK@AresEducation.org.
+
 **What the messages mean:**
 
 | You see | What to do |
@@ -293,6 +313,11 @@ switches the school timer on is saved.
 | The disk backup folder is missing. | Make it once (below) and try again. |
 | The server cannot write to this USB drive. | Check the drive (below), or use another drive. Drives formatted by Windows (FAT, exFAT, NTFS) work. |
 | This USB drive holds the backups of another server. | Its `lesson3-backups` folder belongs to another installation. Use another drive. No key was made. |
+| The backups on this USB drive use this school’s earlier recovery key. | Use the earlier recovery sheet, or choose **Start again with a new key** to keep the old backups in their own dated folder. |
+| The server could not check which recovery keys these USB backups use. | Choose **Start again with a new key** to move the old backups aside. Keep the earlier sheet with those backups. |
+| The locked school key is missing or the ARES recovery key is different. | Setup explains which key it could not match. If the page offers **Start again with a new key**, it can move the old backups aside. If it cannot match either key, contact ARES at MarkK@AresEducation.org. Keep the drive and the earlier sheet. |
+| The backups on this server’s disk use other recovery keys, or the installation marker is different or missing. | Keep the old backups and their locked key together. If the disk folder belongs to an earlier installation and there is no move button, follow [the manual steps for a reused folder](#backup-folder-another-installation). If the key is unclear, contact ARES at MarkK@AresEducation.org. |
+| The saved backup setup belongs to an earlier installation. | Keep the earlier recovery key and ask your technician to check the saved setup before you try again. |
 | This USB drive is nearly full. | Use another drive, or one with more free space. No key was made. |
 | The first backup did not finish. | Leave the USB drive plugged in and press **Carry on**. Setup also stops here if the drive was unplugged before the first backup reached it. |
 | A backup job is already running | Wait for it to finish, then try again. |
@@ -328,9 +353,8 @@ sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups
 2. ARES's public recovery key is in `.env` as `BACKUP_AGE_RECIPIENT=age1…`.
 3. The backup tools are installed. On Ubuntu 24.04:
    `sudo apt-get update && sudo apt-get install age rclone cron util-linux coreutils udisks2`.
-4. The school's USB drive is plugged in and **mounted** (opened by Linux) as its own drive, not as part
-   of the server's main disk, and it has an empty folder for the backups. Setup does not format or mount
-   drives.
+4. The school's USB drive is plugged in and **mounted** (opened by Linux) as its own drive.
+   Setup does not format or mount drives.
 5. Wait for any teaching materials install or upload to finish.
 
 **Run it** (with the same login that will own the backups):
@@ -343,11 +367,13 @@ scripts/setup-school-backups.sh
 **What it does and asks:**
 
 1. It asks whether a USB drive is connected and, if so, the full path of the backup folder on it.
-2. It suggests a backup password of four random words, or lets you type your own of at least 12
-   characters (twice). **Write the password on paper.** Then type it back from the paper: no key is made
-   until this matches.
-3. It makes the school's recovery key and **locks it with the password**. Only the locked key is ever
-   saved, beside the disk backups and on the USB drive.
+   If it finds this school's earlier recovery keys there, type `reuse` to use the earlier
+   recovery sheet or `move` to move the old backups aside, when offered.
+2. For a new key, it suggests a backup password of four random words, or lets you type your own
+   of at least 12 characters (twice). **Write the password on paper.** Then type it back from the paper.
+   It makes the school's recovery key and **locks it with the password**. The two copies must match first.
+3. It saves the locked key beside the backups. If you chose `reuse`, it saves a copy of the earlier
+   key on the new server.
 4. It may ask for your `sudo` password to make the disk backup folder. The school timer runs
    backups as your login. On servers without that timer, setup installs the nightly schedule
    in `/etc/cron.d/lesson3-backups`.
@@ -364,10 +390,9 @@ scripts/setup-school-backups.sh
 password never replaces the saved key.
 
 If the school already had a school key from an older, manual setup, this setup may make a **new** one.
-Backups made before that still need the earlier school key or ARES. If the current backup folders
-already have a shared `files/` pool, keep those folders and set up the new key with fresh backup
-folders. Set `BACKUP_DISK_DIR` to the new disk path and choose a new folder on the USB drive or set
-`BACKUP_RCLONE_REMOTE` to the new online path before running setup.
+Backups made before that still need the earlier school key or ARES. If the disk or online backup folder
+uses other keys for its `files/` folder, keep it for those backups. Set `BACKUP_DISK_DIR` or
+`BACKUP_RCLONE_REMOTE` to a fresh backup folder before running setup.
 
 When setup has finished, **Manage → Backups** shows a line for each backup place and
 **School recovery key: Password-locked (set up …)**.
@@ -474,7 +499,7 @@ school's disk key and the old backups in place. Resume setup with the same passw
 folder because it holds old backups, move those backups by hand and keep this school's key in the disk
 backup folder so setup can use it.
 
-For an online folder, a damaged marker, or a server without browser backup jobs, move the backups by hand:
+If the move button is unavailable, move the backups by hand:
 
 1. Keep the old backups. They are copies of the earlier database, and restoring them needs them. Do not
    delete them.
@@ -482,8 +507,10 @@ For an online folder, a damaged marker, or a server without browser backup jobs,
    - Use a new, empty folder: change `BACKUP_DISK_DIR` in `.env` for the disk copy, or
      `BACKUP_RCLONE_REMOTE` for the USB drive or online copy.
    - Or move the old backups out of the folder, together with its `.lesson3-installation` file, to a safe
-     place. Moving only the backups leaves the marker behind, and the refusal stays.
-3. Run `cd /srv/content-manager && scripts/backup-db.sh` again.
+     place. Use this option if setup stopped, so it can continue with the folder it already chose.
+     Moving only the backups leaves the marker behind, and the refusal stays.
+3. If setup stopped, open **Set up backups** again. Otherwise, run
+   `cd /srv/content-manager && scripts/backup-db.sh` again.
 
 Do not delete the `.lesson3-installation` file. It is what keeps the old folder's backups apart from this
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in

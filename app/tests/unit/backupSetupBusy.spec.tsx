@@ -25,18 +25,43 @@ let held: boolean
 let finished: boolean
 let nextId: number
 let teachingMaterialsBusy: boolean
+let restoredDrive: boolean
+const drive = '0123456789abcdef'
 let jobs: { id: number; job: string; result: string }[]
 
 const ran = vi.spyOn(host, 'runHostBackupJob').mockImplementation((async ({
   job,
+  recovery,
+  password,
 }: {
   job: string
+  recovery?: string
+  password?: string
 }) => {
   if (held) return { result: 'busy', backups: [] }
-  if (job === 'usb-list') return { result: 'usb-listed', backups: [], drives: [] }
+  if (job === 'usb-list') {
+    const drives = restoredDrive
+      ? [
+          {
+            id: drive,
+            label: 'School',
+            folder: '/media/school/lesson3-backups',
+            freeBytes: 10 ** 9,
+          },
+        ]
+      : []
+    return { result: 'usb-listed', backups: [], drives }
+  }
   if (job === 'setup-start') {
     const setup = { state: 'new', schedule: 'timer', password: words }
     return { result: 'setup-ready', backups: [], setup }
+  }
+  if (job === 'setup' && restoredDrive) {
+    if (recovery === 'reuse' && password !== 'from the earlier sheet') {
+      return { result: 'wrong-password', backups: [] }
+    }
+    if (recovery === 'reuse') finished = true
+    return { result: finished ? 'set-up' : 'usb-earlier-key', backups: [] }
   }
   if (job === 'setup' && !finished) finished = held = true
   return { result: 'set-up', backups: [] }
@@ -108,7 +133,7 @@ const press = async (name: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-  held = finished = teachingMaterialsBusy = false
+  held = finished = teachingMaterialsBusy = restoredDrive = false
   nextId = 1
   ran.mockClear()
   jobs = []
@@ -205,4 +230,29 @@ it('says that a job is already running when another job holds the server', async
   const line = await until(() => screen.getByText(busyLine))
   expect(line.getAttribute('role')).toBe('status')
   expect((await recentJobs()).join()).toContain(busyLine)
+})
+
+it('offers both choices for the earlier USB keys and retries the earlier password', async () => {
+  restoredDrive = true
+  await openSetup()
+  await press('Set up backups')
+  await until(() =>
+    screen.getAllByText('The backups on this USB drive use this school’s earlier recovery key.'),
+  )
+  expect(screen.getByRole('button', { name: 'Start again with a new key' })).toBeTruthy()
+  await press('Carry on with this school’s earlier key (recommended)')
+  const enter = async (password: string) =>
+    fireEvent.change(
+      await until(() => screen.getByLabelText('Type the backup password from your paper')),
+      {
+        target: { value: password },
+      },
+    )
+  await enter('the wrong sheet')
+  await press('Carry on')
+  await until(() => screen.getByText(/That password does not open the school key made earlier/))
+  await enter('from the earlier sheet')
+  await press('Carry on')
+  await until(() => screen.getByRole('dialog', { name: 'Recovery sheet' }))
+  expect(screen.getByText('from the earlier sheet')).toBeTruthy()
 })

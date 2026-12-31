@@ -100,6 +100,7 @@ import * as migration_20261226_053025_deck_handout_drawings from './20261226_053
 import * as migration_20261226_163702_saved_version_changes from './20261226_163702_saved_version_changes'
 import * as migration_20261226_213021_plan_saved_changes from './20261226_213021_plan_saved_changes'
 import * as migration_20261227_145626_curation_approval from './20261227_145626_curation_approval'
+import * as migration_20261230_130000_backup_setup_recovery_choices from './20261230_130000_backup_setup_recovery_choices'
 
 export const migrations = [
   {
@@ -611,5 +612,10 @@ export const migrations = [
     up: migration_20261227_145626_curation_approval.up,
     down: migration_20261227_145626_curation_approval.down,
     name: '20261227_145626_curation_approval',
+  },
+  {
+    up: migration_20261230_130000_backup_setup_recovery_choices.up,
+    down: migration_20261230_130000_backup_setup_recovery_choices.down,
+    name: '20261230_130000_backup_setup_recovery_choices',
   },
 ]
