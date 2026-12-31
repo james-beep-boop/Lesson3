@@ -298,6 +298,9 @@ its own USB drive. You can choose what to do before a new key is made.
 - If setup stops during a move, keep the same drive plugged in. Open setup, type the new backup
   password from your paper and press **Carry on**.
 
+If an older version stopped after saving a disk key, setup keeps that locked key as
+`.school-recovery-key.age.before-recovery` in the disk backup folder when you choose how to carry on.
+
 **What the messages mean:**
 
 | You see | What to do |
@@ -307,6 +310,7 @@ its own USB drive. You can choose what to do before a new key is made.
 | The server cannot write to this USB drive. | Check the drive (below), or use another drive. Drives formatted by Windows (FAT, exFAT, NTFS) work. |
 | This USB drive holds the backups of another server. | Its `lesson3-backups` folder belongs to another installation. Use another drive. No key was made. |
 | The backups on this USB drive use this school’s earlier recovery key. | Use the earlier recovery sheet, or choose **Start again with a new key** to keep the old backups in their own dated folder. |
+| The server could not check which recovery keys these USB backups use. | Choose **Start again with a new key** to move the old backups aside. Keep the earlier sheet with those backups. |
 | The locked school key is missing or the ARES recovery key is different. | Setup explains which key it could not match. If the page offers **Start again with a new key**, it can move the old backups aside. If it cannot match either key, contact ARES at MarkK@AresEducation.org. Keep the drive and the earlier sheet. |
 | The backups on this server’s disk use other recovery keys. | Contact ARES at MarkK@AresEducation.org to check the disk folder and its installation marker. Keep the old backups and their locked key together. |
 | This USB drive is nearly full. | Use another drive, or one with more free space. No key was made. |

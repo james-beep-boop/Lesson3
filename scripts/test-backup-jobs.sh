@@ -868,7 +868,7 @@ make_locked_key() {
 }
 locked_recipient() {
   local PASSWORD="$1" AGE_OUTPUT
-  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$2"
+  with_backup_password bash -o pipefail -c "age -d \"\$1\" | age-keygen -y" _ "$2"
   printf '%s' "$AGE_OUTPUT" | grep -oE 'age1[0-9a-z]{40,}' | tail -n 1
 }
 opens() {
@@ -922,6 +922,11 @@ v132_state() {
   printf 'BACKUP_AGE_RECIPIENT_SCHOOL=%s\n' "$old_recipient" >>"$school/.env"
   printf '%s\n' "$old_recipient" >"$state/previous-recipient"
   cp -- "$tmp/legacy-key" "$normal_stage"
+  if [[ "${1:-}" == published ]]; then
+    mv -- "$normal_stage" "$key"
+    printf '%s\n' '2026-12-30T00:00:00Z' >"$state/key-created-at"
+    cp -- "$original/.lesson3-installation" "$school/disk/"
+  fi
 }
 setup_job() { # result, drive, password [, earlier-key choice]
   local header="$2"
@@ -979,6 +984,46 @@ expect cmp "$tmp/legacy-key" "$normal_stage"
 archive_is_complete
 no_password "$new_password"
 
+# With no supporting files, v1.32 published the disk key before finding the USB key conflict.
+# Without a recipient stamp the locked key can go with the old backups, but cannot be adopted.
+published_key="$school/disk/.school-recovery-key.age.before-recovery"
+original_without_pool="$tmp/original-usb-without-pool"
+cp -a -- "$original" "$original_without_pool"
+rm -r -- "$original_without_pool/files"
+(
+  original="$original_without_pool"
+  restored
+  v132_state published
+  setup_job usb-keys-unverified resume "$other_password"
+  setup_job usb-keys-unverified resume "$old_password" reuse
+  expect cmp "$tmp/legacy-key" "$key"
+  expect [ ! -e "$published_key" ]
+  expect diff -r -- "$original" "$usb_folder"
+  setup_job set-up resume "$new_password" move
+  expect cmp "$tmp/legacy-key" "$published_key"
+  archive_is_complete
+)
+
+# If the USB key has a matching recipient stamp, the published disk key can also be set aside
+# to reuse the earlier key. A wrong password leaves both places untouched.
+restored
+v132_state published
+setup_job wrong-password resume "$other_password" reuse
+expect cmp "$tmp/legacy-key" "$key"
+expect [ ! -e "$published_key" ]
+expect diff -r -- "$original" "$usb_folder"
+setup_job set-up resume "$old_password" reuse
+expect cmp "$tmp/legacy-key" "$published_key"
+both_open "$usb_folder" "$old_password" "$usb_folder"
+
+restored
+v132_state published
+printf 'done\n' >"$state/key"
+setup_job refused resume "$new_password" move
+expect cmp "$tmp/legacy-key" "$key"
+expect [ ! -e "$published_key" ]
+expect diff -r -- "$original" "$usb_folder"
+
 restored
 v132_state
 mv -- "$usb_folder" "$test_folder/kept-by-hand"
@@ -1022,13 +1067,13 @@ archive_is_complete
 
 # Kill the real command immediately after publishing the named file. A retry starts a new job
 # process, reads the durable state and must keep the same locked key and (for a move) dated folder.
-for command in mv perl; do
+for command in mv perl rm; do
   cat >"$bin/$command" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 command="${0##*/}"
 PATH=/usr/bin:/bin "$command" "$@"
-if [[ -n "${TEST_CUT:-}" && "${!#}" == $TEST_CUT ]]; then
+if [[ -n "${TEST_CUT:-}" && ( "${!#}" == $TEST_CUT || "$command:${!#}" == "$TEST_CUT" ) ]]; then
   touch "$TEST_CUT_REACHED"
   kill -KILL "$PPID"
 fi
@@ -1036,10 +1081,10 @@ STUB
   chmod +x "$bin/$command"
 done
 cut_setup() {
-  local target="$1" choice="$2" secret="$3"
+  local target="$1" choice="$2" secret="$3" drive="${4:-$usb_id}"
   rm -f -- "$TEST_CUT_REACHED"
   if TEST_CUT="$target" "$BASH" "$school/scripts/school/backup-job.sh" \
-    < <(printf 'setup %s %s\n%s\n%s\n' "$usb_id" "$choice" "$secret" "$secret") \
+    < <(printf 'setup %s %s\n%s\n%s\n' "$drive" "$choice" "$secret" "$secret") \
     >"$tmp/output" 2>"$tmp/log"; then
     echo "Setup unexpectedly survived the cut at $target" >&2
     exit 1
@@ -1064,5 +1109,15 @@ for step in "$state/move-usb" "$replacement_stage" '*/.lesson3-setup-moving' '*/
   cut_setup "$step" move "$new_password"
   archive_is_complete
 done
+(
+  original="$original_without_pool"
+  for step in "$state/move-usb" "$replacement_stage" "rm:$key" "$key"; do
+    restored
+    v132_state published
+    cut_setup "$step" move "$new_password" resume
+    expect cmp "$tmp/legacy-key" "$published_key"
+    archive_is_complete
+  done
+)
 
 printf 'Backup jobs shell checks passed.\n'

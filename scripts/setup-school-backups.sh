@@ -379,9 +379,10 @@ fi
 CANONICAL_KEY="$DISK_DIR/school-recovery-key.age"
 NORMAL_STAGE="$DISK_DIR/.school-recovery-key.age.staged"
 REPLACEMENT="$DISK_DIR/.school-recovery-key.age.replacement"
+PRESERVED_KEY="$DISK_DIR/.school-recovery-key.age.before-recovery"
 EXISTING_RECIPIENT="$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)"
 ARES_RECIPIENT="$(env_get BACKUP_AGE_RECIPIENT)"
-for candidate in "$CANONICAL_KEY" "$NORMAL_STAGE" "$REPLACEMENT"; do
+for candidate in "$CANONICAL_KEY" "$NORMAL_STAGE" "$REPLACEMENT" "$PRESERVED_KEY"; do
   [[ ! -L "$candidate" && ( ! -e "$candidate" || -f "$candidate" ) ]] || die 'the recovery key must be a regular file'
 done
 RECIPIENT=''
@@ -432,12 +433,23 @@ if [[ -f "$TMP/disk-recipients" ]] && ! has_marker; then
   fail disk-keys-conflict 'the disk file pool has no installation marker'
 fi
 
-# Only an unpublished stage from the previous setup can be set aside. The replacement has its own
-# stage, so a cut before or after publishing it leaves every earlier key available.
+# Before the key checkpoint, v1.32 could publish a disk key and then stop at its USB key check.
+# A different locked key on this same school's USB drive can still be handled by a recovery choice.
 can_choose_recovery() {
-  [[ ! -e "$RECEIPT" && ! -f "$CANONICAL_KEY" && ! -f "$REPLACEMENT" &&
-    ! -f "$STATE_DIR/key-created-at" && ! -f "$STATE_DIR/key" && ! -f "$STATE_DIR/recipient" &&
-    ! -f "$STATE_DIR/backup" ]]
+  [[ ! -e "$RECEIPT" && ! -f "$REPLACEMENT" && ! -f "$STATE_DIR/move-usb" &&
+    ! -f "$STATE_DIR/key" && ! -f "$STATE_DIR/recipient" && ! -f "$STATE_DIR/backup" ]] || return 1
+  if [[ -f "$CANONICAL_KEY" ]]; then
+    [[ -f "$USB_KEY" && ! -L "$USB_KEY" ]] && ! cmp -s -- "$CANONICAL_KEY" "$USB_KEY"
+  else
+    [[ ! -f "$STATE_DIR/key-created-at" ]]
+  fi
+}
+preserve_setup_key() {
+  [[ -f "$CANONICAL_KEY" ]] || return 0
+  if [[ ! "$CANONICAL_KEY" -ef "$PRESERVED_KEY" ]]; then
+    ln -T -- "$CANONICAL_KEY" "$PRESERVED_KEY" || die 'cannot preserve the locked disk key before continuing setup'
+  fi
+  sync -f "$DISK_DIR"
 }
 if [[ -n "$REMOTE" ]]; then
   select_external
@@ -491,10 +503,12 @@ if [[ -n "$REMOTE" ]]; then
             [[ "$RECIPIENT" != "$ARES_RECIPIENT" ]] && pool_matches usb \
               || fail earlier-key-mismatch 'the unlocked school key and the configured ARES key do not match the USB file pool'
             check_setup_pool disk
+            preserve_setup_key
             ;;
           move)
             check_setup_pool disk
             MOVE_VOLUME="$(usb_volume_id "$REMOTE")" || fail usb-move-failed 'cannot identify the USB volume'
+            preserve_setup_key
             read -r MOVE_ID </proc/sys/kernel/random/uuid
             SETUP_MOVE_CODE="$(printf '%s' "$MOVE_ID" | sha256sum | cut -d' ' -f1)"
             remember move-usb "$SETUP_MOVE_CODE $MOVE_VOLUME"
@@ -519,7 +533,10 @@ fi
 STAGED_KEY="$NORMAL_STAGE"
 if [[ -f "$REPLACEMENT" || -f "$STATE_DIR/move-usb" || "$RECOVERY" == reuse ]]; then STAGED_KEY="$REPLACEMENT"; fi
 KEY_FILE="$CANONICAL_KEY"
-if [[ ! -f "$KEY_FILE" && ( -f "$STATE_DIR/key-created-at" || -f "$STATE_DIR/key" ||
+if [[ "$STAGED_KEY" == "$REPLACEMENT" && "$CANONICAL_KEY" -ef "$PRESERVED_KEY" ]]; then
+  KEY_FILE="$REPLACEMENT"
+fi
+if [[ ! -f "$CANONICAL_KEY" && ( -f "$STATE_DIR/key-created-at" || -f "$STATE_DIR/key" ||
     -f "$STATE_DIR/recipient" || -e "$RECEIPT" ) ]]; then
   die 'the saved locked key is missing; recover it before carrying on'
 fi
@@ -626,6 +643,12 @@ fi
 if [[ -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
 
 if [[ "$KEY_FILE" == "$STAGED_KEY" ]]; then
+  if [[ "$STAGED_KEY" == "$REPLACEMENT" && "$CANONICAL_KEY" -ef "$PRESERVED_KEY" ]]; then
+    # The replacement is durable. Remove the old name only after saving the same locked key
+    # under its preserved name. A retry after this point can publish the replacement directly.
+    rm -f -- "$STATE_DIR/key-created-at"; sync -f "$STATE_DIR"
+    rm -- "$CANONICAL_KEY"; sync -f "$DISK_DIR"
+  fi
   ln -T -- "$STAGED_KEY" "$CANONICAL_KEY" || die 'a recovery key already exists; it was not replaced'
   sync -f "$DISK_DIR"
   rm -f "$STAGED_KEY"; KEY_FILE="$CANONICAL_KEY"
