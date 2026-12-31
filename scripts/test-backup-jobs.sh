@@ -757,7 +757,8 @@ status_is sheet
 mv "$media/SCHOOLUSB" "$tmp/unplugged"
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 mv "$tmp/unplugged" "$media/SCHOOLUSB"
-expect [ ! -s "$TEST_CALLS" ] && expect lacks '^progress'
+read_installation='compose exec -T postgres psql -U lesson3 -d lesson3 -tAc SELECT installation_id FROM system_settings LIMIT 1;'
+expect [ "$(cat "$TEST_CALLS")" == "$read_installation" ] && expect lacks '^progress'
 # The page may have closed before it received that answer: the sheet waits until a page reports it
 # on screen, and the paper password shows it again meanwhile.
 status_is sheet
@@ -772,7 +773,7 @@ expect has "time"$'\t'"02:00"
 # After that every sheet request comes from a stale page.
 job refused 'setup resume\n%s\n%s\n' "$password" "$password"
 job refused 'sheet-shown\n'
-expect [ ! -s "$TEST_CALLS" ]
+expect cmp "$TEST_CALLS" <(printf '%s\n' "$read_installation" "$read_installation" "$read_installation" "$read_installation")
 no_password "$password"
 no_password 'another paper password'
 
@@ -982,6 +983,37 @@ disk_archive_is_complete() {
   expect [ ! -e "$school/disk/$premigrate_archive" ]
   expect [ ! -e "$school/disk/.lesson3-setup-moving" ]
 }
+
+restored
+cp -a -- "$before_update/." "$school/disk/"
+printf '%s\n' "$other_installation" >"$school/disk/.lesson3-installation"
+setup_job disk-keys-conflict "$usb_id" "$new_password"
+expect [ "$(cat "$school/disk/.lesson3-installation")" == "$other_installation" ]
+expect cmp "$before_update/$premigrate_archive" "$school/disk/$premigrate_archive"
+expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ]
+
+restored
+TEST_INSTALLATION="$other_installation" setup_job drive-in-use "$usb_id" "$new_password"
+expect [ "$(cat "$state/installation-id")" == "$other_installation" ]
+setup_job usb-earlier-key "$usb_id" "$new_password"
+expect [ "$(cat "$state/installation-id")" == "$installation" ]
+setup_job set-up "$usb_id" "$old_password" reuse
+both_open "$usb_folder" "$old_password" "$usb_folder"
+
+restored
+v132_state
+printf '%s\n' "$other_installation" >"$state/installation-id"
+setup_job setup-installation-changed resume "$old_password" reuse
+expect [ "$(cat "$state/installation-id")" == "$other_installation" ]
+expect cmp "$tmp/legacy-key" "$normal_stage"
+expect diff -r -- "$original" "$usb_folder"
+
+restored
+TEST_INSTALLATION="$other_installation" setup_job drive-in-use "$usb_id" "$new_password"
+printf '%064d ABCD-0021\n' 0 >"$state/move-usb"
+setup_job setup-installation-changed resume "$new_password"
+expect [ -f "$state/move-usb" ] && expect [ ! -e "$key" ]
+expect diff -r -- "$original" "$usb_folder"
 
 updated_from_v132
 setup_job usb-earlier-key resume "$other_password"

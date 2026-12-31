@@ -118,6 +118,10 @@ createServer({ allowHalfOpen: true }, (socket) => {
     } else if (frame === `setup ${drive}\nfrom-the-earlier-backup\nfrom-the-earlier-backup\n`) {
       socket.end('result\tusb-earlier-key\n')
     } else if (
+      frame === 'setup resume\nsaved-for-earlier-installation\nsaved-for-earlier-installation\n'
+    ) {
+      socket.end('result\tsetup-installation-changed\n')
+    } else if (
       ['reuse', 'move'].some(
         (choice) =>
           frame === `setup ${drive} ${choice}\nfrom-the-earlier-backup\nfrom-the-earlier-backup\n`,

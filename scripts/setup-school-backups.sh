@@ -145,11 +145,18 @@ install_user_schedule() {
 
 DISK_DIR="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
 RECEIPT="$REPO_DIR/out/ops/backup-setup.json"
+key_files_exist() {
+  local disk="$1" name
+  [[ -n "$disk" ]] || return 1
+  for name in school-recovery-key.age .school-recovery-key.age.staged \
+    .school-recovery-key.age.replacement .school-recovery-key.age.before-recovery; do
+    if [[ -e "$disk/$name" || -L "$disk/$name" ]]; then return 0; fi
+  done
+  return 1
+}
 # A school key exists (or is being made), so the password is fixed: setup can only carry on.
 key_made() {
-  [[ -n "$DISK_DIR" && ( -e "$DISK_DIR/school-recovery-key.age" || -e "$DISK_DIR/.school-recovery-key.age.staged" ||
-    -e "$DISK_DIR/.school-recovery-key.age.replacement" ) ]] ||
-    [[ -f "$STATE_DIR/key" || -f "$STATE_DIR/move-usb" ]]
+  key_files_exist "$DISK_DIR" || [[ -f "$STATE_DIR/key" || -f "$STATE_DIR/move-usb" ]]
 }
 # The backup place stays open to a new choice until a key exists. A drive refused before then (full,
 # another school's backups, not writable) leaves the technician free to choose another one.
@@ -236,25 +243,6 @@ if [[ "$MODE" == browser ]]; then
     [[ "$CHOICE" != resume ]] || fail refused 'no backup drive was chosen yet; open setup again'
   fi
 fi
-if [[ "$MODE" == browser ]] && setup_finished; then
-  [[ -z "$RECOVERY" ]] || fail refused 'backup setup has already finished'
-  # Setup has finished. This step only checks the password from paper against the saved key, so a
-  # page can show the recovery sheet: right after setup, or when the page was closed while setup
-  # finished. It never needs the backup drive. The sheet stays waiting until the page says it has
-  # shown it (--sheet-shown); a request after that comes from a stale page.
-  [[ -f "$STATE_DIR/sheet-pending" ]] || fail refused 'the recovery sheet was already shown'
-  KEY_FILE="$DISK_DIR/school-recovery-key.age"
-  [[ -f "$KEY_FILE" && ! -L "$KEY_FILE" ]] || die 'the saved school key is missing'
-  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
-    || fail wrong-password 'that password did not unlock the saved school key'
-  RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || true
-  AGE_OUTPUT=''
-  [[ -n "$RECIPIENT" && "$RECIPIENT" == "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]] \
-    || fail wrong-password 'that password unlocks a key these backups do not use'
-  unset PASSWORD
-  RESULT=set-up
-  exit 0
-fi
 TMP="$(mktemp -d)"
 
 # One durable file per checkpoint; none contains a password or an unlocked identity.
@@ -268,6 +256,22 @@ checkpoint() {
   remember "$1" done
   echo "setup-school-backups: $1 complete"
 }
+# A refused drive can leave only these preflight settings. A restore may replace their installation
+# ID, but must never discard a key, a receipt, or evidence that a move or backup has started.
+clear_stale_preflight() (
+  local entry previous_disk=''
+  [[ ! -e "$RECEIPT" && ! -L "$RECEIPT" && -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]] || return 1
+  if [[ -f "$STATE_DIR/disk-dir" ]]; then previous_disk="$(cat "$STATE_DIR/disk-dir")" || return 1; fi
+  if key_files_exist "$DISK_DIR" || key_files_exist "$previous_disk"; then return 1; fi
+  shopt -s dotglob nullglob
+  for entry in "$STATE_DIR"/*; do
+    case "${entry##*/}" in
+      .lock|installation-id|disk-dir|original-remote|external-dir) ;;
+      *) return 1 ;;
+    esac
+  done
+  rm -f -- "$STATE_DIR/"{disk-dir,original-remote,external-dir}
+)
 setting() {
   local key="$1" value="$2" temporary line
   [[ "$value" != *$'\n'* && "$value" != *$'\r'* && "$value" != *\"* && "$value" != *\'* && "$value" != *'#'* && "$value" != *'\'* ]] \
@@ -306,9 +310,31 @@ DB_NAME="$(env_get BACKUP_DB_NAME)"; DB_NAME="${DB_NAME:-lesson3}"
 INSTALLATION_ID="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc 'SELECT installation_id FROM system_settings LIMIT 1;')" \
   || die 'cannot read the installation ID'
 [[ "$INSTALLATION_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] || die 'no valid database installation ID'
-if [[ -f "$STATE_DIR/installation-id" ]]; then
-  [[ "$(cat "$STATE_DIR/installation-id")" == "$INSTALLATION_ID" ]] || die 'setup state belongs to another installation'
-else remember installation-id "$INSTALLATION_ID"; fi
+if [[ ! -f "$STATE_DIR/installation-id" ]]; then
+  remember installation-id "$INSTALLATION_ID"
+elif [[ "$(cat "$STATE_DIR/installation-id")" != "$INSTALLATION_ID" ]]; then
+  clear_stale_preflight || fail setup-installation-changed 'the saved backup setup belongs to another installation and may still be needed to recover its backups'
+  remember installation-id "$INSTALLATION_ID"
+fi
+if [[ "$MODE" == browser ]] && setup_finished; then
+  [[ -z "$RECOVERY" ]] || fail refused 'backup setup has already finished'
+  # Setup has finished. This step only checks the password from paper against the saved key, so a
+  # page can show the recovery sheet: right after setup, or when the page was closed while setup
+  # finished. It never needs the backup drive. The sheet stays waiting until the page says it has
+  # shown it (--sheet-shown); a request after that comes from a stale page.
+  [[ -f "$STATE_DIR/sheet-pending" ]] || fail refused 'the recovery sheet was already shown'
+  KEY_FILE="$DISK_DIR/school-recovery-key.age"
+  [[ -f "$KEY_FILE" && ! -L "$KEY_FILE" ]] || die 'the saved school key is missing'
+  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
+    || fail wrong-password 'that password did not unlock the saved school key'
+  RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || true
+  AGE_OUTPUT=''
+  [[ -n "$RECIPIENT" && "$RECIPIENT" == "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]] \
+    || fail wrong-password 'that password unlocks a key these backups do not use'
+  unset PASSWORD
+  RESULT=set-up
+  exit 0
+fi
 SCHOOL_NAME="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT coalesce(school_name, 'School not named') FROM system_settings LIMIT 1;")"
 [[ "$DISK_DIR" == /* ]] || die 'school setup requires an absolute BACKUP_DISK_DIR'
 if [[ -f "$STATE_DIR/disk-dir" ]]; then
@@ -440,7 +466,11 @@ CHECKED_KEY="$TMP/school-recovery-key.age"
 KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_space
 exec 5>"$WRITE_ROOT/.lesson3-school-key.lock"
 flock -n 5 || die 'another setup is using this disk backup folder'
-if has_marker; then SETUP_MOVE_CODE="$DISK_MOVE_CODE" check_marker; fi
+if has_marker; then
+  RESULT=disk-keys-conflict
+  SETUP_MOVE_CODE="$DISK_MOVE_CODE" check_marker
+  RESULT=setup-failed
+fi
 read_pool
 if [[ -f "$TMP/disk-recipients" ]] && ! has_marker; then
   fail disk-keys-conflict 'the disk file pool has no installation marker'

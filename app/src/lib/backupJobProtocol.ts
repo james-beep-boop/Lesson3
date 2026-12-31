@@ -55,6 +55,7 @@ export const backupJobResults = [
   'remote-keys-conflict',
   'earlier-key-mismatch',
   'usb-move-failed',
+  'setup-installation-changed',
 ] as const
 export type BackupJobResult = (typeof backupJobResults)[number]
 

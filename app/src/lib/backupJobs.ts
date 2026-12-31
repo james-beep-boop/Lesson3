@@ -109,6 +109,7 @@ const outcomes: Record<JobName, readonly HostResult[]> = {
     'remote-keys-conflict',
     'earlier-key-mismatch',
     'usb-move-failed',
+    'setup-installation-changed',
   ],
   'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
   'sheet-shown': [...common, 'set-up', 'setup-failed'],

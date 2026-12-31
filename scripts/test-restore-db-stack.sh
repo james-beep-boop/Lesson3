@@ -934,7 +934,7 @@ ONE_MIGRATION_BEHIND="ALTER TABLE backup_jobs ALTER COLUMN result TYPE text;
     UPDATE backup_jobs SET result = 'setup-failed' WHERE result IN (
       'usb-earlier-key', 'usb-key-missing', 'usb-no-recovery-key', 'usb-keys-unverified', 'usb-ares-key-changed',
       'usb-keys-conflict', 'disk-keys-conflict', 'remote-keys-conflict', 'earlier-key-mismatch',
-      'usb-move-failed'
+      'usb-move-failed', 'setup-installation-changed'
     );
     DROP TYPE enum_backup_jobs_result;
     CREATE TYPE enum_backup_jobs_result AS ENUM (

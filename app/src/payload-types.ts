@@ -1274,7 +1274,8 @@ export interface BackupJob {
     | 'disk-keys-conflict'
     | 'remote-keys-conflict'
     | 'earlier-key-mismatch'
-    | 'usb-move-failed';
+    | 'usb-move-failed'
+    | 'setup-installation-changed';
   updatedAt: string;
   createdAt: string;
 }

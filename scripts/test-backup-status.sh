@@ -358,7 +358,7 @@ EOF
 
 run_case() {
   env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
-    BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
+    BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" BACKUP_SETUP_FIRST="${BACKUP_SETUP_FIRST:-0}" \
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" AGE_PLAINTEXT="${AGE_PLAINTEXT:-0}" DUMP_EXTRA="${DUMP_EXTRA:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
     NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
@@ -1206,6 +1206,26 @@ for size in 0 5 "$((SIZE - 1))" "$((SIZE + 1))"; do
 done
 check 'remote retries transfer each damaged object exactly once' 'expected an original and four repairs' \
   "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 5)"
+
+for kind in remote usb; do
+  prepare_case; with_one_file
+  if [[ "$kind" == remote ]]; then
+    root="$SANDBOX/cloud/lesson3-backups"; destination=drive:lesson3-backups
+  else
+    root="$SANDBOX/usb/backups"; destination="$root"
+    mkdir -p "$root"; touch "$root/.lesson3-backup-volume"
+  fi
+  run_case "$destination"
+  object="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1).age"
+  cp "$root/files/$object" "$SANDBOX/complete"
+  truncate -s -1 "$root/files/$object"
+  cp "$root/files/$object" "$SANDBOX/damaged"
+  BACKUP_SETUP_FIRST=1 run_case "$destination"
+  copies=("$root/files"/.lesson3-damaged-*/"$object")
+  check "setup repairs a truncated $kind pool object and keeps the old bytes" 'expected a complete object and one saved copy' \
+    "$([[ "$EXIT" == 0 && "${#copies[@]}" == 1 ]] && cmp -s "$root/files/$object" "$SANDBOX/complete" &&
+      cmp -s "${copies[0]}" "$SANDBOX/damaged" && echo 0 || echo 1)"
+done
 
 prepare_case; with_one_file
 USB="$SANDBOX/usb/backups"

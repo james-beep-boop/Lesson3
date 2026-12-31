@@ -130,6 +130,9 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     const keys = between('<h3 id="which-key-opens-a-backup">')
     expect(keys).toContain('What opens the new backups')
     expect(keys).toContain('It does not check the backups you already have.')
+    expect(keys).toContain(
+      'the same key and password open backups made with it before the setup date',
+    )
     expect(keys).toContain('needs the earlier school key, or ARES')
     expect(keys).toContain('<code>files/</code> folder')
     expect(keys).toContain('href="#restore-from-the-terminal"')

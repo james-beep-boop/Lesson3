@@ -1247,8 +1247,9 @@ it is on.
 - **School recovery key** shows which keys open new backups. **Password-locked (set up …)** means you
   need the locked key and the password from the recovery sheet. **School recovery key configured**
   means the school keeps the key separately. If it says **Recovery needs ARES**, contact ARES at
-  MarkK@AresEducation.org. A backup made before the current key was set up needs the earlier school
-  key or ARES.
+  MarkK@AresEducation.org. The date shows when the key was set up on this server. If setup reused the
+  school’s earlier key, the same key and password open backups made with it before the setup date.
+  A backup made with a different key needs that key or ARES.
 - **Restore** shows the result of a restore or a return to an earlier version when one has run.
 
 **Restore a backup**

@@ -139,11 +139,16 @@ it('refuses a path, extra fields or a bad time before reaching the host', async 
 
 it('reports earlier recovery keys, then runs either choice without putting passwords in history', async () => {
   const password = 'from-the-earlier-backup'
+  const previous = 'saved-for-earlier-installation'
   const request = { job: 'setup', drive, password, typed: password }
   const attempts = [
     [request, 'usb-earlier-key'],
     [{ ...request, recovery: 'reuse' }, 'set-up'],
     [{ ...request, recovery: 'move', signInPassword: fx.password }, 'set-up'],
+    [
+      { ...request, drive: 'resume', password: previous, typed: previous },
+      'setup-installation-changed',
+    ],
   ] as const
 
   const wrong = await run({ ...request, recovery: 'move', signInPassword: 'wrong password' }, admin)
@@ -159,6 +164,7 @@ it('reports earlier recovery keys, then runs either choice without putting passw
   }
   const history = JSON.stringify(await recent(admin))
   expect(history).not.toContain(password)
+  expect(history).not.toContain(previous)
   expect(history).not.toContain(fx.password)
 })
 

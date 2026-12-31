@@ -12,6 +12,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'remote-keys-conflict';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'earlier-key-mismatch';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'usb-move-failed';
+    ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'setup-installation-changed';
   `)
 }
 
@@ -21,7 +22,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
     UPDATE backup_jobs SET result = 'setup-failed' WHERE result IN (
       'usb-earlier-key', 'usb-key-missing', 'usb-no-recovery-key', 'usb-keys-unverified', 'usb-ares-key-changed',
       'usb-keys-conflict', 'disk-keys-conflict', 'remote-keys-conflict', 'earlier-key-mismatch',
-      'usb-move-failed'
+      'usb-move-failed', 'setup-installation-changed'
     );
     DROP TYPE enum_backup_jobs_result;
     CREATE TYPE enum_backup_jobs_result AS ENUM (

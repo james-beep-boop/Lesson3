@@ -1488,7 +1488,6 @@ stage_pool() {
     stored="${INVENTORY[$path]:-}"
     [[ "$stored" != "${CIPHER_SIZES[$hash]}" && ! -v 'selected[$hash]' ]] || continue
     if [[ -n "$stored" ]]; then
-      [[ "${BACKUP_SETUP_FIRST:-0}" == 0 ]] || die "the existing file pool copy $hash is damaged; setup kept it"
       echo "backup-db: repairing pool file $hash ($stored bytes, expected ${CIPHER_SIZES[$hash]})"
     fi
     printf '%s\t%s\t%s\n' "$file" "$bytes" "$hash" >>"$WORK/missing"
@@ -1501,6 +1500,21 @@ stage_pool() {
       [ -f "./$name" ] && [ ! -L "./$name" ] || exit 1
       cat "./$name"
     done' "$LEGACY" | encrypt_missing 5<&0 || die 'could not encrypt the supporting files listed in the dump'
+}
+
+# First setup may be using an older pool. Before repairing truncated objects, keep their bytes
+# outside the active pool under a fresh name. An interrupted preservation leaves the original in
+# place. A completed repair keeps the hash name every old archive already refers to.
+preserve_setup_repairs() {
+  local staged path id=''
+  for staged in "$WORK/files/"*.age; do
+    path="files/${staged##*/}"
+    [[ -v 'INVENTORY[$path]' ]] || continue
+    if [[ -z "$id" ]]; then read -r id </proc/sys/kernel/random/uuid || return 1; fi
+    rclone copyto "$WRITE_ROOT/$path" "$WRITE_ROOT/files/.lesson3-damaged-$id/${staged##*/}" \
+      --no-traverse --drive-skip-shortcuts --checksum || return 1
+  done
+  if [[ -n "$id" && "$KIND" != remote ]]; then sync -f "$WRITE_ROOT"; fi
 }
 
 # A pool is encrypted to one set of recipients. Reusing an entry after a key change would make
@@ -1677,7 +1691,13 @@ copy_destination() (
   local archive="$WRITE_ROOT/$STREAM/$NAME" added staged path
   added=$((SIZE + $(wc -c <"$SIDECAR") + $(wc -c <"$SIDECAR_CHECKSUM")))
   if [[ -d "$WORK/files" ]]; then
-    for staged in "$WORK/files/"*.age; do added=$((added + $(wc -c <"$staged"))); done
+    for staged in "$WORK/files/"*.age; do
+      added=$((added + $(wc -c <"$staged")))
+      if [[ "${BACKUP_SETUP_FIRST:-0}" == 1 ]]; then
+        path="files/${staged##*/}"
+        added=$((added + ${INVENTORY[$path]:-0}))
+      fi
+    done
     if [[ ! -v 'INVENTORY[files/.recipients]' ]]; then added=$((added + $(wc -c <"$RECIPIENT_STAMP"))); fi
   fi
   verify_destination
@@ -1692,6 +1712,9 @@ copy_destination() (
     rclone mkdir "$WRITE_ROOT/files" || die 'could not create the backup file pool'
   fi
   if [[ -d "$WORK/files" ]]; then
+    if [[ "${BACKUP_SETUP_FIRST:-0}" == 1 ]]; then
+      preserve_setup_repairs || die 'could not preserve the damaged file pool copies before repairing them'
+    fi
     if [[ ! -v 'INVENTORY[files/.recipients]' ]]; then
       mkdir "$WORK/key"
       cp "$RECIPIENT_STAMP" "$WORK/key/.recipients"

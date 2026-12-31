@@ -40,7 +40,9 @@ export const backupResultText: Record<BackupJobResult, string> = {
   'usb-keys-conflict':
     'The recovery keys or installation marker on the USB drive do not match this setup. Ask your technician to check.',
   'disk-keys-conflict':
-    'The backups on this server’s disk use other recovery keys, or have no installation marker. Ask your technician to check.',
+    'The backups on this server’s disk use other recovery keys, or the installation marker is different or missing. Ask your technician to check.',
+  'setup-installation-changed':
+    'The saved backup setup belongs to an earlier installation. Ask your technician to check it and keep its recovery key.',
   'remote-keys-conflict':
     'The online backup folder uses other recovery keys. Ask your technician to check.',
   'earlier-key-mismatch': 'The key that opened does not match the keys used for the USB backups.',
