@@ -11,6 +11,7 @@ const usb = 'usb/weekly/lesson3-20261212T223000Z-weekly.dump.age'
 // After that the next run starts a new setup.
 const words = 'cactus-hazard-tumble-ninth'
 const drive = '5c0f3a9e1b7d2c46'
+const oldUsb = `usb-${drive}/weekly/lesson3-20261212T222900Z-weekly.dump.age`
 const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'
 let sheetPending = false
 let wrongRestoreReachedHost = false
@@ -45,7 +46,7 @@ function writeRecord(file, record) {
 function restoreJob(frame, socket) {
   const [line, secret, typed] = frame.trimEnd().split('\n')
   const [job, target, id, actorId, actorHex] = line.split(' ')
-  if (job === 'restore' && (target !== usb || typed !== '2026-12-12')) {
+  if (job === 'restore' && (![usb, oldUsb].includes(target) || typed !== '2026-12-12')) {
     wrongRestoreReachedHost = true
     socket.end('result\trefused\n')
     return
@@ -89,12 +90,14 @@ createServer({ allowHalfOpen: true }, (socket) => {
   })
   socket.on('end', () => {
     if (frame === 'list\n') {
-      socket.end(`backup\t${disk}\t23400\nbackup\t${usb}\t125000\nresult\tlisted\n`)
+      socket.end(
+        `backup\t${disk}\t23400\nbackup\t${usb}\t125000\nbackup\t${oldUsb}\t100000\tSCHOOL BACKUP\tother\nresult\tlisted\n`,
+      )
     } else if (frame === 'backup-now\n') {
       socket.write('progress\tbackup\n')
       setTimeout(() => socket.write('progress\tverify\n'), 1500)
       setTimeout(() => socket.end('progress\tremove\nresult\tusb\n'), 3200)
-    } else if (frame === `check ${usb}\nschool fixture password\n`) {
+    } else if ([usb, oldUsb].some((id) => frame === `check ${id}\nschool fixture password\n`)) {
       socket.end('progress\tcheck\nresult\tchecked\n')
     } else if (frame === 'status\n') {
       socket.end(wrongRestoreReachedHost ? 'result\trestore-failed\n' : 'result\tstatus-ready\n')

@@ -29,7 +29,9 @@ read_status=0
 IFS= read -r -d '' -n 4096 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
 file_re='[a-zA-Z0-9_][a-zA-Z0-9_.+-]*-[0-9]{8}T[0-9]{6}Z(-[a-zA-Z0-9_.+-]+)?\.dump\.age'
-id_re="^(disk|usb|remote|offsite)/(daily|weekly|monthly|premigrate)/($file_re)$"
+id_re="^(disk|usb(-[0-9a-f]{16})?|remote|offsite)/(daily|weekly|monthly|premigrate)/($file_re)$"
+valid_name() { [[ "${#1}" -le 247 && "$1" != *..* && "$1" =~ ^$file_re$ ]]; }
+valid_id() { [[ "$1" =~ $id_re ]] && valid_name "${1##*/}"; }
 secret_ok() { [[ "${#1}" -ge 1 && "${#1}" -le 1024 && "$1" != *[$'\001'-$'\037'$'\177']* ]]; }
 case "$request" in
   $'backup-now\n') job=backup-now ;;
@@ -59,7 +61,7 @@ case "$request" in
         id="$target"
         PASSWORD="${tail%%$'\n'*}"
         CONFIRM="${tail#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
-        [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] || fail refused
+        valid_id "$id" || fail refused
         secret_ok "$PASSWORD" || fail refused
         # Match the first timestamp, as restore-db.sh does. Later timestamps can be in a label.
         stamp_re='-([0-9]{4})([0-9]{2})([0-9]{2})T[0-9]{6}Z'
@@ -99,7 +101,7 @@ case "$request" in
     job=check
     id="${request%%$'\n'*}"; id="${id#check }"
     PASSWORD="${request#*$'\n'}"; PASSWORD="${PASSWORD%$'\n'}"
-    if ! { [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] && secret_ok "$PASSWORD"; }; then
+    if ! { valid_id "$id" && secret_ok "$PASSWORD"; }; then
       fail refused
     fi
     ;;
@@ -235,7 +237,7 @@ case "$job" in
   sheet-shown) exec 3>&1 1>&2; exec "${setup_script[@]}" --sheet-shown ;;
   usb-list)
     drives="$(usb_drives)" || fail usb-list-failed
-    while IFS=$'\t' read -r drive free mount; do
+    while IFS=$'\t' read -r drive free mount _; do
       if [[ -n "$drive" ]]; then printf 'drive\t%s\t%s\t%s\n' "$drive" "$free" "$mount/lesson3-backups" || true; fi
     done <<<"$drives"
     reply result usb-listed
@@ -246,7 +248,7 @@ case "$job" in
       # Only a drive that is still in the list now. The app never sends a path.
       drives="$(usb_drives)" || fail refused
       folder=''
-      while IFS=$'\t' read -r drive _ mount; do
+      while IFS=$'\t' read -r drive _ mount _; do
         if [[ "$drive" == "$choice" ]]; then folder="$mount/lesson3-backups"; fi
       done <<<"$drives"
       [[ -n "$folder" ]] || fail refused
@@ -270,22 +272,55 @@ esac
 disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
 external="$(destination_setting BACKUP_RCLONE_REMOTE '')"
 declare -A places=()
+declare -A usb_labels=() usb_mount_ids=()
+list_places=(disk usb remote offsite)
+usb_backup_folder() {
+  [[ "$1" == /* && -d "$1" && ! -L "$1" &&
+     -f "$1/.lesson3-backup-volume" && ! -L "$1/.lesson3-backup-volume" ]]
+}
 if [[ "$disk" == /* && -d "$disk" && ! -L "$disk" ]]; then places[disk]="$disk"; fi
 if [[ -n "$external" ]]; then
   if [[ "$(external_kind "$external")" == remote ]]; then
     places[remote]="$external"
-  elif [[ "$external" == /* && -d "$external" && ! -L "$external" &&
-          -f "$external/.lesson3-backup-volume" && ! -L "$external/.lesson3-backup-volume" ]]; then
+  elif usb_backup_folder "$external"; then
     mounted="$(findmnt -T "$external" -rn -o MAJ:MIN)" || fail list-failed
     boot="$(root_device)" || fail list-failed
-    if [[ -n "$mounted" && "$mounted" != "$boot" ]]; then places[usb]="$external"; fi
+    if [[ -n "$mounted" && "$mounted" != "$boot" ]]; then
+      places[usb]="$external"
+      usb_labels[usb]='USB drive'
+    fi
   fi
 fi
 if offsite_has_config && offsite_id="$(offsite_online_id)" && offsite_config "$offsite_id" >/dev/null; then
   places[offsite]="$OFFSITE_REMOTE"
 fi
 
-valid_name() { [[ "${#1}" -le 247 && "$1" != *..* && "$1" =~ ^$file_re$ ]]; }
+if [[ "$job" == list || "${id:-}" == usb-* ]]; then
+  drives="$(usb_drives)" || fail list-failed
+  while IFS=$'\t' read -r drive _ mount mount_id; do
+    [[ -n "$drive" ]] || continue
+    folder="$mount/lesson3-backups"
+    usb_backup_folder "$folder" || continue
+    [[ "$(findmnt -T "$folder" -rn -o ID)" == "$mount_id" ]] || continue
+    place="usb-$drive"
+    places[$place]="$folder"
+    usb_labels[$place]="${mount##*/}"
+    usb_mount_ids[$place]="$mount_id"
+    list_places+=("$place")
+    # Prefer the drive ID where we have one, even if the configured path is another name for it.
+    if [[ -v 'places[usb]' && "$folder" -ef "${places[usb]}" ]]; then unset 'places[usb]'; fi
+  done <<<"$drives"
+fi
+
+usb_list_details() {
+  local marker="$2/.lesson3-installation" stored origin=unknown
+  if [[ "$installation" =~ $STORAGE_KEY_RE && -f "$marker" && ! -L "$marker" ]] &&
+     stored="$(head -c 38 -- "$marker")" && [[ "$stored" =~ $STORAGE_KEY_RE ]] &&
+     cmp -s "$marker" <(printf '%s\n' "$stored"); then
+    if [[ "$stored" == "$installation" ]]; then origin=same; else origin=other; fi
+  fi
+  printf '\t%s\t%s' "${usb_labels[$1]}" "$origin"
+}
 
 list_stream() {
   local place="$1" root="$2" stream="$3" path size file rows status=0
@@ -320,7 +355,13 @@ list_stream() {
 
 if [[ "$job" == list ]]; then
   outcome=listed
-  for place in disk usb remote offsite; do
+  installation=''
+  if [[ -n "${usb_labels[*]:-}" ]]; then
+    db_user="$(env_get BACKUP_DB_USER)"
+    installation="$(timeout 5s docker compose exec -T postgres psql -X -U "${db_user:-lesson3}" -d lesson3 -tAc \
+      'SELECT installation_id FROM system_settings LIMIT 1;' 2>/dev/null)" || installation=''
+  fi
+  for place in "${list_places[@]}"; do
     [[ -v 'places[$place]' ]] || continue
     if [[ "$place" == offsite ]] && ! (
       OFFSITE_RCLONE_LIMIT=8s
@@ -330,6 +371,8 @@ if [[ "$job" == list ]]; then
       outcome=list-partial
       continue
     fi
+    details=''
+    if [[ "$place" == usb* ]]; then details="$(usb_list_details "$place" "${places[$place]}")"; fi
     for stream in daily weekly monthly premigrate; do
       if ! rows="$(list_stream "$place" "${places[$place]}" "$stream")"; then
         [[ "$place" == remote || "$place" == offsite ]] || fail list-failed
@@ -338,7 +381,7 @@ if [[ "$job" == list ]]; then
       fi
       while IFS=$'\t' read -r file size; do
         if [[ -n "$file" ]]; then
-          printf 'backup\t%s/%s/%s\t%s\n' "$place" "$stream" "$file" "$size" || true
+          printf 'backup\t%s/%s/%s\t%s%s\n' "$place" "$stream" "$file" "$size" "$details" || true
         fi
       done <<<"$rows"
     done
@@ -373,7 +416,13 @@ elif [[ "$place" == remote ]]; then
   args=(--from "$stream/$file")
 else
   # Anchor both the key and the archive to the same mounted directory during the drill.
-  exec 7<"$root"
+  exec 7<"$root" || fail refused
+  if [[ "$place" == usb-* ]]; then
+    # Recheck after opening: an unplug or mount replacement must not redirect the restore.
+    [[ ! -L "$root" && "$root" -ef /proc/self/fd/7 &&
+       "$(findmnt -T "$root" -rn -o ID)" == "${usb_mount_ids[$place]}" ]] || fail refused
+  fi
+  if [[ "$place" == usb* ]]; then usb_backup_folder /proc/self/fd/7/. || fail refused; fi
   root=/proc/self/fd/7
   [[ ! -L "$root/$stream" && -f "$root/$stream/$file" && ! -L "$root/$stream/$file" &&
     ! -L "$root/files" ]] || fail refused

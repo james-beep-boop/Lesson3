@@ -154,10 +154,11 @@ export type BackupChoice = {
   stream: string
   at: string
   bytes: number
+  drive?: { label: string; fromAnotherServer: boolean; originUnknown?: true }
 }
 
 const backupId =
-  /^(disk|usb|remote|offsite)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-\d{8}T\d{6}Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
+  /^(disk|usb(?:-[0-9a-f]{16})?|remote|offsite)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-\d{8}T\d{6}Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
 
 // The terminal's first timestamp is the backup time. A label, such as a pre-undo label, can
 // contain another timestamp.
@@ -405,7 +406,7 @@ export function parseSetupStatus(lines: string[]): SetupStatus {
 export function parseBackupList(lines: string[]): BackupChoice[] {
   const choices = new Map<string, BackupChoice>()
   for (const line of lines) {
-    const [kind, id, size, ...extra] = line.split('\t')
+    const [kind, id, size, label, origin, ...extra] = line.split('\t')
     if (
       kind !== 'backup' ||
       !id ||
@@ -415,12 +416,39 @@ export function parseBackupList(lines: string[]): BackupChoice[] {
     ) {
       throw new Error('Invalid backup list')
     }
-    const [, place, stream] = backupId.exec(id)!
+    const [, source, stream] = backupId.exec(id)!
+    const usb = source.startsWith('usb')
+    const place = (usb ? 'usb' : source) as BackupChoice['place']
+    const hasDrive = label !== undefined || origin !== undefined
+    if (
+      (source.startsWith('usb-') && !hasDrive) ||
+      (hasDrive &&
+        (!usb ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9 ._+-]{0,63}$/.test(label ?? '') ||
+          (origin !== 'same' && origin !== 'other' && origin !== 'unknown')))
+    ) {
+      throw new Error('Invalid backup drive')
+    }
     const at = backupInstant(id)
     if (!backupDate(id) || choices.has(id)) {
       throw new Error('Invalid backup date or duplicate backup')
     }
-    choices.set(id, { id, place: place as BackupChoice['place'], stream, at, bytes: Number(size) })
+    choices.set(id, {
+      id,
+      place,
+      stream,
+      at,
+      bytes: Number(size),
+      ...(hasDrive
+        ? {
+            drive: {
+              label,
+              fromAnotherServer: origin === 'other',
+              ...(origin === 'unknown' ? { originUnknown: true } : {}),
+            },
+          }
+        : {}),
+    })
   }
   return [...choices.values()].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
 }

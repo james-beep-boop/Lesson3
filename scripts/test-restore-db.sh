@@ -50,6 +50,7 @@ printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
   *"features_online_school IS TRUE"*) printf '%s' "${OFFSITE_TEST_ID:-}"; exit 0 ;;
+  *"SELECT installation_id FROM public.system_settings"*) cat "$BACKUP_REPO_DIR/installation-id" ;;
   # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
   # derived from its name, unless it is in LEGACY_DBS (no key table, until this run creates it anew:
   # its OID, 12345, names the folder),
@@ -115,7 +116,12 @@ case "$args" in
     [[ "${FAIL_COUNT:-0}" == "1" ]] && { echo "ERROR: relation vanished" >&2; exit 1; }
     printf '%s\n' "$COUNTS_FIXTURE" ;;
   *"FROM payload_migrations"*) printf '%s\n' "$BACKUP_MIGRATIONS" ;;
-  *"RESTORE_CHECK_MODE=migrations"*) printf '%s\n' "$INSTALLED_FIXTURE" | sed 's/^/MIGRATION /' ;;
+  *"RESTORE_CHECK_MODE=migrations"*)
+    if [[ -f "$BACKUP_REPO_DIR/migrations.txt" ]]; then
+      sed 's/^/MIGRATION /' "$BACKUP_REPO_DIR/migrations.txt"
+    else
+      printf '%s\n' "$INSTALLED_FIXTURE" | sed 's/^/MIGRATION /'
+    fi ;;
   *"restore-check.ts"*)
     [[ "${CHECK_FAILS:-0}" == "1" ]] && { echo "restore-check: FAILED — relation does not exist" >&2; exit 1; }
     echo "restore-check: rendered PDF"; echo "RESTORE_CHECK_OK version=7 plan=3 docx=10 pdf=20" ;;
@@ -554,6 +560,19 @@ prepare_case
 BACKUP_MIGRATIONS=$'20260608_024132_initial\n20260608_224715_bundle_versioning' live ""
 check "a gap in the backup's migrations is refused" has 'not a prefix'
 
+# Put the known migration first, with enough remaining data to exceed a pipe buffer.
+# Quiet grep used to close the pipe on the first match, making printf fail under pipefail.
+prepare_case
+first_migration=${INSTALLED%%$'\n'*}
+{
+  printf '%s\n' "$first_migration"
+  awk 'BEGIN { for (i = 1; i <= 65536; i++) printf "20261230_125412_test_migration_%05d\n", i }'
+} >"$SANDBOX/repo/migrations.txt"
+BACKUP_MIGRATIONS="$first_migration" live ""
+check "a known migration is accepted even when the installed list exceeds a pipe buffer" \
+  has 'backup has 1 of the installed migrations; 65536 to apply'
+check "a long installed migration list does not break a pipe" lacks 'Broken pipe'
+
 prepare_case
 BACKUP_MIGRATIONS=$'20260608_024132_initial' live "2026-10-19"
 check "an older backup's schema is accepted" has '1 of the installed migrations; 2 to apply'
@@ -645,6 +664,106 @@ BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.
   --into lesson3 --force-prod --browser-id "$BROWSER" --backup-date 2026-10-21
 check "browser restore checks the date before doing database work" not_called 'CREATE DATABASE'
 check "wrong browser date leaves no journal" no_journal
+
+# Before school backup setup, undo still takes a safety backup before it swaps databases.
+prepare_case
+mkdir -p "$SANDBOX/repo/scripts" "$SANDBOX/disk"
+printf 'BACKUP_DISK_DIR=%s\n' "$SANDBOX/disk" >>"$SANDBOX/repo/.env"
+cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "$BACKUP_DISK_DIR" "${BACKUP_RCLONE_REMOTE-unset}" "$*" >>"$CALLS"
+EOF
+chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+BACKUP_BROWSER_CONTROL=1 RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up run undo --undo --browser-id "$BROWSER"
+check "undo before setup backed up to its own disk folder" called \
+  "$SANDBOX/disk/before-setup/undo-20261021T000000Z||--label premigrate-prerestore-undo-20261021T000000Z"
+check "undo before setup recorded the safety backup before the swap" state_is undo-backed-up
+check "undo before setup did not swap before taking the safety backup" not_called 'RENAME TO'
+
+for case_name in online usb offline blocked; do
+  prepare_case
+  mkdir -p "$SANDBOX/repo/scripts"
+  disk="$SANDBOX/missing-disk"
+  external="fixture:$SANDBOX/external"
+  case "$case_name" in
+    usb|offline) disk=''; external="$SANDBOX/usb" ;;
+    blocked)
+      disk="$SANDBOX/disk"; mkdir -p "$disk"
+      touch "$disk/before-setup" ;;
+  esac
+  printf 'BACKUP_DISK_DIR=%s\n' "$disk" >>"$SANDBOX/repo/.env"
+  cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "${BACKUP_DISK_DIR-unset}" "$BACKUP_RCLONE_REMOTE" "$*" >>"$CALLS"
+if [[ "$BACKUP_RCLONE_REMOTE" == */usb && ! -d "$BACKUP_RCLONE_REMOTE" ]]; then
+  echo 'backup-db: no connected destination; no backup written'
+else
+  echo 'backup-db: OK'
+fi
+EOF
+  chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+  if [[ "$case_name" == usb ]]; then mkdir -p "$external"; fi
+  journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+  BACKUP_BROWSER_CONTROL=1 BACKUP_RCLONE_REMOTE="$external" RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up \
+    run undo --undo --browser-id "$BROWSER"
+  check "undo without a usable disk ($case_name) tries the configured external place" called \
+    "|$external|--label premigrate-prerestore-undo-20261021T000000Z"
+  if [[ "$case_name" == offline ]]; then
+    check "undo with a disconnected USB and no disk fails" has "the pre-undo backup failed"
+    check "undo with no safety copy restores the journal state" state_is provisional
+  else
+    check "undo with a working $case_name fallback records the safety backup" state_is undo-backed-up
+  fi
+  check "undo without a usable disk ($case_name) does not swap before the safety backup" not_called 'RENAME TO'
+done
+
+replacement_id=11111111-1111-4111-8111-111111111111
+restored_id=22222222-2222-4222-8222-222222222222
+for destination in disk usb remote matching; do
+  prepare_case
+  disk="$SANDBOX/disk"
+  external="$SANDBOX/external"
+  mkdir -p "$SANDBOX/repo/scripts" "$disk" "$external"
+  printf 'BACKUP_DISK_DIR=%s\nBACKUP_AGE_RECIPIENT_SCHOOL=age1school\n' "$disk" >>"$SANDBOX/repo/.env"
+  printf '%s\n' "$restored_id" >"$SANDBOX/repo/installation-id"
+  printf 'locked school key\n' >"$disk/school-recovery-key.age"
+  printf '%s\n' "$restored_id" >"$disk/.lesson3-installation"
+  printf '%s\n' "$restored_id" >"$external/.lesson3-installation"
+  remote="$external"
+  case "$destination" in
+    disk) printf '%s\n' "$replacement_id" >"$disk/.lesson3-installation" ;;
+    usb) printf '%s\n' "$replacement_id" >"$external/.lesson3-installation" ;;
+    remote)
+      printf '%s\n' "$replacement_id" >"$external/.lesson3-installation"
+      remote="fixture:$external" ;;
+  esac
+  cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+disk="${BACKUP_DISK_DIR:-$(sed -n 's/^BACKUP_DISK_DIR=//p' "$BACKUP_REPO_DIR/.env")}"
+printf '%s|%s|%s\n' "$disk" "$BACKUP_RCLONE_REMOTE" "$*" >>"$CALLS"
+for place in "$disk" "${BACKUP_RCLONE_REMOTE#fixture:}"; do
+  [[ -n "$place" && -f "$place/.lesson3-installation" ]] || continue
+  cmp -s "$place/.lesson3-installation" "$BACKUP_REPO_DIR/installation-id" || exit 1
+done
+EOF
+  chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+  journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+  BACKUP_BROWSER_CONTROL=1 BACKUP_RCLONE_REMOTE="$remote" RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up \
+    run undo --undo --browser-id "$BROWSER"
+  check "configured undo ($destination) records the safety backup" state_is undo-backed-up
+  check "configured undo ($destination) does not swap before the safety backup" not_called 'RENAME TO'
+  if [[ "$destination" == matching ]]; then
+    check "matching markers keep the configured destinations" called \
+      "$disk|$remote|--label premigrate-prerestore-undo-20261021T000000Z"
+  else
+    safety="$disk/restore-undo/20261021T000000Z"
+    check "foreign $destination marker keeps the safety backup on a separate disk path" called \
+      "$safety||--label premigrate-prerestore-undo-20261021T000000Z"
+    check "foreign $destination marker leaves the school key available to the safety backup" \
+      cmp -s "$disk/school-recovery-key.age" "$safety/school-recovery-key.age"
+  fi
+done
 
 second_restore() {
   BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.dump.age" \

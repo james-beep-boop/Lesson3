@@ -12,6 +12,7 @@ import * as restoreControl from '../../src/lib/restoreControl'
 
 const old = 'disk/daily/lesson3-20261130T220000Z.dump.age'
 const newest = 'usb/monthly/lesson3-20261201T020000Z-monthly.dump.age'
+const oldUsb = newest.replace('usb/', 'usb-0123456789abcdef/')
 
 describe('browser backup jobs', () => {
   it('sorts and decodes choices by the archive timestamp', () => {
@@ -41,11 +42,39 @@ describe('browser backup jobs', () => {
       `backup\t${old.replace('daily/', '../')}\t1`,
       `backup\t${old.replace('disk/', '/tmp/')}\t1`,
       `backup\t${old}\t1e9`,
+      `backup\t${old}\t1\tSCHOOL BACKUP\tother`,
+      `backup\t${oldUsb}\t1`,
+      `backup\t${oldUsb}\t1\t/media/SCHOOL\tother`,
+      `backup\t${oldUsb}\t1\tSCHOOL BACKUP\tunverified`,
     ]) {
       expect(() => parseBackupList([line])).toThrow()
     }
     const valid = `backup\t${old}\t26`
     expect(() => parseBackupList([valid, valid])).toThrow()
+  })
+
+  it('decodes USB labels and origins without sending either back to the host', () => {
+    const [choice] = parseBackupList([`backup\t${oldUsb}\t7\tSCHOOL BACKUP\tother`])
+    expect(choice).toMatchObject({
+      id: oldUsb,
+      place: 'usb',
+      drive: { label: 'SCHOOL BACKUP', fromAnotherServer: true },
+    })
+    const request = { job: 'check', id: choice.id, password: 'fixture only' } as const
+    expect(parseBackupJob(request)).toEqual(request)
+    expect(backupJobFrame(request)).toBe(`check ${oldUsb}\nfixture only\n`)
+  })
+
+  it('keeps an unknown USB origin distinct from a known installation', () => {
+    const [unknown, same] = ['unknown', 'same'].map(
+      (origin) => parseBackupList([`backup\t${oldUsb}\t7\tSCHOOL BACKUP\t${origin}`])[0],
+    )
+    expect(unknown.drive).toEqual({
+      label: 'SCHOOL BACKUP',
+      fromAnotherServer: false,
+      originUnknown: true,
+    })
+    expect(same.drive).toEqual({ label: 'SCHOOL BACKUP', fromAnotherServer: false })
   })
 
   it('uses the date of the first timestamp when a backup label also contains a timestamp', () => {

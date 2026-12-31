@@ -50,6 +50,11 @@ case "$1" in
 esac
 [[ "$1" == --local-file && -r "$2" && "${2##*/}" == lesson3-20261130T070000Z.dump.age &&
   "$3" == --into && -r "$AGE_IDENTITY" ]]
+if [[ -n "${EXPECTED_RESTORE_ROOT:-}" ]]; then
+  [[ "$2" -ef "$EXPECTED_RESTORE_ROOT/daily/${2##*/}" &&
+     "$AGE_IDENTITY" -ef "$EXPECTED_RESTORE_ROOT/school-recovery-key.age" &&
+     "${2%/daily/*}/files" -ef "$EXPECTED_RESTORE_ROOT/files" ]]
+fi
 if [[ "$4" == lesson3_restore_check ]]; then
   [[ "$#" == 5 && "$5" == --discard-check ]]
 else
@@ -233,14 +238,14 @@ BACKUP_DISK_DIR=$school/disk
 BACKUP_AGE_RECIPIENT_SCHOOL=
 ENV
 chmod 0600 "$school/.env"
-# Mount table: <mount point> <MAJ:MIN> <device>. The root filesystem is 8:1, on a USB disk (a server
+# Mount table: <mount point> <MAJ:MIN> <device> <mount ID> <UUID>. The root filesystem is 8:1, on a USB disk (a server
 # that boots from USB), so only the root-filesystem check keeps FAKEROOT out of the drive list.
 cat >"$tmp/mounts" <<MOUNTS
-$media/SCHOOLUSB 8:17 /dev/sdb1
-$media/FAKEROOT 8:1 /dev/sda1
-$media/SATADISK 8:33 /dev/sdc1
-$media/OTHERUSB 8:49 /dev/sdd1
-$media/FULLUSB 8:65 /dev/sde1
+$media/SCHOOLUSB 8:17 /dev/sdb1 21 ABCD-0021
+$media/FAKEROOT 8:1 /dev/sda1 22 ABCD-0022
+$media/SATADISK 8:33 /dev/sdc1 23 ABCD-0023
+$media/OTHERUSB 8:49 /dev/sdd1 24 ABCD-0024
+$media/FULLUSB 8:65 /dev/sde1 25 ABCD-0025
 MOUNTS
 
 cat >"$bin/findmnt" <<'STUB'
@@ -254,26 +259,33 @@ while (($#)); do
   shift
 done
 [[ "$path" != /proc/self/fd/* ]] || path="$(readlink -f "$path")"
-best='/ 8:1 /dev/sda1' size=0
-while read -r mount majmin device; do
+best='/ 8:1 /dev/sda1 20 ABCD-0020' size=0
+while read -r mount majmin device mount_id uuid; do
   if [[ "$mode" == -M && "$path" == "$mount" ]] ||
     [[ "$mode" == -T && ( "$path" == "$mount" || "$path" == "$mount"/* ) && "${#mount}" -gt "$size" ]]; then
-    best="$mount $majmin $device"; size="${#mount}"
+    best="$mount $majmin $device $mount_id $uuid"; size="${#mount}"
   fi
 done <"$TEST_MOUNTS"
 if [[ "$mode" == -M && "$size" == 0 ]]; then exit 1; fi
-read -r mount majmin device <<<"$best"
+read -r mount majmin device mount_id uuid <<<"$best"
 [[ "$raw" == 1 ]] || printf -v majmin '%-7s' "$majmin"
 out=()
 IFS=, read -ra wanted <<<"$columns"
 for column in "${wanted[@]}"; do
-  case "$column" in TARGET) out+=("$mount") ;; SOURCE) out+=("$device") ;; FSTYPE) out+=(vfat) ;; MAJ:MIN) out+=("$majmin") ;; esac
+  case "$column" in
+    TARGET) out+=("$mount") ;; SOURCE) out+=("$device") ;; FSTYPE) out+=(vfat) ;;
+    MAJ:MIN) out+=("$majmin") ;; ID) out+=("$mount_id") ;; UUID) out+=("$uuid") ;;
+  esac
 done
 echo "${out[*]}"
 STUB
 cat >"$bin/lsblk" <<'STUB'
 #!/usr/bin/env bash
-case "${*: -1}" in /dev/sdc1) printf 'part \ndisk sata\n' ;; *) printf 'part \ndisk usb\n' ;; esac
+case "${*: -1}" in
+  /dev/sdc1) printf 'part  \ndisk sata 33\n' ;;
+  /dev/sdd1) printf 'part  \ndisk usb %s\n' "${TEST_USB_SEQUENCE:-40}" ;;
+  *) printf 'part  \ndisk usb 41\n' ;;
+esac
 STUB
 # Free space: the FULLUSB drive is nearly full; everything else has room.
 cat >"$bin/df" <<'STUB'
@@ -437,8 +449,18 @@ others="30 3 * * * /elsewhere/prune-db.sh
 others_lines="$(wc -l <<<"$others")"
 printf '%s\n' "$others" >"$TEST_CRONTAB"
 : >"$TEST_CALLS"
+: >"$school/calls"
 chmod 0555 "$school"
-drive_id() { printf '%s' "$1" | sha256sum | cut -c1-16; }
+drive_id() {
+  local mount major_minor device uuid disk_seq
+  while read -r mount major_minor device _ uuid; do
+    if [[ "$mount" == "$1" ]]; then
+      case "$device" in /dev/sdc1) disk_seq=33 ;; /dev/sdd1) disk_seq=40 ;; *) disk_seq=41 ;; esac
+      printf '%s\n' "$mount" "$major_minor" "$device" "$disk_seq" "$uuid" | sha256sum | cut -c1-16
+      return
+    fi
+  done <"$TEST_MOUNTS"
+}
 usb_id="$(drive_id "$media/SCHOOLUSB")"
 usb_folder="$media/SCHOOLUSB/lesson3-backups"
 key="$school/disk/school-recovery-key.age"
@@ -470,6 +492,81 @@ managed() { # this installation's three schedule lines, as "minute hour day mont
   grep -E "^[0-9]+ [0-9]+ (\* \* \* $command|\* \* 0 $command --label weekly|1 \* \* $command --label monthly) >> $school/out/backup.log 2>&1\$" \
     "$TEST_CRONTAB" | cut -d' ' -f1-5 | paste -sd'|' -
 }
+
+# A replacement server with no finished setup can read the old server's marked backup drive.
+old_usb="$media/OTHERUSB/lesson3-backups"
+old_id="usb-$(drive_id "$media/OTHERUSB")/daily/$backup"
+mkdir -p "$old_usb/daily" "$old_usb/files"
+cp "$tmp/disk/daily/$backup" "$old_usb/daily/"
+cp "$tmp/disk/school-recovery-key.age" "$old_usb/"
+job listed 'list\n'
+expect lacks '^backup'
+touch "$old_usb/.lesson3-backup-volume"
+cp -a "$old_usb" "$tmp/usb-original"
+job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tother' "$old_id")"
+expect [ ! -e "$key" ] && expect [ ! -e "$receipt" ]
+BACKUP_RCLONE_REMOTE="$old_usb/" job listed 'list\n'
+expect [ "$(grep -c '^backup' "$tmp/output")" == 1 ]
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tother' "$old_id")"
+TEST_INSTALLATION="$other_installation" job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tsame' "$old_id")"
+marker="$old_usb/.lesson3-installation"
+mv "$marker" "$tmp/original-marker"
+job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+ln -s "$tmp/original-marker" "$marker"
+TEST_INSTALLATION="$other_installation" job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+rm "$marker"
+printf '%s\n' "$installation" 'damaged' >"$marker"
+job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+mv "$tmp/original-marker" "$marker"
+TEST_INSTALLATION='' job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+mv "$school/scripts/restore-db.sh" "$tmp/setup-restore.sh"
+cp "$tmp/scripts/restore-db.sh" "$school/scripts/restore-db.sh"
+usb_restore() { job "$1" 'restore %s %s %s\n%s\n2026-11-30\n' "${2:-$old_id}" "$run_id" "$actor" "$secret"; }
+EXPECTED_RESTORE_ROOT="$old_usb" job checked 'check %s\n%s\n' "$old_id" "$secret"
+EXPECTED_RESTORE_ROOT="$old_usb" usb_restore restore-finished
+expect [ "$(cat "$school/calls")" == $'lesson3_restore_check\nlesson3' ]
+mv "$media/OTHERUSB" "$tmp/unplugged"
+usb_restore refused
+job refused 'check %s\n%s\n' "$old_id" "$secret"
+mv "$tmp/unplugged" "$media/OTHERUSB"
+cp "$TEST_MOUNTS" "$tmp/mounts-saved"
+# The host service has a fresh private mount namespace per request, so its mount ID can differ.
+sed 's/24 ABCD-0024/26 ABCD-0024/' "$tmp/mounts-saved" >"$TEST_MOUNTS"
+EXPECTED_RESTORE_ROOT="$old_usb" job checked 'check %s\n%s\n' "$old_id" "$secret"
+TEST_USB_SEQUENCE=42 usb_restore refused
+sed 's/24 ABCD-0024/24 ABCD-0026/' "$tmp/mounts-saved" >"$TEST_MOUNTS"
+usb_restore refused
+cp "$tmp/mounts-saved" "$TEST_MOUNTS"
+mv "$old_usb" "$old_usb.saved"
+ln -s "$old_usb.saved" "$old_usb"
+job listed 'list\n'
+expect lacks '^backup'
+usb_restore refused
+rm "$old_usb"
+mv "$old_usb.saved" "$old_usb"
+for part in daily files school-recovery-key.age .lesson3-backup-volume; do
+  mv "$old_usb/$part" "$old_usb/$part.saved"
+  ln -s "$part.saved" "$old_usb/$part"
+  case "$part" in
+    school-recovery-key.age) usb_restore key-missing ;;
+    *) usb_restore refused ;;
+  esac
+  rm "$old_usb/$part"
+  mv "$old_usb/$part.saved" "$old_usb/$part"
+done
+usb_restore refused "usb-0000000000000000/daily/$backup"
+expect [ "$(cat "$school/calls")" == $'lesson3_restore_check\nlesson3\nlesson3_restore_check' ]
+expect diff -r "$tmp/usb-original" "$old_usb"
+expect [ ! -e "$key" ] && expect [ ! -e "$receipt" ]
+rm -r "$old_usb/daily" "$old_usb/files" "$old_usb/school-recovery-key.age" "$old_usb/.lesson3-backup-volume"
+mv "$tmp/setup-restore.sh" "$school/scripts/restore-db.sh"
+: >"$TEST_CALLS"
 
 # Only USB drives are offered: never a folder on the root filesystem (even when the root disk is on
 # USB) or a non-USB disk.
