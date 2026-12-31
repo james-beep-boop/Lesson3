@@ -3,7 +3,8 @@
 # only the password-locked identity is written. Run interactively on the installation's Linux host,
 # or from Manage through scripts/school/backup-job.sh (#829), which uses these modes:
 #   --status             where setup is, and a suggested password when a new key is needed
-#   --browser <choice>   setup itself. <choice> is a USB backup folder from the job's drive list,
+#   --browser <choice> [reuse|move]
+#                        setup itself. <choice> is a USB backup folder from the job's drive list,
 #                        "none" (no USB drive yet) or "resume". The password and the copy typed back
 #                        from paper arrive as two lines on stdin, never in argv or the environment.
 #   --set-time <HH:MM>   the backup time, where this login's crontab holds the schedule
@@ -20,15 +21,18 @@ source "$SCRIPT_DIR/lib/backup-common.sh"
 source "$SCRIPT_DIR/lib/backup-destinations.sh"
 source "$SCRIPT_DIR/lib/backup-password.sh"
 
-MODE=terminal; CHOICE=''; TIME=''
+MODE=terminal; CHOICE=''; TIME=''; RECOVERY=''
 case "$#:${1:-}" in
   0:) ;;
   1:--status) MODE=status ;;
-  2:--browser) MODE=browser; CHOICE="$2" ;;
+  2:--browser|3:--browser)
+    MODE=browser; CHOICE="$2"; RECOVERY="${3:-}"
+    [[ "$RECOVERY" =~ ^(reuse|move)?$ ]] || exit 2 ;;
   2:--set-time) MODE=time; TIME="$2" ;;
   1:--sheet-shown) MODE=shown ;;
   *) echo 'usage: scripts/setup-school-backups.sh' >&2; exit 2 ;;
 esac
+unset SETUP_MOVE_CODE
 RESULT=setup-failed; SENT=0; TMP=''; PASSWORD=''; CONFIRM=''; AGE_OUTPUT=''; STAGE=setup
 reply() { local IFS=$'\t'; printf '%s\n' "$*" >&3 || true; }
 # The browser modes always end with one result line, also when a command fails under set -e.
@@ -143,8 +147,9 @@ DISK_DIR="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
 RECEIPT="$REPO_DIR/out/ops/backup-setup.json"
 # A school key exists (or is being made), so the password is fixed: setup can only carry on.
 key_made() {
-  [[ -n "$DISK_DIR" && ( -e "$DISK_DIR/school-recovery-key.age" || -e "$DISK_DIR/.school-recovery-key.age.staged" ) ]] ||
-    [[ -f "$STATE_DIR/key" ]]
+  [[ -n "$DISK_DIR" && ( -e "$DISK_DIR/school-recovery-key.age" || -e "$DISK_DIR/.school-recovery-key.age.staged" ||
+    -e "$DISK_DIR/.school-recovery-key.age.replacement" ) ]] ||
+    [[ -f "$STATE_DIR/key" || -f "$STATE_DIR/move-usb" ]]
 }
 # The backup place stays open to a new choice until a key exists. A drive refused before then (full,
 # another school's backups, not writable) leaves the technician free to choose another one.
@@ -232,6 +237,7 @@ if [[ "$MODE" == browser ]]; then
   fi
 fi
 if [[ "$MODE" == browser ]] && setup_finished; then
+  [[ -z "$RECOVERY" ]] || fail refused 'backup setup has already finished'
   # Setup has finished. This step only checks the password from paper against the saved key, so a
   # page can show the recovery sheet: right after setup, or when the page was closed while setup
   # finished. It never needs the backup drive. The sheet stays waiting until the page says it has
@@ -320,8 +326,6 @@ if ! choice_fixed; then
       /*)
         # The job took this folder from its list of mounted USB drives. Make only the folder.
         [[ -d "${CHOICE%/*}" ]] || fail drive-missing 'the chosen USB drive is no longer connected'
-        [[ -d "$CHOICE" ]] || mkdir -- "$CHOICE" 2>/dev/null || fail drive-read-only 'this login cannot write to the chosen USB drive'
-        [[ -w "$CHOICE" ]] || fail drive-read-only 'this login cannot write to the chosen USB drive'
         REMOTE="$CHOICE" ;;
       *) fail refused 'unknown backup drive choice' ;;
     esac
@@ -339,6 +343,16 @@ if ! choice_fixed; then
   remember external-dir "$REMOTE"
 fi
 REMOTE="$(cat "$STATE_DIR/external-dir")"
+MOVE_VOLUME=''
+if [[ -f "$STATE_DIR/move-usb" ]]; then
+  read -r SETUP_MOVE_CODE MOVE_VOLUME <"$STATE_DIR/move-usb"
+fi
+open_setup_usb() {
+  PREPARE_USB=1 open_local
+  if [[ -n "$MOVE_VOLUME" ]]; then
+    [[ "$(usb_volume_id "$REMOTE")" == "$MOVE_VOLUME" ]] || not_connected
+  fi
+}
 # School setup normally runs as the operator. Elevate only creation of the protected host folder
 # and installation of the root-owned cron file; the cron itself runs as this operator.
 if [[ ! -d "$DISK_DIR" ]]; then
@@ -351,57 +365,210 @@ if [[ ! -d "$DISK_DIR" ]]; then
 fi
 mkdir "$TMP/marker"
 printf '%s\n' "$INSTALLATION_ID" >"$TMP/marker/.lesson3-installation"
-KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_space; claim_marker
+# Serialise setup's destination checks and changes with the timer and manual backups.
+mkdir -p "$REPO_DIR/out/ops/backup"
+exec 8>"$REPO_DIR/out/ops/backup/.lock"
+LOCK_STATUS=0
+flock -n -E 75 8 || LOCK_STATUS=$?
+if [[ "$LOCK_STATUS" == 75 ]]; then
+  if [[ "$MODE" == browser ]]; then RESULT=busy; exit 0; fi
+  die 'a backup is already running; try again when it finishes'
+fi
+[[ "$LOCK_STATUS" == 0 ]] || die 'could not lock the backup places'
+
+CANONICAL_KEY="$DISK_DIR/school-recovery-key.age"
+NORMAL_STAGE="$DISK_DIR/.school-recovery-key.age.staged"
+REPLACEMENT="$DISK_DIR/.school-recovery-key.age.replacement"
+EXISTING_RECIPIENT="$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)"
+ARES_RECIPIENT="$(env_get BACKUP_AGE_RECIPIENT)"
+for candidate in "$CANONICAL_KEY" "$NORMAL_STAGE" "$REPLACEMENT"; do
+  [[ ! -L "$candidate" && ( ! -e "$candidate" || -f "$candidate" ) ]] || die 'the recovery key must be a regular file'
+done
+RECIPIENT=''
+unlock_school_key() {
+  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$1" \
+    || fail wrong-password 'that password did not unlock the saved school key; no key was replaced'
+  RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" \
+    || die 'could not read the school public key'
+  AGE_OUTPUT=''
+}
+# Keep the exact stamp, including its final newline, for comparison with backup-db.sh.
+read_pool() {
+  local stamp="$WRITE_ROOT/files/.recipients" output="$TMP/$KIND-recipients" listing
+  verify_mount
+  if [[ "$KIND" == remote ]]; then
+    listing="$(rclone lsf "$WRITE_ROOT" -R --max-depth 2 --files-only --include '/files/.recipients' --drive-skip-shortcuts)" \
+      || die 'could not check the online file pool recovery keys'
+    if [[ -z "$listing" ]]; then return; fi
+    [[ "$listing" == files/.recipients ]] && rclone cat "$stamp" --count 8193 >"$output" \
+      || die 'could not read the online file pool recovery keys'
+  else
+    [[ ! -L "$WRITE_ROOT/files" ]] || fail "$KIND-keys-conflict" 'the file pool must be a regular directory'
+    if [[ ! -e "$stamp" && ! -L "$stamp" ]]; then
+      # A nonempty pool without a stamp cannot be trusted for the first backup.
+      if compgen -G "$WRITE_ROOT/files/*.age" >/dev/null; then : >"$output"; fi
+      return
+    fi
+    [[ -f "$stamp" && ! -L "$stamp" ]] && head -c 8193 -- "$stamp" >"$output" \
+      || fail "$KIND-keys-conflict" 'could not read the file pool recovery keys'
+  fi
+}
+pool_matches() {
+  cmp -s "$TMP/$1-recipients" <(pool_recipient_stamp "$ARES_RECIPIENT" "$RECIPIENT")
+}
+check_setup_pool() {
+  [[ ! -f "$TMP/$1-recipients" ]] || { [[ -n "$RECIPIENT" ]] && pool_matches "$1"; } \
+    || fail "$1-keys-conflict" 'this backup folder uses other recovery keys; keep it for those backups'
+}
+# Check existing markers before offering either choice. Never adopt or move an unmarked pool.
+has_marker() { [[ -e "$WRITE_ROOT/.lesson3-installation" || -L "$WRITE_ROOT/.lesson3-installation" ]]; }
+CHECKED_KEY="$TMP/school-recovery-key.age"
+KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_space
+exec 5>"$WRITE_ROOT/.lesson3-school-key.lock"
+flock -n 5 || die 'another setup is using this disk backup folder'
+if has_marker; then check_marker; fi
+read_pool
+if [[ -f "$TMP/disk-recipients" ]] && ! has_marker; then
+  fail disk-keys-conflict 'the disk file pool has no installation marker'
+fi
+
+# Only an unpublished stage from the previous setup can be set aside. The replacement has its own
+# stage, so a cut before or after publishing it leaves every earlier key available.
+can_choose_recovery() {
+  [[ ! -e "$RECEIPT" && ! -f "$CANONICAL_KEY" && ! -f "$REPLACEMENT" &&
+    ! -f "$STATE_DIR/key-created-at" && ! -f "$STATE_DIR/key" && ! -f "$STATE_DIR/recipient" &&
+    ! -f "$STATE_DIR/backup" ]]
+}
 if [[ -n "$REMOTE" ]]; then
   select_external
   if [[ "$KIND" == usb ]]; then
-    [[ -d "$REMOTE" ]] || fail drive-missing 'connect the selected USB drive before resuming setup'
-    # Only here may the drive lack its sentinel: setup writes it just below.
-    PREPARE_USB=1 open_local
-    RESULT=drive-full; check_space
-    # A folder that holds another installation's backups is refused; the page offers the choice again.
-    RESULT=drive-in-use; claim_marker
-    RESULT=setup-failed
+    # If the old folder was renamed by hand, the parent must still be the mounted drive.
+    if [[ ! -d "$REMOTE" && ! -f "$STATE_DIR/move-usb" ]]; then
+      DEST_ROOT="${REMOTE%/*}"; PREPARE_USB=1 open_local; verify_mount
+      [[ ! -L "$REMOTE" ]] && mkdir -- "$WRITE_ROOT/${REMOTE##*/}" || fail drive-read-only 'cannot make the backup folder on the drive'
+      DEST_ROOT="$REMOTE"
+    fi
+    open_setup_usb
+    [[ -w "$WRITE_ROOT" ]] || fail drive-read-only 'this login cannot write to the chosen USB drive'
+    RESULT=drive-full; check_space; RESULT=setup-failed
+    if [[ ! -f "$STATE_DIR/move-usb" || -f "$STATE_DIR/usb-moved" ]]; then
+      RESULT=drive-in-use
+      if has_marker; then check_marker; fi
+      RESULT=setup-failed
+      read_pool
+      USB_KEY="$WRITE_ROOT/school-recovery-key.age"
+      if [[ -f "$TMP/usb-recipients" || -e "$USB_KEY" || -L "$USB_KEY" ]]; then
+        has_marker || fail usb-keys-conflict 'the USB backup folder has no installation marker'
+      fi
+      if can_choose_recovery && [[ -f "$TMP/usb-recipients" || -e "$USB_KEY" || -L "$USB_KEY" ]]; then
+        reason=usb-earlier-key
+        if [[ ! -f "$USB_KEY" || ! -r "$USB_KEY" || -L "$USB_KEY" ]]; then
+          reason=usb-key-missing
+          if [[ ! -f "$TMP/usb-recipients" ]] || ! grep -Fxq -- "$ARES_RECIPIENT" "$TMP/usb-recipients"; then
+            fail usb-no-recovery-key 'the USB locked school key is missing or unreadable and the ARES recovery key cannot be matched'
+          fi
+        elif [[ ! -s "$TMP/usb-recipients" ]]; then
+          reason=usb-keys-unverified
+        elif ! grep -Fxq -- "$ARES_RECIPIENT" "$TMP/usb-recipients"; then
+          reason=usb-ares-key-changed
+        fi
+        if [[ "$MODE" == terminal ]]; then
+          case "$reason" in
+            usb-earlier-key)
+              ask 'This USB drive uses the earlier school key. Use that key or move old backups aside? [reuse/move]: ' ;;
+            *) ask 'This USB drive cannot use its earlier key here. Move old backups aside? [move/N]: ' ;;
+          esac
+          RECOVERY="$REPLY"
+        fi
+        case "$RECOVERY" in
+          reuse)
+            [[ "$reason" == usb-earlier-key ]] || fail "$reason" 'the earlier USB recovery keys could not be verified'
+            verify_mount
+            head -c 65537 -- "$USB_KEY" >"$CHECKED_KEY" || die 'could not read the earlier locked school key'
+            (( $(wc -c <"$CHECKED_KEY") <= 65536 )) || fail usb-keys-unverified 'the locked school key is too large'
+            if [[ "$MODE" == terminal ]]; then secret 'Backup password from your earlier recovery sheet: '; PASSWORD="$REPLY"; REPLY=''; fi
+            unlock_school_key "$CHECKED_KEY"
+            [[ "$RECIPIENT" != "$ARES_RECIPIENT" ]] && pool_matches usb \
+              || fail earlier-key-mismatch 'the unlocked school key and the configured ARES key do not match the USB file pool'
+            check_setup_pool disk
+            ;;
+          move)
+            check_setup_pool disk
+            MOVE_VOLUME="$(usb_volume_id "$REMOTE")" || fail usb-move-failed 'cannot identify the USB volume'
+            read -r MOVE_ID </proc/sys/kernel/random/uuid
+            SETUP_MOVE_CODE="$(printf '%s' "$MOVE_ID" | sha256sum | cut -d' ' -f1)"
+            remember move-usb "$SETUP_MOVE_CODE $MOVE_VOLUME"
+            ;;
+          *) fail "$reason" 'this USB backup folder uses earlier recovery keys' ;;
+        esac
+      elif [[ -n "$RECOVERY" ]]; then
+        fail refused 'the selected USB backup folder no longer offers this choice'
+      fi
+    elif [[ -n "$RECOVERY" ]]; then
+      fail refused 'this move is already underway; open setup again to carry on'
+    fi
   else
+    [[ -z "$RECOVERY" ]] || fail refused 'this recovery choice needs a USB drive'
     claim_marker
+    read_pool
   fi
-  verify_mount
-  if [[ "$KIND" == usb ]]; then
-    [[ -f "$WRITE_ROOT/.lesson3-backup-volume" ]] || : >"$WRITE_ROOT/.lesson3-backup-volume"
-    sync -f "$WRITE_ROOT"
-  fi
+elif [[ -n "$RECOVERY" ]]; then
+  fail refused 'this recovery choice needs a USB drive'
 fi
-# Only a place that passed its checks reaches .env.
-setting BACKUP_DISK_DIR "$DISK_DIR"
-setting BACKUP_RCLONE_REMOTE "$REMOTE"
-[[ -f "$STATE_DIR/destinations" ]] || checkpoint destinations
 
-CANONICAL_KEY="$DISK_DIR/school-recovery-key.age"
-STAGED_KEY="$DISK_DIR/.school-recovery-key.age.staged"
+STAGED_KEY="$NORMAL_STAGE"
+if [[ -f "$REPLACEMENT" || -f "$STATE_DIR/move-usb" || "$RECOVERY" == reuse ]]; then STAGED_KEY="$REPLACEMENT"; fi
 KEY_FILE="$CANONICAL_KEY"
-EXISTING_RECIPIENT="$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)"
-if [[ ! -e "$KEY_FILE" && ! -e "$STAGED_KEY" && ( -f "$STATE_DIR/key" || -f "$STATE_DIR/recipient" ) ]]; then
-  die 'the saved locked key is missing. Recover school-recovery-key.age from the backup drive; no new key was created'
+if [[ ! -f "$KEY_FILE" && ( -f "$STATE_DIR/key-created-at" || -f "$STATE_DIR/key" ||
+    -f "$STATE_DIR/recipient" || -e "$RECEIPT" ) ]]; then
+  die 'the saved locked key is missing; recover it before carrying on'
 fi
-# A new setup may rotate an older school key (operator decision). Record the old public
-# recipient before creating anything, so an interrupted run can finish that same rotation.
-if [[ ! -e "$KEY_FILE" && ! -e "$STAGED_KEY" && -n "$EXISTING_RECIPIENT" ]]; then
-  [[ -f "$STATE_DIR/previous-recipient" ]] || remember previous-recipient "$EXISTING_RECIPIENT"
-  echo 'setup-school-backups: a new school key will be made. Older backups still need the earlier school key or ARES.'
+if [[ ! -f "$KEY_FILE" && ! -f "$STAGED_KEY" ]]; then
+  # A new key cannot use an existing pool. Catch this before generating it.
+  check_setup_pool disk
+  check_setup_pool remote
+  if [[ -n "$EXISTING_RECIPIENT" ]]; then
+    [[ -f "$STATE_DIR/previous-recipient" ]] || remember previous-recipient "$EXISTING_RECIPIENT"
+    echo 'setup-school-backups: older backups still need the earlier school key or ARES.'
+  fi
 fi
-[[ ! -L "$KEY_FILE" && ! -L "$STAGED_KEY" ]] || die 'the recovery key must not be a symlink'
-for candidate in "$KEY_FILE" "$STAGED_KEY"; do
-  [[ ! -e "$candidate" || -f "$candidate" ]] || die 'the recovery key must be a regular file'
-done
-exec 5>"$DISK_DIR/.lesson3-school-key.lock"
-flock -n 5 || die 'another setup is using this disk backup folder'
+stage_key() {
+  local temporary
+  temporary="$(mktemp "$DISK_DIR/.school-recovery-key.XXXXXX")"
+  cat >"$temporary"
+  sync -f "$temporary"
+  ln -T -- "$temporary" "$STAGED_KEY" || die 'a complete staged key already exists; it was not replaced'
+  sync -f "$DISK_DIR"
+  rm -f -- "$temporary"
+  echo 'setup-school-backups: key-staged complete'
+}
+prepare_destinations() {
+  KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; claim_marker
+  if [[ -n "$REMOTE" ]]; then
+    select_external
+    if [[ "$KIND" == usb ]]; then
+      open_setup_usb
+      [[ -w "$WRITE_ROOT" ]] || fail drive-read-only 'this login cannot write to the chosen USB drive'
+    fi
+    verify_mount; claim_marker
+    if [[ "$KIND" == usb ]]; then
+      [[ -f "$WRITE_ROOT/.lesson3-backup-volume" ]] || : >"$WRITE_ROOT/.lesson3-backup-volume"
+      sync -f "$WRITE_ROOT"
+    fi
+  fi
+  setting BACKUP_DISK_DIR "$DISK_DIR"
+  setting BACKUP_RCLONE_REMOTE "$REMOTE"
+  [[ -f "$STATE_DIR/destinations" ]] || checkpoint destinations
+}
+if [[ ! -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
+if [[ "$RECOVERY" == reuse ]]; then
+  stage_key <"$CHECKED_KEY"
+fi
 [[ -f "$KEY_FILE" || ! -f "$STAGED_KEY" ]] || KEY_FILE="$STAGED_KEY"
 progress key
-UNLOCK_FAILURE=setup-failed
 if [[ -f "$KEY_FILE" ]]; then
   # The browser sent the password from the paper; the terminal asks for it.
-  if [[ "$MODE" == terminal ]]; then secret 'Backup password to resume setup: '; PASSWORD="$REPLY"; REPLY=''; fi
-  UNLOCK_FAILURE=wrong-password
+  if [[ "$MODE" == terminal && "$RECOVERY" != reuse ]]; then secret 'Backup password to resume setup: '; PASSWORD="$REPLY"; REPLY=''; fi
 else
   if [[ "$MODE" == terminal ]]; then
     suggest_backup_password "$SCRIPT_DIR/vendor/eff_large_wordlist.txt" || die 'the EFF word list is missing or damaged'
@@ -429,65 +596,51 @@ else
   [[ "$AGE_OUTPUT" == *'-----BEGIN AGE ENCRYPTED FILE-----'*'-----END AGE ENCRYPTED FILE-----'* ]] || die 'key encryption returned no locked identity'
   CIPHERTEXT="${AGE_OUTPUT#*-----BEGIN AGE ENCRYPTED FILE-----}"
   CIPHERTEXT="-----BEGIN AGE ENCRYPTED FILE-----${CIPHERTEXT%%-----END AGE ENCRYPTED FILE-----*}-----END AGE ENCRYPTED FILE-----"
-  KEY_TEMP="$(mktemp "$DISK_DIR/.school-recovery-key.XXXXXX")"
-  printf '%s\n' "$CIPHERTEXT" | tr -d '\r' >"$KEY_TEMP"
+  printf '%s\n' "$CIPHERTEXT" | tr -d '\r' | stage_key
   unset CIPHERTEXT; AGE_OUTPUT=''
-  sync -f "$KEY_TEMP"
-  ln "$KEY_TEMP" "$STAGED_KEY" || die 'a complete staged key already exists; it was not replaced'
-  rm -f "$KEY_TEMP"; sync -f "$DISK_DIR"
   KEY_FILE="$STAGED_KEY"
-  # The staged key is complete and durable before publishing its recipient.
-  echo 'setup-school-backups: key-staged complete'
 fi
-[[ ! -L "$KEY_FILE" ]] || die 'the recovery key must not be a symlink'
-# Unlock and fingerprint the same ciphertext, then check it still matches the disk copy at publication.
-CHECKED_KEY="$TMP/school-recovery-key.age"
-cp -- "$KEY_FILE" "$CHECKED_KEY" || die 'could not read the saved school key'
+# Read and fingerprint the same locked bytes, then check the canonical file before publishing the receipt.
+if [[ "$RECOVERY" != reuse ]]; then
+  cp -- "$KEY_FILE" "$CHECKED_KEY" || die 'could not read the saved school key'
+  unlock_school_key "$CHECKED_KEY"
+fi
 KEY_SHA256="$(sha256_file "$CHECKED_KEY")" || die 'could not fingerprint the saved school key'
-with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$CHECKED_KEY" \
-  || fail "$UNLOCK_FAILURE" 'that password did not unlock the saved school key; no key was replaced'
-RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || die 'could not read the school public key'
-[[ -n "$RECIPIENT" ]] || die 'could not read the school public key'
-AGE_OUTPUT=''
 if [[ -n "$EXISTING_RECIPIENT" && "$EXISTING_RECIPIENT" != "$RECIPIENT" ]]; then
   [[ ! -f "$STATE_DIR/recipient" && -f "$STATE_DIR/previous-recipient" && "$(cat "$STATE_DIR/previous-recipient")" == "$EXISTING_RECIPIENT" ]] \
     || die 'the configured school key changed during setup; no key was replaced'
 fi
-# A backup place with a pool belongs to its original set of recovery keys. Check before
-# publishing a new key or changing the configured recipient.
-check_setup_pool() {
-  local listing
-  verify_mount; check_marker
-  [[ "$KIND" == remote || ! -L "$WRITE_ROOT/files" ]] || die 'the file pool must be a regular directory'
-  listing="$(rclone lsf "$WRITE_ROOT" -R --max-depth 2 --files-only --include '/files/.recipients' --drive-skip-shortcuts)" \
-    || die 'could not check the file pool recovery keys'
-  [[ -n "$listing" ]] || return 0
-  [[ "$listing" == files/.recipients ]] \
-    && rclone cat "$WRITE_ROOT/files/.recipients" --count 8192 |
-      cmp -s - <(pool_recipient_stamp "$(env_get BACKUP_AGE_RECIPIENT)" "$RECIPIENT") \
-    || die 'this backup folder uses other recovery keys. Keep it for those backups and use a new folder for the new key.'
-}
-KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_setup_pool
-if [[ -n "$REMOTE" ]]; then
-  select_external
-  [[ "$KIND" == remote ]] || open_local
-  check_setup_pool
+check_setup_pool disk
+if [[ ! -f "$STATE_DIR/move-usb" || -f "$STATE_DIR/usb-moved" ]]; then check_setup_pool usb; fi
+check_setup_pool remote
+
+if [[ -f "$STATE_DIR/move-usb" && ! -f "$STATE_DIR/usb-moved" ]]; then
+  MOVE_STATUS=0
+  BACKUP_RCLONE_REMOTE="$REMOTE" "$SCRIPT_DIR/backup-db.sh" --move-old usb "$SETUP_MOVE_CODE" --setup "$MOVE_VOLUME" || MOVE_STATUS=$?
+  case "$MOVE_STATUS" in
+    0) checkpoint usb-moved ;;
+    10|14) fail drive-missing 'connect the selected USB drive before carrying on with the move' ;;
+    *) fail usb-move-failed 'could not move the earlier backups aside; carry on after fixing the cause' ;;
+  esac
 fi
+if [[ -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
+
 if [[ "$KEY_FILE" == "$STAGED_KEY" ]]; then
-  ln "$STAGED_KEY" "$CANONICAL_KEY" || die 'a recovery key already exists; it was not replaced'
-  rm -f "$STAGED_KEY"; sync -f "$DISK_DIR"; KEY_FILE="$CANONICAL_KEY"
+  ln -T -- "$STAGED_KEY" "$CANONICAL_KEY" || die 'a recovery key already exists; it was not replaced'
+  sync -f "$DISK_DIR"
+  rm -f "$STAGED_KEY"; KEY_FILE="$CANONICAL_KEY"
 fi
 chmod 0600 "$KEY_FILE"
 [[ -f "$STATE_DIR/key-created-at" ]] || remember key-created-at "$(date -u -r "$KEY_FILE" +%Y-%m-%dT%H:%M:%SZ)"
 # Copies are ciphertext only. An existing different identity is never overwritten.
 if [[ -n "$REMOTE" && ! -f "$STATE_DIR/key" ]]; then
   select_external
-  [[ "$KIND" == remote ]] || open_local
+  [[ "$KIND" == remote ]] || open_setup_usb
   verify_mount; check_marker
   if [[ "$KIND" == usb ]]; then
     if [[ -e "$WRITE_ROOT/school-recovery-key.age" || -L "$WRITE_ROOT/school-recovery-key.age" ]]; then
       [[ -f "$WRITE_ROOT/school-recovery-key.age" && ! -L "$WRITE_ROOT/school-recovery-key.age" ]] || die 'the USB recovery key must be a regular file'
-      cmp -s "$KEY_FILE" "$WRITE_ROOT/school-recovery-key.age" || die 'the USB already has a different recovery key'
+      cmp -s "$KEY_FILE" "$WRITE_ROOT/school-recovery-key.age" || fail usb-keys-conflict 'the USB already has a different locked school key'
     else
       KEY_COPY="$(mktemp "$WRITE_ROOT/.school-recovery-key.XXXXXX")"
       cp "$KEY_FILE" "$KEY_COPY"; sync -f "$KEY_COPY"
@@ -512,6 +665,12 @@ if [[ ! -f "$STATE_DIR/recipient" ]]; then
   if [[ "$MODE" == terminal ]]; then docker compose up -d --no-deps --no-build --pull never --wait app; fi
   checkpoint recipient
 fi
+if [[ -f "$STATE_DIR/move-usb" ]]; then
+  select_external; open_setup_usb; verify_mount; check_marker
+  rm -f -- "$WRITE_ROOT/.lesson3-setup-moving"
+  sync -f "$WRITE_ROOT"
+fi
+exec 8>&-
 
 if [[ ! -f "$STATE_DIR/schedule" ]] && systemctl is-enabled --quiet lesson3-school-backups.timer 2>/dev/null; then
   checkpoint schedule
@@ -551,7 +710,7 @@ last_success() {
 }
 if [[ ! -f "$STATE_DIR/backup" ]]; then
   progress backup
-  BACKUP_SKIP_OFFSITE=1 "$SCRIPT_DIR/backup-db.sh" || fail backup-failed 'first backup failed; fix the destination and resume setup'
+  BACKUP_SKIP_OFFSITE=1 BACKUP_SETUP_FIRST=1 "$SCRIPT_DIR/backup-db.sh" || fail backup-failed 'first backup failed; fix the destination and resume setup'
   FILENAME="$(last_success disk)"
   [[ "$FILENAME" == *.dump.age && "$FILENAME" != */* ]] || die 'the first disk backup was not recorded'
   # backup-db.sh skips an unplugged USB drive without failing. The recovery sheet names every chosen

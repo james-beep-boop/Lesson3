@@ -35,6 +35,8 @@ OFFSITE=0
 OFFSITE_REPORT=0
 OFFSITE_RESULT=0
 MOVE_OLD=''
+SETUP_MOVE=0
+unset SETUP_MOVE_CODE
 DUMP_OPTIONS=()
 case "${1:-}" in
   --browser)
@@ -57,7 +59,11 @@ case "${1:-}" in
     ;;
   --move-old)
     MOVE_OLD="${2:-}"; MOVE_CODE="${3:-}"
-    [[ ( "$MOVE_OLD" == disk || "$MOVE_OLD" == usb ) && "$MOVE_CODE" =~ ^[0-9a-f]{64}$ ]] || exit 14 ;;
+    [[ ( "$MOVE_OLD" == disk || "$MOVE_OLD" == usb ) && "$MOVE_CODE" =~ ^[0-9a-f]{64}$ ]] || exit 14
+    if [[ "${4:-}" == --setup ]]; then
+      [[ "$#" == 5 && "$MOVE_OLD" == usb && "${5:-}" =~ ^[a-f0-9-]{8,64}$ ]] || exit 14
+      SETUP_MOVE=1; SETUP_VOLUME="$5"
+    fi ;;
   --copied-school)
   COPIED_SCHOOL=1
   # Keep ordinary progress and failure logs in the host journal. Only a receipt uses the socket.
@@ -254,7 +260,7 @@ mkdir -p "$BACKUP_RECORD_DIR"
 # Only operational records are public to the read-only app mount, never backup archives.
 chmod 0755 "$REPO_DIR/out/ops" "$BACKUP_RECORD_DIR"
 STAGE=lock
-if [[ "$DUE_CHILD" == 1 ]]; then
+if [[ "$DUE_CHILD" == 1 || "$SETUP_MOVE" == 1 ]]; then
   [[ /proc/self/fd/8 -ef "$BACKUP_RECORD_DIR/.lock" ]] && flock -n 8 || die 'missing scheduler lock'
 else
   exec 8>"$BACKUP_RECORD_DIR/.lock"
@@ -957,15 +963,6 @@ refusal_code() {
   else printf '%s\n%s\n' "$1" "$2"; fi | sha256sum | cut -d' ' -f1
 } # folder installation-id [USB-volume-id]
 
-usb_volume_id() {
-  local device id
-  device="$(findmnt -T "$1" -rn --nofsroot -o SOURCE)" || return 1
-  [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]] || return 1
-  id="$(lsblk -dnro UUID -- "$device" 2>/dev/null | head -n1)" || return 1
-  [[ "$id" =~ ^[[:xdigit:]-]{8,64}$ ]] || return 1
-  printf '%s' "${id,,}"
-}
-
 # The installation ID in a marker. Fails for a damaged one, which may be this installation's own.
 marker_id() {
   local id
@@ -993,17 +990,21 @@ locked_key() {
   [[ "$expected" =~ $POOL_HASH_RE && "$(school_key_hash "$1")" == "$expected" ]]
 }
 
-# Finds the dated folder in $holder that belongs to this request, by the marker copy named $1 in it:
-# .lesson3-moving before the marker moves, .lesson3-installation after. Sets $archive.
-# With a second argument, the moved marker must still have a matching .lesson3-moving flag.
+# Finds the dated folder in $holder that belongs to this request, by the marker copy named $1.
+# Setup moves share the installation ID, so they also match a flag unique to this move. Sets $archive.
+# With a second argument, the moved marker for an ordinary move must still have its in-progress flag.
 find_archive() {
   local path id
   for path in "$holder/$prefix"[0-9]*; do
     [[ "${path#"$holder/$prefix"}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$ && -d "$path" && ! -L "$path" ]] || continue
     [[ "$1" == .lesson3-installation || ( ! -e "$path/.lesson3-installation" && ! -L "$path/.lesson3-installation" ) ]] || continue
     id="$(marker_id "$path/$1")" || continue
-    [[ "$(refusal_code "$DEST_ROOT" "$id" "$volume")" == "$MOVE_CODE" ]] || continue
-    [[ -z "${2:-}" || "$(marker_id "$path/.lesson3-moving")" == "$id" ]] || continue
+    if [[ "$SETUP_MOVE" == 1 ]]; then
+      [[ "$id" == "$INSTALLATION_ID" && "$(marker_id "$path/$move_flag")" == "$id" ]] || continue
+    else
+      [[ "$(refusal_code "$DEST_ROOT" "$id" "$volume")" == "$MOVE_CODE" ]] || continue
+      [[ -z "${2:-}" || "$(marker_id "$path/$move_flag")" == "$id" ]] || continue
+    fi
     archive="$path"
     return 0
   done
@@ -1017,7 +1018,7 @@ by_hand() { echo "backup-db: ERROR: $* Nothing was moved; see OPS.md, \"A reused
 # a dated folder beside it on the same disk, so the next backup can claim the place. Exit 0: moved, 10: the USB
 # drive is not connected, 14: not the refused place, 15: the school's locked key could not be verified, 16: a technician has
 # to do it, 75: a backup is running, anything else: stopped, and the next try carries on.
-# ⚑ NOTHING IS DELETED, AND THE MARKER GOES LAST. While it is there every backup refuses the place, so a move that
+# ⚑ NOTHING IS DELETED, AND THE MARKER GOES LAST. The marker (or setup's guard) blocks backups, so a move that
 # stopped half way is safe, and the next try carries on in the same folder. Without it a backup would adopt
 # whatever is left as this installation's own, and prune it.
 move_old() {
@@ -1030,6 +1031,7 @@ move_old() {
   open_local
   local marker="$WRITE_ROOT/.lesson3-installation" key="$DISK_DIR/school-recovery-key.age"
   local stored='' holder prefix archive='' dated number=1 name have_key=0 volume='' own_marker=0
+  local move_flag=.lesson3-moving setup_guard="$WRITE_ROOT/.lesson3-setup-moving"
   local -a kept=() skip=() entries=()
   local_storage "$DEST_ROOT" || by_hand "the backup folder $DEST_ROOT is $STORAGE_PROBLEM."
   if [[ "$KIND" == usb ]]; then volume="$(usb_volume_id "$DEST_ROOT")" || exit 14; fi
@@ -1038,6 +1040,17 @@ move_old() {
     if [[ "${stored,,}" == "${INSTALLATION_ID,,}" ]]; then own_marker=1
     else [[ "$(refusal_code "$DEST_ROOT" "$stored" "$volume")" == "$MOVE_CODE" ]] || exit 14; fi
   fi
+  if [[ "$SETUP_MOVE" == 1 ]]; then
+    [[ "$volume" == "$SETUP_VOLUME" && ( -z "$stored" || "$own_marker" == 1 ) ]] || exit 14
+    move_flag=".lesson3-setup-move-$MOVE_CODE"
+    printf '%s\n' "$MOVE_CODE" >"$TMP/setup-move-code"
+    if [[ -e "$setup_guard" || -L "$setup_guard" ]]; then
+      [[ -f "$setup_guard" && ! -L "$setup_guard" ]] &&
+        cmp -s -- "$setup_guard" "$TMP/setup-move-code" || exit 14
+    fi
+  else
+    check_setup_move
+  fi
   # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there the backup service
   # keeps /var/lib/lesson3-backups-old for it (StateDirectory in lesson3-backup-jobs@.service).
   name="$(basename -- "$DEST_ROOT")"
@@ -1045,11 +1058,16 @@ move_old() {
   if [[ ! -w "$holder" ]] || ! same_disk "$holder"; then
     holder="$WRITE_ROOT/../$name-old"; prefix=''
     if [[ ! -d "$holder" || -L "$holder" || ! -w "$holder" ]] || ! same_disk "$holder"; then
-      [[ -n "$stored" && "$own_marker" == 0 ]] || exit 14
+      [[ -n "$stored" && ( "$own_marker" == 0 || "$SETUP_MOVE" == 1 ) ]] || exit 14
       by_hand "this login needs the folder $DEST_ROOT-old, on the same disk, to move the old backups into."
     fi
   fi
-  if [[ -z "$stored" || "$own_marker" == 1 ]]; then
+  if [[ "$SETUP_MOVE" == 1 ]] && find_archive .lesson3-installation; then
+    finish_move
+    echo "backup-db: already moved the old backups from $DEST_ROOT into $(readlink -f -- "$archive")"
+    return
+  fi
+  if [[ "$SETUP_MOVE" == 0 && ( -z "$stored" || "$own_marker" == 1 ) ]]; then
     # A backup can already have claimed the place. Finish only the matching unfinished move.
     if find_archive .lesson3-installation moving; then
       finish_move
@@ -1062,7 +1080,16 @@ move_old() {
 
   # New backups are made for the school key in the settings. After setup its locked copy must lie beside them, or
   # the school cannot open them with its password. Check before anything moves.
-  if school_is_setup; then
+  [[ -n "$stored" ]] || exit 14
+  if [[ "$SETUP_MOVE" == 1 ]]; then
+    # The installation marker matches during a restored school's move. Refuse ordinary writes
+    # until the last rename is durable, even if power is lost and the backup lock is released.
+    if [[ ! -e "$setup_guard" ]]; then
+      copy_checked "$TMP/setup-move-code" "$setup_guard" || die 'could not protect the old backups during the move'
+      sync -f "$WRITE_ROOT"
+    fi
+    skip+=(! -name .lesson3-setup-moving)
+  elif school_is_setup; then
     if [[ -n "$DISK_DIR" ]] && locked_key "$key"; then have_key=1
     else
       echo "backup-db: ERROR: the school's locked key ($key) is missing or damaged, so nothing was moved" >&2
@@ -1074,14 +1101,15 @@ move_old() {
     exit 15
   fi
 
-  if ! find_archive .lesson3-moving; then
+  if ! find_archive "$move_flag"; then
     dated="$prefix$(date +%F)"; name="$dated"
     until mkdir -- "$holder/$name" 2>/dev/null; do
       [[ -e "$holder/$name" || -L "$holder/$name" ]] || die 'could not make the folder for the old backups'
       number=$((number + 1)); name="$dated-$number"
     done
     archive="$holder/$name"
-    copy_checked "$marker" "$archive/.lesson3-moving" || die 'could not mark the folder for the old backups'
+    copy_checked "$marker" "$archive/$move_flag" || die 'could not mark the folder for the old backups'
+    sync -f "$archive"
   fi
 
   # Two files are needed in both folders: a drive without its sentinel is refused, and on the server's disk the
@@ -1130,7 +1158,10 @@ move_old() {
 # The place is free and a backup may have run. Only clean up the archive flag.
 finish_move() {
   sync -f "$WRITE_ROOT" || die 'could not sync the moved installation marker'
-  rm -f -- "$archive/.lesson3-moving" || die 'could not finish the folder of the old backups'
+  # Setup clears its guard once the new locked key and its recipient have been saved.
+  if [[ "$SETUP_MOVE" == 0 ]]; then
+    rm -f -- "$archive/$move_flag" || die 'could not finish the folder of the old backups'
+  fi
 }
 
 # The records describe backups that are no longer in this place, so Manage must not go on calling it up to date.
@@ -1441,6 +1472,7 @@ stage_pool() {
     stored="${INVENTORY[$path]:-}"
     [[ "$stored" != "${CIPHER_SIZES[$hash]}" && ! -v 'selected[$hash]' ]] || continue
     if [[ -n "$stored" ]]; then
+      [[ "${BACKUP_SETUP_FIRST:-0}" == 0 ]] || die "the existing file pool copy $hash is damaged; setup kept it"
       echo "backup-db: repairing pool file $hash ($stored bytes, expected ${CIPHER_SIZES[$hash]})"
     fi
     printf '%s\t%s\t%s\n' "$file" "$bytes" "$hash" >>"$WORK/missing"
@@ -1693,6 +1725,9 @@ copy_destination() (
   echo "backup-db: recorded success in $RECORD_FILE"
   # Both pruning steps run under the backup lock, after a durable success. The pool uses
   # a fresh inventory after retention. A failed prune cannot replace the success record.
+  if [[ "${BACKUP_SETUP_FIRST:-0}" == 1 ]]; then
+    return 0
+  fi
   if (trap - EXIT; prune_backups); then
     (trap - EXIT; STAGE=prune; verify_destination; prune_pool) \
       || echo 'backup-db: WARN keeping the file pool because remaining backups could not be checked' >&2
@@ -1723,7 +1758,8 @@ if [[ "$COPIED_SCHOOL" == 1 && "$ANY_ERROR" == 0 && "$SUCCESS_COUNT" -gt 0 ]]; t
 fi
 # After our own records and receipt, and before the USB drive is unmounted. ANY_ERROR stays as it was.
 # Not for the backup restore-db.sh takes before an undo: a restore of ours never touches navigator/.
-if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 && "$LABEL" != premigrate-prerestore-undo-* ]]; then
+if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 && "${BACKUP_SETUP_FIRST:-0}" == 0 &&
+  "$LABEL" != premigrate-prerestore-undo-* ]]; then
   copy_navigator_everywhere
 fi
 if [[ "$BROWSER" == 1 && "$ANY_ERROR" == 0 ]]; then

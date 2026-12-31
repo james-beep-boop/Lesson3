@@ -106,6 +106,19 @@ describe('browser backup setup requests', () => {
     expect(backupJobFrame({ job: 'setup', drive: 'resume', password: 'a b', typed: 'a b' })).toBe(
       'setup resume\na b\na b\n',
     )
+    const move = {
+      job: 'setup',
+      drive,
+      password: words,
+      typed: words,
+      recovery: 'move',
+      signInPassword: 'a different password',
+    } as const
+    expect(parseBackupJob(move)).toEqual(move)
+    expect(backupJobFrame(move)).toBe(`setup ${drive} move\n${words}\n${words}\n`)
+    expect(backupJobFrame({ ...move, recovery: 'reuse' })).toBe(
+      `setup ${drive} reuse\n${words}\n${words}\n`,
+    )
     expect(backupJobFrame({ job: 'set-time', time: '21:30' })).toBe('set-time 21:30\n')
     expect(backupJobFrame({ job: 'usb-list' })).toBe('usb-list\n')
     expect(backupJobFrame({ job: 'sheet-shown' })).toBe('sheet-shown\n')

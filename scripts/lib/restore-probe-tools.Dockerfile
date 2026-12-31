@@ -10,4 +10,4 @@
 FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 # curl, GNU tar, diff, grep and sed, and ssh-keygen are what update.sh and go-back.sh use on a server.
 RUN apk add --no-cache bash coreutils docker-cli docker-cli-compose age rclone procps util-linux \
-  curl diffutils grep openssh-keygen sed tar
+  curl diffutils grep openssh-keygen perl sed tar

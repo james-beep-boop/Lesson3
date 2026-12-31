@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+real_age=0
+if [[ "${1:-}" == --real-age ]]; then
+  command -v age >/dev/null
+  command -v age-keygen >/dev/null
+  real_age=1
+fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'chmod -R u+w -- "$tmp"; rm -rf -- "$tmp"' EXIT
@@ -219,6 +225,7 @@ mkdir -p "$school/scripts/school" "$school/scripts/lib" "$school/scripts/vendor"
   "$school/disk" "$bin" "$media"/{SCHOOLUSB,ROOTFOLDER,FAKEROOT,SATADISK,OTHERUSB/lesson3-backups,FULLUSB}
 cp "$here/school/backup-job.sh" "$school/scripts/school/"
 cp "$here/lib.sh" "$here/setup-school-backups.sh" "$school/scripts/"
+cp "$here/backup-db.sh" "$school/scripts/backup-db-real.sh"
 cp "$here/lib/"backup-{common,password,destinations,offsite}.sh "$school/scripts/lib/"
 cp "$here/vendor/eff_large_wordlist.txt" "$school/scripts/vendor/"
 installation=12345678-1234-4123-8123-123456789abc
@@ -273,6 +280,10 @@ echo "${out[*]}"
 STUB
 cat >"$bin/lsblk" <<'STUB'
 #!/usr/bin/env bash
+case "$*" in
+  *UUID*) printf '12345678-1234-1234-1234-123456789abc\n'; exit ;;
+  *KNAME,TYPE,TRAN*) printf 'sdb disk usb\n'; exit ;;
+esac
 case "${*: -1}" in /dev/sdc1) printf 'part \ndisk sata\n' ;; *) printf 'part \ndisk usb\n' ;; esac
 STUB
 # Free space: the FULLUSB drive is nearly full; everything else has room.
@@ -295,6 +306,12 @@ for arg; do
     exit 1
   fi
 done
+if [[ -n "${TEST_CUT:-}" && "${!#}" == $TEST_CUT ]]; then
+  PATH=/usr/bin:/bin ln "$@"
+  touch "$TEST_CUT_REACHED"
+  kill -KILL "$PPID"
+  exit 1
+fi
 PATH=/usr/bin:/bin exec ln "$@"
 STUB
 # A lock error that is not another job holding the lock (such as ENOLCK), on the descriptor a test names.
@@ -337,8 +354,12 @@ esac
 STUB
 cat >"$bin/rclone" <<'STUB'
 #!/usr/bin/env bash
-# No backup place has a file pool yet.
-[[ "$1" == lsf ]]
+set -eu
+case "$1" in
+  lsf) if [[ -f "$2/files/.recipients" ]]; then printf 'files/.recipients\n'; fi ;;
+  cat) cat "$2" ;;
+  *) exit 99 ;;
+esac
 STUB
 # A stand-in for age that keeps the same terminal prompts. The "locked" key stores a hash of the
 # password, never the password. Every process holding the password must keep it out of /proc.
@@ -354,6 +375,12 @@ ask() {
   printf '%s' "$answer" | sha256sum | cut -c1-64
 }
 case "$*" in
+  '-r '*)
+    # Like the decrypt stub below, only used for synthetic encrypted fixtures when age is stubbed.
+    output="${!#}"
+    while [[ "$1" == -r ]]; do recipient="$2"; shift 2; done
+    [[ "$1" == -o ]]
+    { printf '%s\n' "$recipient"; base64 -w0; } >"$output" ;;
   '-d -i '*' -o '*)
     # A copy names the public key it is for, then holds the bytes. "damaged" stops part of the way through.
     body="$(sed -n '2p' "$3" | base64 -d)"
@@ -390,13 +417,22 @@ STUB
 cat >"$school/scripts/backup-db.sh" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+if [[ "${1:-}" == --move-old ]]; then
+  exec "$BASH" "$BACKUP_REPO_DIR/scripts/backup-db-real.sh" "$@"
+fi
 [[ "$#" == 0 ]]
 echo backup >>"$TEST_CALLS"
 [[ "${TEST_BACKUP_FAIL:-0}" == 0 ]] || exit 1
 name="lesson3-$(date -u +%Y%m%dT%H%M%S%NZ).dump.age"
 record() {
   mkdir -p "$BACKUP_REPO_DIR/out/ops/backup/$1" "$2/daily"
-  printf archive >"$2/daily/$name"
+  if [[ "${TEST_RESTORED_BACKUP:-0}" == 1 ]]; then
+    source "$BACKUP_REPO_DIR/scripts/lib.sh"
+    printf 'backup after restore' | age -r "$(env_get BACKUP_AGE_RECIPIENT)" \
+      -r "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" -o "$2/daily/$name"
+  else
+    printf archive >"$2/daily/$name"
+  fi
   printf '{\n  "version": 2,\n  "lastSuccess": {"seq": 1, "filename": "%s", "destination": "%s"},\n  "lastAttempt": {"seq": 1}\n}\n' \
     "$name" "$2" >"$BACKUP_REPO_DIR/out/ops/backup/$1/daily.json"
 }
@@ -526,6 +562,14 @@ expect [ ! -e "$key" ] && expect grep -qxF 'BACKUP_RCLONE_REMOTE=' "$school/.env
 expect [ "$(grep -c '^BACKUP_RCLONE_REMOTE=' "$school/.env")" == 1 ]
 status_is new
 expect lacks '^chosen'
+
+# A restored database keeps the installation ID, but the new server has no school key.
+mkdir -p "$usb_folder/files"
+printf '%s\n' "$installation" >"$usb_folder/.lesson3-installation"
+printf '\n%s\n' "$ares" >"$usb_folder/files/.recipients"
+job usb-key-missing 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
+expect [ ! -e "$school/disk/.school-recovery-key.age.staged" ]
+rm -r -- "$usb_folder"
 
 # A power cut stand-in: the first backup fails after the key is saved.
 TEST_BACKUP_FAIL=1 job backup-failed 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
@@ -700,5 +744,225 @@ no_password "$password"
 printf 'other work' >"$tmp/unlocked/$copy"
 if unlock "$password" "$copy"; then printf 'An existing file was replaced.\n' >&2; exit 1; fi
 expect [ "$(cat "$tmp/unlocked/$copy")" == 'other work' ]
+
+# Restored database with the school's original drive. CI repeats these cases with real age.
+# The database, mount table and schedule are disposable stubs; --move-old is the real script.
+if [[ "$real_age" == 1 ]]; then
+  rm -- "$bin/age" "$bin/age-keygen"
+fi
+export PATH="$bin:$PATH" TEST_RESTORED_BACKUP=1 BACKUP_NAVIGATOR_TEST_SYS="$tmp/sys"
+export TEST_CUT_REACHED="$tmp/cut-reached"
+mkdir -p "$BACKUP_NAVIGATOR_TEST_SYS/class/block/sdb"
+# shellcheck source=scripts/lib/backup-password.sh
+source "$here/lib/backup-password.sh"
+# shellcheck source=scripts/lib/backup-common.sh
+source "$here/lib/backup-common.sh"
+old_password='the previous school password'
+new_password='the new school backup password'
+other_password='a password from a different sheet'
+make_locked_key() {
+  local PASSWORD="$1" AGE_OUTPUT
+  with_backup_password bash -o pipefail -c 'age-keygen 2>/dev/null | age -p -a'
+  printf '%s\n' "-----BEGIN AGE ENCRYPTED FILE-----${AGE_OUTPUT#*-----BEGIN AGE ENCRYPTED FILE-----}" |
+    tr -d '\r' | sed -n '1,/^-----END AGE ENCRYPTED FILE-----$/p' >"$2"
+}
+locked_recipient() {
+  local PASSWORD="$1" AGE_OUTPUT
+  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$2"
+  printf '%s' "$AGE_OUTPUT" | grep -oE 'age1[0-9a-z]{40,}' | tail -n 1
+}
+opens() {
+  local PASSWORD="$1" AGE_OUTPUT
+  rm -f -- "$tmp/opened"
+  with_backup_password age -d -i "$2" -o "$tmp/opened" "$3" || return
+  [[ "$(cat "$tmp/opened")" == "$4" ]]
+}
+ares="$(age-keygen 2>/dev/null | age-keygen -y)"
+make_locked_key "$old_password" "$tmp/original-key"
+make_locked_key "$other_password" "$tmp/legacy-key"
+old_recipient="$(locked_recipient "$old_password" "$tmp/original-key")"
+legacy_recipient="$(locked_recipient "$other_password" "$tmp/legacy-key")"
+original="$tmp/original-usb"
+old_backup=daily/lesson3-20261212T003000Z.dump.age
+mkdir -p "$original"/{daily,files,navigator}
+: >"$original/.lesson3-backup-volume"
+printf '%s\n' "$installation" >"$original/.lesson3-installation"
+pool_recipient_stamp "$ares" "$old_recipient" >"$original/files/.recipients"
+cp -- "$tmp/original-key" "$original/school-recovery-key.age"
+printf 'backup before restore' | age -r "$ares" -r "$old_recipient" -o "$original/$old_backup"
+printf 'supporting file' | age -r "$ares" -r "$old_recipient" -o "$original/files/fixture.age"
+printf 'old notes' >"$original/navigator/notes"
+printf 'hidden evidence' >"$original/.hidden"
+printf 'other file' >"$original/a file with a space"
+
+test_folder="${usb_folder%/*}"
+normal_stage="$school/disk/.school-recovery-key.age.staged"
+replacement_stage="$school/disk/.school-recovery-key.age.replacement"
+restored() {
+  # This deletes only the throwaway fixture. A real setup never clears a backup place.
+  rm -rf -- "$state" "$receipt" "$school/disk" "$school/out/ops/backup" "$test_folder"/lesson3-backups*
+  mkdir -p "$school/disk"
+  cp -a -- "$original" "$usb_folder"
+  cat >"$school/.env" <<ENV
+BACKUP_BROWSER_CONTROL=1
+BACKUP_DISK_DIR=$school/disk
+BACKUP_RCLONE_REMOTE=
+BACKUP_AGE_RECIPIENT=$ares
+BACKUP_AGE_RECIPIENT_SCHOOL=
+ENV
+}
+v132_state() {
+  mkdir -p "$state"
+  printf '%s\n' "$installation" >"$state/installation-id"
+  printf '%s\n' "$school/disk" >"$state/disk-dir"
+  printf '%s\n' "$usb_folder" >"$state/external-dir"
+  printf '\n' >"$state/original-remote"
+  printf 'done\n' >"$state/destinations"
+  printf 'BACKUP_RCLONE_REMOTE=%s\n' "$usb_folder" >>"$school/.env"
+  printf 'BACKUP_AGE_RECIPIENT_SCHOOL=%s\n' "$old_recipient" >>"$school/.env"
+  printf '%s\n' "$old_recipient" >"$state/previous-recipient"
+  cp -- "$tmp/legacy-key" "$normal_stage"
+}
+setup_job() { # result, drive, password [, earlier-key choice]
+  local header="$2"
+  if [[ -n "${4:-}" ]]; then header+=" $4"; fi
+  job "$1" 'setup %s\n%s\n%s\n' "$header" "$3" "$3"
+}
+compare_files() {
+  local rel
+  while IFS= read -r -d '' rel; do
+    cmp -- "$original/${rel#./}" "$1/${rel#./}" || return
+  done < <(cd "$original" && find . -type f -print0)
+}
+both_open() {
+  local place="$1" chosen_password="$2" old_place="$3" newest
+  newest="$(sed -n 's/^  "lastSuccess": {.*"filename": "\([^"]*\)".*/\1/p' "$school/out/ops/backup/usb/daily.json")"
+  expect [ -n "$newest" ]
+  expect opens "$old_password" "$old_place/school-recovery-key.age" "$old_place/$old_backup" 'backup before restore'
+  expect opens "$chosen_password" "$place/school-recovery-key.age" "$place/daily/$newest" 'backup after restore'
+  expect compare_files "$old_place"
+}
+archive_is_complete() {
+  local -a archives=("$test_folder"/lesson3-backups-old-*)
+  expect [ "${#archives[@]}" == 1 ]
+  [[ -d "${archives[0]}" ]]
+  expect [ ! -e "$usb_folder/$old_backup" ]
+  expect [ ! -e "$usb_folder/.lesson3-setup-moving" ]
+  both_open "$usb_folder" "$new_password" "${archives[0]}"
+}
+
+restored
+setup_job usb-earlier-key "$usb_id" "$new_password"
+expect [ ! -e "$normal_stage" ] && expect [ ! -e "$key" ]
+cp -- "$school/.env" "$tmp/before.env"
+setup_job wrong-password "$usb_id" "$other_password" reuse
+expect cmp "$tmp/before.env" "$school/.env"
+expect diff -r -- "$original" "$usb_folder"
+expect [ ! -e "$replacement_stage" ] && expect [ ! -e "$key" ]
+setup_job set-up "$usb_id" "$old_password" reuse
+expect cmp "$key" "$original/school-recovery-key.age"
+both_open "$usb_folder" "$old_password" "$usb_folder"
+no_password "$old_password"
+
+restored
+v132_state
+setup_job usb-earlier-key resume "$other_password"
+setup_job set-up resume "$old_password" reuse
+expect cmp "$tmp/legacy-key" "$normal_stage"
+both_open "$usb_folder" "$old_password" "$usb_folder"
+
+restored
+v132_state
+setup_job usb-earlier-key resume "$other_password"
+setup_job set-up resume "$new_password" move
+expect cmp "$tmp/legacy-key" "$normal_stage"
+archive_is_complete
+no_password "$new_password"
+
+restored
+v132_state
+mv -- "$usb_folder" "$test_folder/kept-by-hand"
+setup_job set-up resume "$other_password"
+expect compare_files "$test_folder/kept-by-hand"
+expect cmp "$tmp/legacy-key" "$key"
+
+restored
+printf '%s\n' "$other_installation" >"$usb_folder/.lesson3-installation"
+setup_job drive-in-use "$usb_id" "$old_password" reuse
+setup_job drive-in-use "$usb_id" "$new_password" move
+expect [ ! -e "$normal_stage" ] && expect [ ! -e "$replacement_stage" ]
+expect [ "$(cat "$usb_folder/.lesson3-installation")" == "$other_installation" ]
+
+restored
+rm -- "$usb_folder/school-recovery-key.age"
+printf '\n%s\n' "$legacy_recipient" >"$usb_folder/files/.recipients"
+setup_job usb-no-recovery-key "$usb_id" "$new_password"
+setup_job usb-no-recovery-key "$usb_id" "$new_password" move
+expect [ ! -e "$normal_stage" ] && expect [ ! -e "$replacement_stage" ]
+
+restored
+mkdir -p "$school/disk/files"
+cp -- "$original/.lesson3-installation" "$school/disk/"
+cp -- "$original/files/.recipients" "$school/disk/files/"
+setup_job disk-keys-conflict none "$new_password"
+printf '\n%s\n' "$ares" >"$school/disk/files/.recipients"
+setup_job disk-keys-conflict none "$new_password"
+expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ]
+
+restored
+pool_recipient_stamp "$ares" "$legacy_recipient" >"$usb_folder/files/.recipients"
+setup_job earlier-key-mismatch "$usb_id" "$old_password" reuse
+expect [ ! -e "$key" ] && expect [ ! -e "$replacement_stage" ]
+
+restored
+printf 'BACKUP_AGE_RECIPIENT=%s\n' "$legacy_recipient" >>"$school/.env"
+setup_job usb-ares-key-changed "$usb_id" "$old_password" reuse
+setup_job set-up "$usb_id" "$new_password" move
+archive_is_complete
+
+# Kill the real command immediately after publishing the named file. A retry starts a new job
+# process, reads the durable state and must keep the same locked key and (for a move) dated folder.
+for command in mv perl; do
+  cat >"$bin/$command" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+command="${0##*/}"
+PATH=/usr/bin:/bin "$command" "$@"
+if [[ -n "${TEST_CUT:-}" && "${!#}" == $TEST_CUT ]]; then
+  touch "$TEST_CUT_REACHED"
+  kill -KILL "$PPID"
+fi
+STUB
+  chmod +x "$bin/$command"
+done
+cut_setup() {
+  local target="$1" choice="$2" secret="$3"
+  rm -f -- "$TEST_CUT_REACHED"
+  if TEST_CUT="$target" "$BASH" "$school/scripts/school/backup-job.sh" \
+    < <(printf 'setup %s %s\n%s\n%s\n' "$usb_id" "$choice" "$secret" "$secret") \
+    >"$tmp/output" 2>"$tmp/log"; then
+    echo "Setup unexpectedly survived the cut at $target" >&2
+    exit 1
+  fi
+  if [[ ! -e "$TEST_CUT_REACHED" ]]; then
+    echo "Setup never reached $target" >&2
+    cat "$tmp/output" "$tmp/log" >&2
+    exit 1
+  fi
+  status_is resume
+  setup_job set-up resume "$secret"
+}
+for step in "$replacement_stage" "$key" "$state/key" "$state/recipient" "$state/backup" "$state/drill" "$receipt"; do
+  restored
+  cut_setup "$step" reuse "$old_password"
+  both_open "$usb_folder" "$old_password" "$usb_folder"
+done
+for step in "$state/move-usb" "$replacement_stage" '*/.lesson3-setup-moving' '*/.lesson3-setup-move-*' \
+  '*/a file with a space' '*/lesson3-backups-old-*/.lesson3-installation' "$state/usb-moved" \
+  "$key" "$state/key" "$state/recipient" "$state/backup" "$state/drill" "$receipt"; do
+  restored
+  cut_setup "$step" move "$new_password"
+  archive_is_complete
+done
 
 printf 'Backup jobs shell checks passed.\n'

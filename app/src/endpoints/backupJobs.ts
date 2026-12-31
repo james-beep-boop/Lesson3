@@ -96,6 +96,12 @@ async function readJob(req: PayloadRequest) {
     // The host checks the date against the archive's UTC filename.
     return { ...request, typed: utcDate }
   }
+  if (request.job === 'setup' && request.recovery === 'move') {
+    const { signInPassword, ...setup } = request
+    if (!signInPassword) throw new APIError('Enter your sign-in password to move old backups.', 400)
+    await reauthenticate(req, signInPassword)
+    return setup
+  }
   return request
 }
 

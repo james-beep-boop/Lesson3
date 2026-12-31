@@ -88,10 +88,12 @@ case "$request" in
   'setup '*$'\n'*$'\n'*$'\n')
     # A drive id from usb-list, "none" or "resume"; then the password and the copy typed back.
     job=setup
-    choice="${request%%$'\n'*}"; choice="${choice#setup }"
+    header="${request%%$'\n'*}"
+    [[ "$header" =~ ^setup\ (none|resume|[0-9a-f]{16})(\ (reuse|move))?$ ]] || fail refused
+    choice="${BASH_REMATCH[1]}"; recovery="${BASH_REMATCH[3]}"
     PASSWORD="${request#*$'\n'}"; CONFIRM="${PASSWORD#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
     PASSWORD="${PASSWORD%%$'\n'*}"
-    if ! { [[ "$choice" =~ ^(none|resume|[0-9a-f]{16})$ ]] && secret_ok "$PASSWORD" && secret_ok "$CONFIRM"; }; then
+    if ! { secret_ok "$PASSWORD" && secret_ok "$CONFIRM"; }; then
       fail refused
     fi
     ;;
@@ -253,7 +255,7 @@ case "$job" in
     fi
     exec 3>&1 1>&2
     # printf is a builtin: the password goes through a pipe, never argv or the environment.
-    exec "${setup_script[@]}" --browser "$folder" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
+    exec "${setup_script[@]}" --browser "$folder" "$recovery" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
 esac
 
 # The same lock used by backup-db.sh protects the list and the selected backup from retention.

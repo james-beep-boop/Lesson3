@@ -2905,6 +2905,20 @@ for receipt in missing different-recipient; do
   done
 done
 
+# An interrupted setup move still has this school's installation marker. Normal backups
+# must leave the USB files alone whether the cut came before or after the marker moved.
+for marker in present moved; do
+  prepare_move; usb_place
+  printf '%s\n' "$THIS_ID" >"$USB/.lesson3-installation"
+  printf '%064d\n' 0 >"$USB/.lesson3-setup-moving"
+  if [[ "$marker" == moved ]]; then rm -- "$USB/.lesson3-installation"; fi
+  before_usb="$(tree "$USB")"
+  MOVE_SCHOOL='' run_backup_db
+  check "setup move: a normal backup leaves the USB alone with marker $marker" 'expected the setup refusal and no changes' \
+    "$([[ $EXIT != 0 && "$(last_reason usb)" == *'Backup setup is moving the earlier backups aside'* &&
+      "$(tree "$USB")" == "$before_usb" ]] && echo 0 || echo 1)"
+done
+
 # This interruption needs no school key, so it runs without Docker as well as in backup_store.
 prepare_move
 : >"$USB/.lesson3-backup-volume"

@@ -30,6 +30,22 @@ export const backupResultText: Record<BackupJobResult, string> = {
   'time-failed': 'The backup time could not be saved.',
   'drive-in-use': 'This USB drive holds the backups of another server.',
   'drive-full': 'This USB drive is nearly full.',
+  'usb-earlier-key': 'The backups on this USB drive use this school’s earlier recovery key.',
+  'usb-key-missing':
+    'The backups on this USB drive use earlier keys. The locked school key is missing or unreadable.',
+  'usb-no-recovery-key':
+    'The locked school key is missing or unreadable. The server could not match ARES’s key to these USB backups. Contact ARES at MarkK@AresEducation.org.',
+  'usb-keys-unverified': 'The server could not check which recovery keys these USB backups use.',
+  'usb-ares-key-changed': 'The backups on this USB drive use a different ARES recovery key.',
+  'usb-keys-conflict':
+    'The recovery keys or installation marker on the USB drive do not match this setup. Ask your technician to check.',
+  'disk-keys-conflict':
+    'The backups on this server’s disk use other recovery keys, or have no installation marker. Ask your technician to check.',
+  'remote-keys-conflict':
+    'The online backup folder uses other recovery keys. Ask your technician to check.',
+  'earlier-key-mismatch': 'The key that opened does not match the keys used for the USB backups.',
+  'usb-move-failed':
+    'The old backups could not be moved aside. Ask your technician to check, then open setup and press Carry on.',
 }
 
 /** The results that say a job a person asked for is finished; the rest are steps on the way or failures. */

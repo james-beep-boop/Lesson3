@@ -850,7 +850,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
 PLAN_SAVED_CHANGES_MIGRATION='20261226_213021_plan_saved_changes'
-LATEST_MIGRATION='20261227_145626_curation_approval'
+CURATION_APPROVAL_MIGRATION='20261227_145626_curation_approval'
+LATEST_MIGRATION='20261230_130000_backup_setup_recovery_choices'
 SAVED_VERSION_CHANGES_MIGRATION='20261226_163702_saved_version_changes'
 DECK_HANDOUT_DRAWINGS_MIGRATION='20261226_053025_deck_handout_drawings'
 DECK_SLIDE_FIELDS_MIGRATION='20261225_224829_deck_slide_fields'
@@ -917,7 +918,8 @@ PENDING_MIGRATIONS=(
   "$FEEDBACK_NOTES_MIGRATION" "$DECK_DOCUMENT_IDS_MIGRATION"
   "$SUPPORTING_DOCUMENT_IDS_MIGRATION" "$DISCUSSION_AUTHOR_MIGRATION"
   "$FORUM_POST_USAGE_KEYS_MIGRATION" "$DECK_SLIDE_FIELDS_MIGRATION"
-  "$DECK_HANDOUT_DRAWINGS_MIGRATION" "$SAVED_VERSION_CHANGES_MIGRATION" "$PLAN_SAVED_CHANGES_MIGRATION" "$LATEST_MIGRATION"
+  "$DECK_HANDOUT_DRAWINGS_MIGRATION" "$SAVED_VERSION_CHANGES_MIGRATION" "$PLAN_SAVED_CHANGES_MIGRATION"
+  "$CURATION_APPROVAL_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -928,7 +930,23 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE lesson_bundle_versions DROP COLUMN curation_approved_at,
+ONE_MIGRATION_BEHIND="ALTER TABLE backup_jobs ALTER COLUMN result TYPE text;
+    UPDATE backup_jobs SET result = 'setup-failed' WHERE result IN (
+      'usb-earlier-key', 'usb-key-missing', 'usb-no-recovery-key', 'usb-keys-unverified', 'usb-ares-key-changed',
+      'usb-keys-conflict', 'disk-keys-conflict', 'remote-keys-conflict', 'earlier-key-mismatch',
+      'usb-move-failed'
+    );
+    DROP TYPE enum_backup_jobs_result;
+    CREATE TYPE enum_backup_jobs_result AS ENUM (
+      'incomplete', 'disk', 'usb', 'listed', 'list-partial', 'checked',
+      'refused', 'busy', 'backup-failed', 'list-failed', 'check-failed', 'key-missing',
+      'unavailable', 'setup-ready', 'recipient-missing', 'usb-listed', 'usb-list-failed', 'set-up',
+      'mismatch', 'wrong-password', 'drive-missing', 'drive-read-only', 'root-needed', 'setup-failed',
+      'time-set', 'time-failed', 'drive-in-use', 'drive-full'
+    );
+    ALTER TABLE backup_jobs ALTER COLUMN result TYPE enum_backup_jobs_result
+      USING result::enum_backup_jobs_result;
+ALTER TABLE lesson_bundle_versions DROP COLUMN curation_approved_at,
   DROP COLUMN curation_approved_by_id, DROP COLUMN curation_decision;
 ALTER TABLE deck_versions DROP COLUMN curation_approved_at,
   DROP COLUMN curation_approved_by_id, DROP COLUMN curation_decision;
@@ -1627,6 +1645,10 @@ cp "$ROOT/app/tests/fixtures/restore-browser-stack.mjs" "$SANDBOX/"
 T_ENV="--network ${PROJECT}_default" T node restore-browser-stack.mjs "$B1" || die "browser restore probe failed"
 T rm -f "$SANDBOX/disk-backups/school-recovery-key.age"
 seed "Probe plan B (after the browser restore)" || die "could not seed plan B again"
+
+say "backup setup on a restored server: real age and both ways to keep the earlier backups"
+cp "$ROOT/scripts/test-backup-jobs.sh" "$SANDBOX/scripts/"
+T bash scripts/test-backup-jobs.sh --real-age || die "restored-server backup setup checks failed"
 
 say "school setup: real USB mount, age password prompts, power cuts and independent recovery"
 mv "$SANDBOX/disk-backups" "$SANDBOX/disk-before-school-key"

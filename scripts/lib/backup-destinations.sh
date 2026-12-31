@@ -48,7 +48,27 @@ verify_mount() {
   [[ "$current" == "$MOUNT_INFO" ]] || die "local backup destination's mounted filesystem changed during backup"
 }
 
+# A restored school's move keeps its matching installation marker until all old files have moved.
+check_setup_move() {
+  local guard="$WRITE_ROOT/.lesson3-setup-moving"
+  if [[ "$KIND" != remote && ( -e "$guard" || -L "$guard" ) ]]; then
+    [[ -n "${SETUP_MOVE_CODE:-}" && -f "$guard" && ! -L "$guard" ]] &&
+      printf '%s\n' "$SETUP_MOVE_CODE" | cmp -s - "$guard" \
+      || die 'Backup setup is moving the earlier backups aside. Open backup setup and carry on.'
+  fi
+}
+
+usb_volume_id() {
+  local device id
+  device="$(findmnt -T "$1" -rn --nofsroot -o SOURCE)" || return 1
+  [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]] || return 1
+  id="$(lsblk -dnro UUID -- "$device" 2>/dev/null | head -n1)" || return 1
+  [[ "$id" =~ ^[[:xdigit:]-]{8,64}$ ]] || return 1
+  printf '%s' "${id,,}"
+}
+
 check_marker() {
+  check_setup_move
   local marker="$WRITE_ROOT/.lesson3-installation" stored current detail shown setting=BACKUP_RCLONE_REMOTE
   [[ "$KIND" != disk ]] || setting=BACKUP_DISK_DIR
   if [[ "$KIND" == remote ]]; then
@@ -88,6 +108,7 @@ check_marker() {
 }
 
 claim_marker() {
+  check_setup_move
   local marker="$WRITE_ROOT/.lesson3-installation" listing temporary
   if [[ "$KIND" == remote ]]; then
     rclone mkdir "$WRITE_ROOT" || die 'cannot open the remote backup destination'

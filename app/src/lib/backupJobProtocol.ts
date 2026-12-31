@@ -45,6 +45,16 @@ export const backupJobResults = [
   'time-failed',
   'drive-in-use',
   'drive-full',
+  'usb-earlier-key',
+  'usb-key-missing',
+  'usb-no-recovery-key',
+  'usb-keys-unverified',
+  'usb-ares-key-changed',
+  'usb-keys-conflict',
+  'disk-keys-conflict',
+  'remote-keys-conflict',
+  'earlier-key-mismatch',
+  'usb-move-failed',
 ] as const
 export type BackupJobResult = (typeof backupJobResults)[number]
 
@@ -53,10 +63,19 @@ export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key' | 
  *  an id back into a folder from its own fresh list; the app never sends a path. `typed` is the
  *  password as the technician typed it back from paper. `sheet` marks the page's own last step: only
  *  the password check before the recovery sheet. */
+export type BackupKeyChoice = 'reuse' | 'move'
+
 export type StandardBackupJobRequest =
   | { job: 'backup-now' | 'list' | 'setup-start' | 'usb-list' | 'sheet-shown' }
   | { job: 'check'; id: string; password: string }
-  | { job: 'setup'; drive: string; password: string; typed: string; sheet?: true }
+  | {
+      job: 'setup'
+      drive: string
+      password: string
+      typed: string
+      sheet?: true
+      recovery?: BackupKeyChoice
+    }
   | { job: 'set-time'; time: string }
 
 export type RestoreJobRequest =
@@ -117,7 +136,10 @@ export type MoveOldJobResult =
   | 'unavailable'
 
 export type BackupJobRequest =
-  StandardBackupJobRequest | RestoreJobRequest | OffsiteJobRequest | { job: 'status' }
+  | (StandardBackupJobRequest & { signInPassword?: string })
+  | RestoreJobRequest
+  | OffsiteJobRequest
+  | { job: 'status' }
 export type RestoreJobResult =
   | 'restore-finished'
   | 'restore-failed'
@@ -201,10 +223,8 @@ const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
 export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (!body || typeof body !== 'object') return null
   const fields = Object.keys(body)
-  const { job, id, password, drive, typed, time, journal, code, sheet } = body as Record<
-    string,
-    unknown
-  >
+  const { job, id, password, drive, typed, time, journal, code, sheet, recovery, signInPassword } =
+    body as Record<string, unknown>
   if (
     (job === 'backup-now' ||
       job === 'list' ||
@@ -252,13 +272,21 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (job === 'resume' && fields.length === 2 && isRestoreId(journal)) return { job, journal }
   if (
     job === 'setup' &&
-    (fields.length === 4 || (fields.length === 5 && sheet === true && drive === 'resume')) &&
     typeof drive === 'string' &&
     /^(?:none|resume|[0-9a-f]{16})$/.test(drive) &&
     isSecret(password) &&
     isSecret(typed)
   ) {
-    return sheet ? { job, drive, password, typed, sheet: true } : { job, drive, password, typed }
+    const setup = { job, drive, password, typed } as const
+    if (fields.length === 4) return setup
+    if (fields.length === 5 && sheet === true && drive === 'resume') {
+      return { ...setup, sheet: true }
+    }
+    if (sheet !== undefined || drive === 'none') return null
+    if (fields.length === 5 && recovery === 'reuse') return { ...setup, recovery }
+    if (fields.length === 6 && recovery === 'move' && isSecret(signInPassword)) {
+      return { ...setup, recovery, signInPassword }
+    }
   }
   if (job === 'set-time' && fields.length === 2 && typeof time === 'string' && isBackupTime(time)) {
     return { job, time }
@@ -279,8 +307,10 @@ export function backupJobFrame(request: HostBackupRequest): string {
       return `undo ${request.journal} ${request.runId} ${request.actorId} ${request.actorHex}\n${request.typed}\n`
     case 'resume':
       return `resume ${request.journal} ${request.runId} ${request.actorId} ${request.actorHex}\n`
-    case 'setup':
-      return `setup ${request.drive}\n${request.password}\n${request.typed}\n`
+    case 'setup': {
+      const choice = request.recovery ? ` ${request.recovery}` : ''
+      return `setup ${request.drive}${choice}\n${request.password}\n${request.typed}\n`
+    }
     case 'set-time':
       return `set-time ${request.time}\n`
     case 'move-old':

@@ -1264,7 +1264,17 @@ export interface BackupJob {
     | 'time-set'
     | 'time-failed'
     | 'drive-in-use'
-    | 'drive-full';
+    | 'drive-full'
+    | 'usb-earlier-key'
+    | 'usb-key-missing'
+    | 'usb-no-recovery-key'
+    | 'usb-keys-unverified'
+    | 'usb-ares-key-changed'
+    | 'usb-keys-conflict'
+    | 'disk-keys-conflict'
+    | 'remote-keys-conflict'
+    | 'earlier-key-mismatch'
+    | 'usb-move-failed';
   updatedAt: string;
   createdAt: string;
 }
