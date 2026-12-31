@@ -3,7 +3,7 @@
  * of `USER_GUIDE.md`. `USER_GUIDE.md` is one read-only mount in the deps container, as for
  * `guideParity.spec.ts`; a missing file fails here.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -20,9 +20,12 @@ vi.mock('next/navigation', () => ({
 }))
 
 import EditLessonPlanGuidePage from '@/app/(frontend)/guide/edit-lesson-plan/page'
+import EditPresentationGuidePage from '@/app/(frontend)/guide/edit-presentation/page'
+import { OTHER_NOTES } from '@/decks/buildMessages'
 import { STEP_PAGES } from '@/components/GuideMenu/stepPages'
 import { STEP_GUIDES } from '@/components/Guide/steps'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
+import { editPresentation } from '@/components/Guide/steps/editPresentation'
 import { pictureFiles, pictureSrc, stepGuidePath } from '@/components/Guide/steps/stepGuide'
 import { withStepGuides } from '@/components/Guide/steps/userGuide'
 
@@ -100,13 +103,15 @@ describe('the USER_GUIDE.md sections', () => {
     }
   })
 
-  it('point every picture link at a real PNG in public/, not only the ones the page makes', () => {
+  it('point every picture link that is in public/ at a real PNG, not only the ones the page makes', () => {
     // A link typed by hand is not checked by the staleness test above, so check each target here.
+    // A missing file is left to the browser check, as for the page's own pictures (see above).
     const targets = [...userGuide.matchAll(/\]\((app\/public\/[^)]+)\)/g)].map((m) => m[1])
     expect(targets.length).toBeGreaterThan(0)
     for (const target of new Set(targets)) {
       // `app/public` is inside `app/`, the folder this spec runs in, so read it from there.
-      expectRealPng(join(process.cwd(), target.replace(/^app\//, '')))
+      const path = join(process.cwd(), target.replace(/^app\//, ''))
+      if (existsSync(path)) expectRealPng(path)
     }
   })
 
@@ -124,12 +129,21 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
     for (const { parts } of guide.steps) expect(parts.length).toBeGreaterThan(0)
   })
 
-  it.each(pictureFiles(guide))('has %s in public/, as a real PNG', (file) => {
-    expectRealPng(join(process.cwd(), 'public', pictureSrc(guide, file)))
+  // A picture that is missing fails the browser check in `guideStepPages.e2e.spec.ts`, and
+  // `guidePictures.e2e.spec.ts` makes it. It must not fail here as well: agentd runs these tests first,
+  // and would never reach those, so the picture would never be made. A picture that is there must be a real PNG.
+  it.each(pictureFiles(guide))('%s is a real PNG, when it is in public/', (file) => {
+    const path = join(process.cwd(), 'public', pictureSrc(guide, file))
+    if (existsSync(path)) expectRealPng(path)
   })
 
   it('never says "Editor"', () => {
     expect(JSON.stringify(guide)).not.toMatch(/\bEditors?\b/)
+  })
+
+  // David, 2026-12-31.
+  it('does not describe asking for a version to be made Official', () => {
+    expect(JSON.stringify(guide)).not.toMatch(/(ask|request|make|mark)[^.]*\bOfficial/i)
   })
 })
 
@@ -190,9 +204,91 @@ describe('/guide/edit-lesson-plan', () => {
     // *Send* stays off until a colleague is chosen in *To*.
     expect(lines(8)).toMatch(/\*Message a colleague\*[^]*\*To\*[^]*\*Send\*/)
   })
+})
 
-  // David, 2026-12-31.
-  it('does not describe asking for a version to be made Official', () => {
-    expect(JSON.stringify(editLessonPlan)).not.toMatch(/(ask|request|make|mark)[^.]*\bOfficial/i)
+describe('/guide/edit-presentation', () => {
+  it('sends a signed-out visitor to sign in, and back here afterwards', async () => {
+    await expect(EditPresentationGuidePage()).rejects.toThrow(
+      'redirect /login?next=%2Fguide%2Fedit-presentation',
+    )
+  })
+
+  it.each(users)('opens for a %s', async (_label, who, canEdit) => {
+    state.user = who
+    const html = renderToStaticMarkup(await EditPresentationGuidePage())
+    expect(html).toContain('<h1 class="title-accent">Edit a presentation</h1>')
+    expect(html.includes('href="/guide?at=find.request-editing"')).toBe(!canEdit)
+  })
+
+  it('shows seven numbered steps, and who can change what under "More detail"', async () => {
+    state.user = users[1][1]
+    const html = renderToStaticMarkup(await EditPresentationGuidePage())
+    expect([...html.matchAll(/<h2>(\d+)\. /g)].map((m) => Number(m[1]))).toEqual([
+      1, 2, 3, 4, 5, 6, 7,
+    ])
+    // The marks are drawn, never shown.
+    expect(html).not.toMatch(/[*`]/)
+    const table = html.match(/<details><summary>More detail<\/summary>(?:(?!<\/details>).)*<table/)
+    expect(table).not.toBeNull()
+    const rows = [...html.matchAll(/<tr>(<td>.*?)<\/tr>/g)].map((m) =>
+      [...m[1].matchAll(/<td>(.*?)<\/td>/g)].map((cell) => cell[1]),
+    )
+    expect(rows).toEqual([
+      ['Words on each slide and its speaker notes', 'Yes', 'Yes'],
+      ['Answer notes (such as LOOK FOR), the summary answers and minutes', 'No', 'Yes'],
+      ['A check’s question, options and correct answer', 'No', 'No, fixed by ARES'],
+      ['Slide order, pictures and links', 'No', 'No, fixed by ARES'],
+    ])
+    expect(userGuide).toContain('| Slide order, pictures and links | No | No, fixed by ARES |')
+  })
+
+  it('has a phone picture for picking a slide', () => {
+    expect(editPresentation.steps[1].parts.map(({ title }) => title)).toEqual([
+      'On a computer',
+      'On a phone',
+    ])
+  })
+
+  it('says what a draft leaves out, what stops a save, and where the download is', () => {
+    const [draft] = editPresentation.steps[4].parts
+    // The fields only an administrator can change (`adminFields`): a draft keeps none of them.
+    expect(draft.do.join('\n')).toContain(
+      'Changes to answer notes, summary answers and minutes are lost.',
+    )
+    // `newBuilderErrors`: a save is refused only for what the edit adds; the rest stops the download.
+    expect(editPresentation.steps[3].more!.join('\n')).toMatch(
+      /if your changes add text[^]*already did not fit[^]*can still save[^]*nobody can download/,
+    )
+    // `PresentationMenu` leaves out *Your favourite* when the menu already shows the starred version.
+    expect(editPresentation.steps[6].parts[0].do.join('\n')).toMatch(
+      /\*Your favourite\*[^]*no \*Your favourite\*[^]*\*PPTX\*[^]*\*DOWNLOAD\*/,
+    )
+  })
+
+  it('tells what must be fixed on the real slide from what is only worth checking', () => {
+    const { parts, more } = editPresentation.steps[3]
+    const [{ do: lines, worked }] = parts
+    expect(lines.find((line) => line.includes('*Fix these before saving*'))).toMatch(/shorter/)
+    expect(lines.find((line) => line.includes('*Worth checking*'))).toMatch(
+      /do not stop you from saving/,
+    )
+    // `BuilderMessages`: *Everything fits* never shows beside a note, so it cannot be the only sign.
+    expect(worked).toMatch(/does not say \*Fix these before saving\*[^]*If there are no notes/)
+    expect(more!.join('\n')).toContain(`*${OTHER_NOTES}*`)
+    // The editor shows these words.
+    const editor = readFileSync('src/components/DeckEditor/index.tsx', 'utf8')
+    for (const words of [
+      'Fix these before saving',
+      'Worth checking',
+      'Everything fits. Nothing to fix.',
+    ]) {
+      expect(editor).toContain(words)
+    }
+  })
+
+  it('sends a teacher to the star of their own version, not the one in the lesson’s menu', () => {
+    // The star in the Presentation menu is for the version the menu shows, usually the Official one.
+    const [part] = editPresentation.steps[5].parts
+    expect(part.do.join('\n')).toMatch(/your new version is on the page[^]*\*Your saved versions\*/)
   })
 })

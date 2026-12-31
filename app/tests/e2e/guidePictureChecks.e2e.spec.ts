@@ -3,12 +3,13 @@
  * control is missing, invisible or outside the area, or when an arrow does not fit on the screen. The
  * Guide's real pictures are taken in `guidePictures.e2e.spec.ts`.
  */
-import { stat } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 import sharp from 'sharp'
 
-import { takeGuidePicture } from '../helpers/guidePictures'
+import { takeCommittedPicture, takeGuidePicture } from '../helpers/guidePictures'
 
 test.use({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 })
 
@@ -43,6 +44,27 @@ test('saves the area at full size, with the arrow drawn and the test tag gone', 
   const at = (y * info.width + x) * info.channels
   expect([...data.subarray(at, at + 3)]).toEqual([0xc8, 0x1e, 0x1e])
   expect((await stat(path)).size).toBeLessThan(100_000)
+})
+
+test('leaves out a control close to the area when the margin is small', async ({
+  page,
+}, testInfo) => {
+  const path = testInfo.outputPath('picture.png')
+  // Blue, 7 px below the area, like the row of buttons under a version's name.
+  await page.addStyleTag({
+    content:
+      '#box::after { content: ""; position: absolute; inset: 127px 0 -40px; background: #00f }',
+  })
+  await takeGuidePicture(page, path, {
+    area: [page.locator('#box')],
+    arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+    testTag: TAG,
+    margin: 4,
+  })
+  const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true })
+  expect([info.width, info.height]).toEqual([408, 128])
+  const lastRow = data.subarray((info.height - 1) * info.width * info.channels)
+  expect([...new Set(lastRow)]).toEqual([255])
 })
 
 for (const from of ['above', 'below', 'left', 'right'] as const) {
@@ -129,3 +151,44 @@ test('refuses a picture when a control is not on the screen', async ({ page }, t
     }),
   ).rejects.toThrow(/what arrow 3 points to/)
 })
+
+const AGENTD = { AGENTD_DATABASE_URL: 'postgres://coder@/lesson3?host=/run/agentd/pg' }
+const CI = { E2E_BASE_URL: 'http://app:3000' }
+for (const { who, env, folder, passesNew } of [
+  { who: 'agentd', env: AGENTD, folder: 'public', passesNew: false },
+  { who: 'CI', env: CI, folder: 'results', passesNew: false },
+  // The command in docs/RELEASING.md, which keeps the pictures only when the spec passes.
+  {
+    who: 'a person who asks for the pictures',
+    env: { ...CI, GUIDE_PICTURES_WRITE: '1' },
+    folder: 'public',
+    passesNew: true,
+  },
+]) {
+  for (const committed of [false, true]) {
+    const passes = committed || passesNew
+    test(`${passes ? 'passes' : 'fails'} for ${who} when the picture was ${committed ? '' : 'not '}committed, and takes it`, async ({
+      page,
+    }, testInfo) => {
+      const src = '/guide/steps/sample/picture.png'
+      const publicFolder = testInfo.outputPath('public')
+      if (committed) {
+        await mkdir(join(publicFolder, 'guide/steps/sample'), { recursive: true })
+        await writeFile(join(publicFolder, src), 'old')
+      }
+      const taking = takeCommittedPicture(
+        page,
+        { src, publicFolder, resultsFolder: testInfo.outputPath('results'), env },
+        {
+          area: [page.locator('#box')],
+          arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+          testTag: TAG,
+        },
+      )
+      if (passes) await taking
+      else await expect(taking).rejects.toThrow(`app/public${src} is missing`)
+      const taken = await readFile(testInfo.outputPath(folder, src))
+      expect((await sharp(taken).metadata()).width).toBe(432)
+    })
+  }
+}

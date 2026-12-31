@@ -8,4 +8,5 @@ import type { User } from '@/payload-types'
  */
 export const STEP_PAGES: { label: string; href: string; visibleTo: (user: User) => boolean }[] = [
   { label: 'Edit a lesson plan', href: '/guide/edit-lesson-plan', visibleTo: () => true },
+  { label: 'Edit a presentation', href: '/guide/edit-presentation', visibleTo: () => true },
 ]

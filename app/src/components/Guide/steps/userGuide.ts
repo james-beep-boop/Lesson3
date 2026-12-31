@@ -23,6 +23,11 @@ function sectionOf(guide: StepGuide): string {
       )
     }
     if (step.more) blocks.push(`More detail:`, step.more.map((line) => `- ${line}`).join('\n'))
+    if (step.table) {
+      const { head, rows } = step.table
+      const lines = [head, head.map(() => '---'), ...rows]
+      blocks.push(lines.map((cells) => `| ${cells.join(' | ')} |`).join('\n'))
+    }
   })
   return blocks.join('\n\n')
 }
