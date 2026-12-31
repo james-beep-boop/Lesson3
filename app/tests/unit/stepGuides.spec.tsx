@@ -88,6 +88,11 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
     for (const { parts } of guide.steps) expect(parts.length).toBeGreaterThan(0)
   })
 
+  it.each(pictureFiles(guide))('has %s in public/, as a PNG', (file) => {
+    const png = readFileSync(join(process.cwd(), 'public', pictureSrc(guide, file)))
+    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
+  })
+
   it('never says "Editor"', () => {
     expect(JSON.stringify(guide)).not.toMatch(/\bEditors?\b/)
   })
