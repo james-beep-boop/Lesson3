@@ -548,8 +548,15 @@ const EDIT_PRESENTATION: typeof EDIT_LESSON_PLAN = {
   'favourite.png': async (page) => {
     const star = await favouriteSlides(page)
     return {
-      area: [page.locator('.lesson-controls__info')],
+      // Not `.lesson-controls__info`, which is as wide as the window. The row of buttons starts just
+      // below the version line, and must stay out of the picture.
+      area: [
+        page.locator('.lesson-controls__heading .title-accent'),
+        star,
+        page.locator('.lesson-controls__official'),
+      ],
       arrows: [{ line: 1, to: star, from: 'right' }],
+      margin: 4,
     }
   },
 

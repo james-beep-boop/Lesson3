@@ -45,6 +45,27 @@ test('saves the area at full size, with the arrow drawn and the test tag gone', 
   expect((await stat(path)).size).toBeLessThan(100_000)
 })
 
+test('leaves out a control close to the area when the margin is small', async ({
+  page,
+}, testInfo) => {
+  const path = testInfo.outputPath('picture.png')
+  // Blue, 7 px below the area, like the row of buttons under a version's name.
+  await page.addStyleTag({
+    content:
+      '#box::after { content: ""; position: absolute; inset: 127px 0 -40px; background: #00f }',
+  })
+  await takeGuidePicture(page, path, {
+    area: [page.locator('#box')],
+    arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+    testTag: TAG,
+    margin: 4,
+  })
+  const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true })
+  expect([info.width, info.height]).toEqual([408, 128])
+  const lastRow = data.subarray((info.height - 1) * info.width * info.channels)
+  expect([...new Set(lastRow)]).toEqual([255])
+})
+
 for (const from of ['above', 'below', 'left', 'right'] as const) {
   test(`makes room for an arrow that stands ${from} the area`, async ({ page }, testInfo) => {
     const path = testInfo.outputPath('picture.png')

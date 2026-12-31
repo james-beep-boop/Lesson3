@@ -49,12 +49,11 @@ function expectInside(inner: Box, outer: Box, what: string) {
 }
 
 /** The smallest box of whole pixels around all of these, with a margin, cut at the window's edge. */
-function around(boxes: Box[], window: { width: number; height: number }): Box {
-  const MARGIN = 16
-  const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - MARGIN))
-  const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - MARGIN))
-  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + MARGIN)
-  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + MARGIN)
+function around(boxes: Box[], window: { width: number; height: number }, margin: number): Box {
+  const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - margin))
+  const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - margin))
+  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + margin)
+  const bottom = Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + margin)
   return {
     x,
     y,
@@ -188,12 +187,15 @@ export async function takeGuidePicture(
     area,
     arrows,
     testTag,
+    margin = 16,
   }: {
     /** What the picture shows: the smallest box around all of these, cut at the window's edge. */
     area: Locator[]
     arrows: GuideArrow[]
     /** Text that must not show: the tag the fixtures put on every name (`MARK`). */
     testTag: string
+    /** The space around it all, in pixels. Smaller where other controls stand close to the area. */
+    margin?: number
   },
 ): Promise<void> {
   await hideTestTag(page, testTag)
@@ -215,8 +217,8 @@ export async function takeGuidePicture(
   const drawn = await page.evaluate(drawArrows, targets)
 
   const window = page.viewportSize()!
-  const areaClip = around(areas, window)
-  const clip = around([...areas, ...drawn], window)
+  const areaClip = around(areas, window, margin)
+  const clip = around([...areas, ...drawn], window, margin)
   drawn.forEach((box, i) => {
     expectInside(box, clip, `arrow ${targets[i].line}`)
     // Against the area alone: a control that moved out of it must not be let in by its own arrow.
@@ -236,7 +238,7 @@ export async function takeGuidePicture(
     ...area.map((locator, i) => ({ locator, box: areas[i], what: 'the area of the picture' })),
   ]
   for (const { locator, box, what } of shown) {
-    await expectShows(page, { picture, clip, locator, part: around([box], window), what })
+    await expectShows(page, { picture, clip, locator, part: around([box], window, margin), what })
   }
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, await sharp(picture).png({ palette: true, effort: 10 }).toBuffer())
