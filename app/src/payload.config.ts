@@ -61,7 +61,11 @@ import { markCountingStarted } from './lib/usageCounts'
 import { isSiteAdmin, staffUser } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
-import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
+import {
+  firstUserBootRefusal,
+  isUndefinedTableError,
+  PayloadBootRefusal,
+} from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { isCopiedServer } from './lib/copiedServer'
 import { positiveIntEnv } from './lib/env'
@@ -409,7 +413,7 @@ export default buildConfig({
       enabled: isPublicLibraryEnabled(),
       serverUrl: process.env.SERVER_URL,
     })
-    if (publicLibraryRefusal) throw new Error(publicLibraryRefusal)
+    if (publicLibraryRefusal) throw new PayloadBootRefusal(publicLibraryRefusal)
     // QUERY_COUNT=1 only (timing runs on throwaway databases): one log line per request with its
     // SQL query count. Off, this returns at once (lib/queryCount.ts).
     watchRequestQueries(payload.logger)
@@ -430,7 +434,7 @@ export default buildConfig({
       userCount,
       allowBootstrap: process.env.ALLOW_FIRST_USER_BOOTSTRAP === '1',
     })
-    if (refusal) throw new Error(refusal)
+    if (refusal) throw new PayloadBootRefusal(refusal)
     // Only in the app's own server: a `payload run` script also comes here, while the app may be
     // running jobs. Next sets NEXT_RUNTIME; scripts do not have it. A failure stops this start, and the
     // next request tries again.

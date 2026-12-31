@@ -20,6 +20,11 @@
  * onInit (boot check); tests/unit/publicPosture.spec.ts pins both.
  */
 
+/** Explicit posture refusals end the background startup attempt. Requests still check onInit. */
+export class PayloadBootRefusal extends Error {
+  override readonly name = 'PayloadBootRefusal'
+}
+
 /** True when the configured base URL commits us to TLS (https). */
 export const isHttpsServerUrl = (serverUrl: string | undefined): boolean =>
   Boolean(serverUrl?.startsWith('https://'))

@@ -43,7 +43,11 @@ export async function register(): Promise<void> {
             // Payload, passing cron to that pending call would only join it without enabling crons.
             await getPayload({ config })
             await getPayload({ config, cron: true })
-          } catch {
+          } catch (error) {
+            // onInit logged this refusal. Leave further checks to requests so the background
+            // runner cannot open a refused public server when another process adds a user.
+            // Match by name because a request can start Payload from another server chunk.
+            if (error instanceof Error && error.name === 'PayloadBootRefusal') return
             // Payload clears a failed initialization. Retry independently of incoming requests.
             console.error('Could not start Payload jobs. Retrying in 5 seconds.')
             setTimeout(() => void startJobs(), 5_000).unref()
