@@ -3,8 +3,9 @@
  * to each control on the live page, then saves the area around them at full size.
  *
  * The picture is the asked-for area, made larger where an arrow needs the space. It fails unless
- * every control is on the screen and inside that area, and every arrow is wholly on the screen, so a moved
- * or missing control stops CI instead of leaving a wrong picture in the Guide.
+ * every control is on the screen and inside that area, every arrow is wholly on the screen, and the
+ * controls really show in the picture, so a moved, missing or invisible control stops CI instead of
+ * leaving a wrong picture in the Guide.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -71,6 +72,62 @@ const hideTestTag = (page: Page, tag: string) =>
       if (node.nodeValue?.includes(text)) node.nodeValue = node.nodeValue.replaceAll(text, '')
     }
   }, tag)
+
+/** The red, green and blue values of one part of the picture, which starts at `clip` on the screen. */
+const pixelsOf = (picture: Buffer, clip: Box, part: Box) =>
+  sharp(picture)
+    .extract({
+      left: part.x - clip.x,
+      top: part.y - clip.y,
+      width: part.width,
+      height: part.height,
+    })
+    .toColourspace('srgb')
+    .removeAlpha()
+    .raw()
+    .toBuffer()
+
+/**
+ * Fails unless the picture shows this control. `toBeVisible` passes for a control that is see-through,
+ * covered, or the colour of its background, so this takes the picture again without the control and
+ * expects a clear difference. (`opacity`, because `visibility` would take the focus out of a field.)
+ */
+async function expectShows(
+  page: Page,
+  {
+    picture,
+    clip,
+    locator,
+    part,
+    what,
+  }: {
+    picture: Buffer
+    clip: Box
+    locator: Locator
+    part: Box
+    what: string
+  },
+) {
+  const style = await locator.getAttribute('style')
+  await locator.evaluate((el) => {
+    const { style } = el as HTMLElement
+    style.setProperty('transition', 'none', 'important')
+    style.setProperty('opacity', '0', 'important')
+  })
+  const without = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' })
+  await locator.evaluate((el, was) => {
+    if (was === null) el.removeAttribute('style')
+    else el.setAttribute('style', was)
+  }, style)
+
+  const [a, b] = await Promise.all([pixelsOf(picture, clip, part), pixelsOf(without, clip, part)])
+  let changed = 0
+  for (let i = 0; i < a.length; i += 3) {
+    if ([0, 1, 2].some((c) => Math.abs(a[i + c] - b[i + c]) > 64)) changed++
+  }
+  // One short word is well over 20 dark pixels.
+  expect(changed, `${what} must show in the picture`).toBeGreaterThan(20)
+}
 
 /** Draws the arrows over the page and returns the box each one fills. Runs in the browser. */
 function drawArrows(arrows: { line: number; from: Side; box: Box }[]): Box[] {
@@ -165,6 +222,17 @@ export async function takeGuidePicture(
   )
 
   const picture = await page.screenshot({ clip, animations: 'disabled', caret: 'hide' })
+  const shown = [
+    ...arrows.map(({ line, to }, i) => ({
+      locator: to,
+      box: targets[i].box,
+      what: `what arrow ${line} points to`,
+    })),
+    ...area.map((locator, i) => ({ locator, box: areas[i], what: 'the area of the picture' })),
+  ]
+  for (const { locator, box, what } of shown) {
+    await expectShows(page, { picture, clip, locator, part: around([box], window), what })
+  }
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, await sharp(picture).png({ palette: true, effort: 10 }).toBuffer())
 }

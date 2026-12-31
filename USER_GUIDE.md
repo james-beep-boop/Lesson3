@@ -304,9 +304,9 @@ This takes you to the page where you can change the words.
 
 1. Open *Lessons*, open the strand and choose the lesson plan.
 2. Choose *Edit*. If you already have a draft of this version, the button says *Continue editing*.
-3. If you have a draft, a box shows what you changed. Choose *Edit my draft*.
+3. If you have a draft, a box shows what you changed. Choose *Edit my draft*. If the box has no such button, follow step 5.
 
-![The buttons on a lesson plan’s page. An arrow points to Edit.](app/public/guide/steps/edit-lesson-plan/open.png)
+[![The buttons on a lesson plan’s page. An arrow points to Edit.](app/public/guide/steps/edit-lesson-plan/open.png)](app/public/guide/steps/edit-lesson-plan/open.png)
 
 **When it worked:** The editing page opens, with *Save as new version* and *Save as draft* at the top. You can use them once you change something.
 
@@ -324,7 +324,7 @@ This is where you correct a mistake or make a lesson clearer.
 3. Press Enter to start a new paragraph.
 4. To make a bullet, start a new line with `- ` (a hyphen and a space).
 
-![The editing page. One arrow points to the number of lesson 1. Another points to the Overview box, which has a paragraph and two bullets.](app/public/guide/steps/edit-lesson-plan/change.png)
+[![The editing page. One arrow points to the number of lesson 1. Another points to the Overview box, which has a paragraph and two bullets.](app/public/guide/steps/edit-lesson-plan/change.png)](app/public/guide/steps/edit-lesson-plan/change.png)
 
 **When it worked:** Your words are in the box, and the note under the title says *Draft saved automatically*.
 
@@ -342,7 +342,7 @@ A preview shows how the lesson plan will look before you save it.
 3. Or choose *Formatted PDF ↗* to see the pages as they will print.
 4. Close the preview tab to go back to your changes.
 
-![The Preview menu, open. Arrows point to Preview, Quick preview and Formatted PDF.](app/public/guide/steps/edit-lesson-plan/preview.png)
+[![The Preview menu, open. Arrows point to Preview, Quick preview and Formatted PDF.](app/public/guide/steps/edit-lesson-plan/preview.png)](app/public/guide/steps/edit-lesson-plan/preview.png)
 
 **When it worked:** The preview opens in a new tab. It includes the changes you have not saved yet.
 
@@ -360,7 +360,7 @@ Save a draft if you want to finish later, or save a new version when you are rea
 2. If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to structure, rubrics and answer keys are lost.
 3. To save only your wording, choose *OK*. To keep the other changes too, choose *Cancel*, then save a new version instead.
 
-![The buttons at the top of the editing page. An arrow points to Save as draft.](app/public/guide/steps/edit-lesson-plan/save-draft.png)
+[![The buttons at the top of the editing page. An arrow points to Save as draft.](app/public/guide/steps/edit-lesson-plan/save-draft.png)](app/public/guide/steps/edit-lesson-plan/save-draft.png)
 
 **When it worked:** Editing closes, and a note says *Your draft is saved until* and a date. Only you can see the draft. It does not make a new version.
 
@@ -372,7 +372,7 @@ Save a draft if you want to finish later, or save a new version when you are rea
 4. Choose *Save as new version* in the box.
 5. Another box may open: *This save affects these documents*. Read the list, then choose *Confirm and save version*. Your version is not saved until you do.
 
-![The box that asks why you changed it. Arrows point to the four reasons, the note and Save as new version.](app/public/guide/steps/edit-lesson-plan/save-version.png)
+[![The box that asks why you changed it. Arrows point to the four reasons, the note and Save as new version.](app/public/guide/steps/edit-lesson-plan/save-version.png)](app/public/guide/steps/edit-lesson-plan/save-version.png)
 
 **When it worked:** Your new version opens with its own number, such as *v1.0.1*. The version you started from has not changed.
 
@@ -388,15 +388,20 @@ You can carry on from where you stopped.
 
 1. Open *Manage*.
 2. Under *Lesson plans*, open *Your drafts*.
-3. Choose *Continue editing* beside your draft.
-4. A box shows what you changed. Choose *Edit my draft*.
+3. Choose *Continue editing* beside your draft. If the button says *Open to copy*, choose that.
+4. A box shows what you changed. Choose *Edit my draft*. If the box has no such button, do lines 5 to 7 instead.
+5. Copy the words you need from the box. Paste them somewhere safe, such as a Word document.
+6. Choose *Discard draft and edit original*, then *Discard draft*. This deletes the draft, so copy your words first.
+7. The editing page opens with the saved plan. Paste your words where you want them.
 
-![Your drafts in Manage. One arrow points to the Your drafts heading. Another points to Continue editing beside a draft.](app/public/guide/steps/edit-lesson-plan/drafts.png)
+[![Your drafts in Manage. One arrow points to the Your drafts heading. Another points to Continue editing beside a draft.](app/public/guide/steps/edit-lesson-plan/drafts.png)](app/public/guide/steps/edit-lesson-plan/drafts.png)
 
-**When it worked:** The editing page opens with your words in it.
+**When it worked:** The editing page is open, with your words in it.
 
 More detail:
 
+- *Open to copy* means that the lesson plan or the app has changed since you saved your draft, so the draft cannot be put back for you. The box may also show changes that someone else made.
+- If you do not want to delete the draft yet, choose *Exit edit mode* in the box. The draft stays in *Your drafts*.
 - You can also open the lesson plan again. While you have a draft of the version on the page, *Edit* says *Continue editing*.
 - *Discard draft and edit original* deletes your draft. It asks you first, because you cannot get the draft back.
 
@@ -409,7 +414,7 @@ This shows exactly which words are different.
 3. Choose the two versions at the top of the page.
 4. Choose a part in the list to go to that change.
 
-![Two versions side by side. Arrows point to the version boxes and to the list of changed parts.](app/public/guide/steps/edit-lesson-plan/compare.png)
+[![Two versions side by side. Arrows point to the version boxes and to the list of changed parts.](app/public/guide/steps/edit-lesson-plan/compare.png)](app/public/guide/steps/edit-lesson-plan/compare.png)
 
 **When it worked:** Words that were taken out are red. Words that were added are green.
 
@@ -427,7 +432,7 @@ A star makes your version quick to find when you teach.
 3. Open *Lessons* and choose *My favourites*.
 4. Choose the plan with your version number, such as *v1.0.1 (pinned)*.
 
-![My favourites on the Lessons page. One arrow points to My favourites. Another points to a lesson plan marked v1.0.1 (pinned).](app/public/guide/steps/edit-lesson-plan/favourite.png)
+[![My favourites on the Lessons page. One arrow points to My favourites. Another points to a lesson plan marked v1.0.1 (pinned).](app/public/guide/steps/edit-lesson-plan/favourite.png)](app/public/guide/steps/edit-lesson-plan/favourite.png)
 
 **When it worked:** Your own version opens, and its star is filled.
 
@@ -447,7 +452,7 @@ Take a copy to class, or let a colleague read it.
 5. In *To*, choose your colleague’s name.
 6. Write your message, then choose *Send*.
 
-![The Share menu, open on a lesson plan’s page. Arrows point to PDF, Share and Message a colleague.](app/public/guide/steps/edit-lesson-plan/share.png)
+[![The Share menu, open on a lesson plan’s page. Arrows point to PDF, Share and Message a colleague.](app/public/guide/steps/edit-lesson-plan/share.png)](app/public/guide/steps/edit-lesson-plan/share.png)
 
 **When it worked:** The PDF opens in a new tab, and the Word copy is in your downloads. After you choose *Send*, the page says *Message sent.* The message has a link to your version.
 

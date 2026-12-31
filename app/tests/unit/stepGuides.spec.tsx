@@ -74,6 +74,16 @@ describe('the USER_GUIDE.md sections', () => {
     expect(withStepGuides(edited, STEP_GUIDES)).toBe(userGuide)
   })
 
+  it.each(STEP_GUIDES)('link every picture of $title to itself, to open it full size', (guide) => {
+    const images = [...userGuide.matchAll(/!\[[^\]]*\]\((app\/public[^)]+)\)/g)].map((m) => m[1])
+    const linked = [...userGuide.matchAll(/\[!\[[^\]]+\]\((app\/public[^)]+)\)\]\(([^)]+)\)/g)]
+    for (const file of pictureFiles(guide)) {
+      const src = `app/public${pictureSrc(guide, file)}`
+      expect(images.filter((image) => image === src)).toHaveLength(1)
+      expect(linked.filter(([, image, target]) => image === src && target === src)).toHaveLength(1)
+    }
+  })
+
   it('name the place when a page has no section yet', () => {
     expect(() => withStepGuides('# Guide', STEP_GUIDES)).toThrow(/START edit-lesson-plan/)
   })
@@ -141,6 +151,11 @@ describe('/guide/edit-lesson-plan', () => {
     // A draft opens on a box that keeps the form locked until this is chosen.
     expect(lines(1)).toContain('*Edit my draft*')
     expect(lines(5)).toContain('*Edit my draft*')
+    // A draft of a plan that has changed since can only be read and copied: no *Edit my draft*.
+    expect(lines(1)).toContain('no such button, follow step 5')
+    expect(lines(5)).toMatch(
+      /\*Open to copy\*[^]*no such button[^]*Copy the words[^]*\*Discard draft and edit original\*[^]*\*Discard draft\*[^]*Paste your words/,
+    )
     // An administrator's draft keeps wording only, and the app asks first.
     expect(lines(4)).toMatch(/administrator[^]*only your wording[^]*answer keys[^]*new version/)
     // A save that affects attached documents asks once more, and saves nothing until it is confirmed.

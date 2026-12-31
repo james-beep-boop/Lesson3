@@ -16,16 +16,32 @@ git rm docs/changes/[0-9]*.md
 ```
 
 In the same PR, refresh the pictures in the step-by-step Guide pages, look at each changed picture, then
-commit it. The script writes sample data, so it runs on its own throwaway stack. ⚑ Keep every
-`-p lesson3-ci-probe`: without it these commands reach the preserved `lesson3` database.
+commit it. The script writes sample data, so it runs on its own throwaway stack, from a temporary copy of
+the last commit with its own new `.env`. This checkout's `.env` is never read: a public `SERVER_URL` in it
+would stop the app on the empty database. ⚑ Keep every `-p lesson3-ci-probe`: without it these commands
+reach the preserved `lesson3` database. Run the whole block from the repo root, with the brackets:
 
 ```bash
-docker build --target e2e -t lesson3-e2e ./app
-LESSON3_HTTP_PORT=3101 docker compose -p lesson3-ci-probe -f docker-compose.yml -f docker-compose.test.yml up -d --build app
-until curl -fsS -o /dev/null http://localhost:3101/; do sleep 5; done
-docker run --rm --network lesson3-ci-probe_default -v "$PWD/app:/app" -v /app/node_modules -w /app --env-file .env \
-  -e E2E_BASE_URL=http://lesson3-e2e:3000 -e GUIDE_PICTURES_WRITE=1 lesson3-e2e npm run test:e2e -- guidePictures.e2e
-docker compose -p lesson3-ci-probe down -v --remove-orphans
+(
+  set -e
+  root=$PWD copy=$(mktemp -d)
+  git archive HEAD | tar -x -C "$copy"
+  cd "$copy"
+  scripts/create-env.sh
+  stack() { docker compose -p lesson3-ci-probe -f docker-compose.yml -f docker-compose.test.yml "$@"; }
+  docker build --target e2e -t lesson3-e2e ./app
+  stack down -v --remove-orphans # an older probe database has another password
+  # Whatever happens next, remove the stack and the copy (Docker's own files in it belong to root).
+  trap 'stack down -v --remove-orphans; docker run --rm -v "$copy:/copy" lesson3-e2e find /copy -mindepth 1 -delete; rmdir "$copy"' EXIT
+  LESSON3_HTTP_PORT=3101 stack up -d --build app
+  # Waits 5 minutes at most.
+  curl -sS -o /dev/null --fail --max-time 5 --retry 60 --retry-delay 5 --retry-max-time 300 --retry-all-errors \
+    http://localhost:3101/ || { stack logs --tail 80 app migrate; exit 1; }
+  docker run --rm --network lesson3-ci-probe_default -v "$copy/app:/app" -v /app/node_modules -w /app --env-file .env \
+    -e E2E_BASE_URL=http://lesson3-e2e:3000 -e GUIDE_PICTURES_WRITE=1 lesson3-e2e \
+    npm run test:e2e -- --reporter=line guidePictures.e2e
+  cp -R app/public/guide/steps/. "$root/app/public/guide/steps/"
+)
 ```
 
 Without Docker, copy them from the release PR's CI run: in its `test-results` files, `guide-pictures/`

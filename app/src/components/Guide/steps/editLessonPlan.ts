@@ -17,7 +17,7 @@ export const editLessonPlan: StepGuide = {
           do: [
             'Open *Lessons*, open the strand and choose the lesson plan.',
             'Choose *Edit*. If you already have a draft of this version, the button says *Continue editing*.',
-            'If you have a draft, a box shows what you changed. Choose *Edit my draft*.',
+            'If you have a draft, a box shows what you changed. Choose *Edit my draft*. If the box has no such button, follow step 5.',
           ],
           picture: {
             file: 'open.png',
@@ -127,17 +127,22 @@ export const editLessonPlan: StepGuide = {
           do: [
             'Open *Manage*.',
             'Under *Lesson plans*, open *Your drafts*.',
-            'Choose *Continue editing* beside your draft.',
-            'A box shows what you changed. Choose *Edit my draft*.',
+            'Choose *Continue editing* beside your draft. If the button says *Open to copy*, choose that.',
+            'A box shows what you changed. Choose *Edit my draft*. If the box has no such button, do lines 5 to 7 instead.',
+            'Copy the words you need from the box. Paste them somewhere safe, such as a Word document.',
+            'Choose *Discard draft and edit original*, then *Discard draft*. This deletes the draft, so copy your words first.',
+            'The editing page opens with the saved plan. Paste your words where you want them.',
           ],
           picture: {
             file: 'drafts.png',
             alt: 'Your drafts in Manage. One arrow points to the Your drafts heading. Another points to Continue editing beside a draft.',
           },
-          worked: 'The editing page opens with your words in it.',
+          worked: 'The editing page is open, with your words in it.',
         },
       ],
       more: [
+        '*Open to copy* means that the lesson plan or the app has changed since you saved your draft, so the draft cannot be put back for you. The box may also show changes that someone else made.',
+        'If you do not want to delete the draft yet, choose *Exit edit mode* in the box. The draft stays in *Your drafts*.',
         'You can also open the lesson plan again. While you have a draft of the version on the page, *Edit* says *Continue editing*.',
         '*Discard draft and edit original* deletes your draft. It asks you first, because you cannot get the draft back.',
       ],

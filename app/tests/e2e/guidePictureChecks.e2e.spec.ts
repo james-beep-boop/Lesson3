@@ -1,7 +1,7 @@
 /**
  * The checks inside `takeGuidePicture` (issue 1449), on a page of their own: a picture is refused when a
- * control is missing or outside the area, or when an arrow does not fit on the screen. The Guide's real
- * pictures are taken in `guidePictures.e2e.spec.ts`.
+ * control is missing, invisible or outside the area, or when an arrow does not fit on the screen. The
+ * Guide's real pictures are taken in `guidePictures.e2e.spec.ts`.
  */
 import { stat } from 'node:fs/promises'
 
@@ -80,6 +80,43 @@ test('refuses a picture when the arrow does not fit on the screen', async ({ pag
       testTag: TAG,
     }),
   ).rejects.toThrow(/^arrow 1 must be inside/)
+})
+
+// Playwright calls each of these controls visible, and its box is inside the area.
+for (const [how, css] of [
+  ['see-through', 'button { opacity: 0 }'],
+  ['nearly see-through', 'button { opacity: 0.05 }'],
+  ['inside something see-through', '#box { opacity: 0 }'],
+  ['cut away', 'button { clip-path: inset(50%) }'],
+  ['the colour of its background', 'button { color: #eee; background: #eee; border: 0 }'],
+  [
+    'covered',
+    'body::after { content: ""; position: fixed; inset: 0; background: #fff; z-index: 9 }',
+  ],
+]) {
+  test(`refuses a picture when the control is ${how}`, async ({ page }, testInfo) => {
+    await page.addStyleTag({ content: css })
+    await expect(
+      takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+        area: [page.locator('#box')],
+        arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+        testTag: TAG,
+      }),
+    ).rejects.toThrow(/what arrow 1 points to must show in the picture/)
+  })
+}
+
+test('refuses a picture when a part of the area without an arrow does not show', async ({
+  page,
+}, testInfo) => {
+  await page.addStyleTag({ content: 'body > button { opacity: 0 }' })
+  await expect(
+    takeGuidePicture(page, testInfo.outputPath('picture.png'), {
+      area: [page.locator('#box'), page.getByRole('button', { name: 'Elsewhere' })],
+      arrows: [{ line: 1, to: page.getByRole('button', { name: 'Edit' }), from: 'right' }],
+      testTag: TAG,
+    }),
+  ).rejects.toThrow(/the area of the picture must show/)
 })
 
 test('refuses a picture when a control is not on the screen', async ({ page }, testInfo) => {
