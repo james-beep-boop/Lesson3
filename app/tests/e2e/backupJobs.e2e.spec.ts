@@ -132,9 +132,14 @@ for (const width of [360, 1280]) {
       await expect(incomplete).toHaveCount(0)
     }
     await panel.getByRole('button', { name: 'Choose a backup' }).click()
+    const picker = panel.getByRole('combobox', { name: 'Backup', exact: true })
+    await picker.selectOption({ label: '13 Dec 2026, 01:29 · SCHOOL BACKUP · weekly · 100 KB' })
     await panel.getByRole('button', { name: 'Restore this backup' }).click()
     await expect(panel.getByText(/Work saved after .* will be lost/)).toBeVisible()
-    await expect(panel.getByText('USB drive · 13 Dec 2026, 01:30 (Kenya time)')).toBeVisible()
+    await expect(panel.getByText('SCHOOL BACKUP · 13 Dec 2026, 01:29 (Kenya time)')).toBeVisible()
+    await expect(
+      panel.getByText(/This backup comes from another server.*including its accounts/),
+    ).toBeVisible()
     await fits()
     const password = panel.getByLabel('Backup password')
     const date = panel.getByLabel('Type the backup date (2026-12-13)')
@@ -148,7 +153,11 @@ for (const width of [360, 1280]) {
     await date.fill('2026-12-13')
     await panel.getByRole('button', { name: 'Start restore' }).click()
     await expect(restart).toBeVisible()
-    expect(request).toMatchObject({ job: 'restore', typed: '2026-12-13' })
+    expect(request).toMatchObject({
+      job: 'restore',
+      id: 'usb-5c0f3a9e1b7d2c46/weekly/lesson3-20261212T222900Z-weekly.dump.age',
+      typed: '2026-12-13',
+    })
     state = 'starting'
     await expectRunning()
     state = 'provisional'

@@ -1644,10 +1644,12 @@ cp "$ROOT/scripts/school/backup-job.sh" "$SANDBOX/scripts/school/"
 cp "$ROOT/app/tests/fixtures/restore-browser-stack.mjs" "$SANDBOX/"
 T_ENV="--network ${PROJECT}_default" T node restore-browser-stack.mjs "$B1" || die "browser restore probe failed"
 T rm -f "$SANDBOX/disk-backups/school-recovery-key.age"
-seed "Probe plan B (after the browser restore)" || die "could not seed plan B again"
+check "the browser undo put both plans back" eq "$(plans)" 2
 
 say "backup setup on a restored server: real age and both ways to keep the earlier backups"
 cp "$ROOT/scripts/test-backup-jobs.sh" "$SANDBOX/scripts/"
+mkdir -p "$SANDBOX/deploy/school"
+cp "$ROOT/deploy/school/lesson3-backup-jobs@.service" "$SANDBOX/deploy/school/"
 T bash scripts/test-backup-jobs.sh --real-age || die "restored-server backup setup checks failed"
 
 say "school setup: real USB mount, age password prompts, power cuts and independent recovery"

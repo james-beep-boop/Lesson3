@@ -290,7 +290,9 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
       {choices && (
         <div style={{ marginBlock: '0.75rem' }}>
           {choices.length === 0 ? (
-            <p>No backups found.</p>
+            <p>
+              No backups found. Plug in the school&apos;s USB backup drive and choose this again.
+            </p>
           ) : (
             <>
               <label htmlFor={selectId}>Backup</label>
@@ -307,8 +309,8 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
               >
                 {choices.map((choice) => (
                   <option key={choice.id} value={choice.id}>
-                    {formatKenyaDateTime(choice.at)} · {places[choice.place]} · {choice.stream} ·{' '}
-                    {size(choice.bytes)}
+                    {formatKenyaDateTime(choice.at)} · {choice.drive?.label ?? places[choice.place]}{' '}
+                    · {choice.stream} · {size(choice.bytes)}
                   </option>
                 ))}
               </select>
@@ -317,8 +319,18 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                   {asking === 'restore' && (
                     <>
                       <p>
-                        {places[choice.place]} · {formatKenyaDateTime(choice.at)} (Kenya time)
+                        {choice.drive?.label ?? places[choice.place]} ·{' '}
+                        {formatKenyaDateTime(choice.at)} (Kenya time)
                       </p>
+                      {(choice.drive?.fromAnotherServer || choice.drive?.originUnknown) && (
+                        <p>
+                          {choice.drive.fromAnotherServer
+                            ? 'This backup comes from another server.'
+                            : 'This backup may come from another server.'}{' '}
+                          Restoring replaces everything on this server, including its accounts.
+                          After the restore, sign in with an account from the backup.
+                        </p>
+                      )}
                       <p>
                         Work saved after {formatKenyaDateTime(choice.at)} (Kenya time) will be lost.
                       </p>
