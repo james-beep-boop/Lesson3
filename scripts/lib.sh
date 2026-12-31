@@ -5,7 +5,9 @@
 # .env parsing, the cron PATH, and the repo-root cd in ONE place.
 
 # Cron runs with a minimal PATH; make user-local binaries (age, rclone) and common dirs reachable.
-export PATH="$HOME/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+# ~/bin is added only when HOME is set: a service started without a user has no HOME, and an empty
+# one would put /bin first.
+export PATH="${HOME:+$HOME/bin:}/usr/local/bin:/usr/bin:/bin:$PATH"
 
 # cd to the repo root (this file lives in scripts/, so the root is one level up). Overridable via
 # BACKUP_REPO_DIR. Doing it here means every ops script reads `.env` and runs compose from the right cwd.

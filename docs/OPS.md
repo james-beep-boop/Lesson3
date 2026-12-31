@@ -1363,10 +1363,14 @@ if required, use `sudoedit /etc/polkit-1/rules.d/60-lesson3-backup-usb.rules` an
 existing login and the approved USB drive's serial from `lsblk -d -o NAME,TRAN,SERIAL`.
 For rotated drives, add each approved serial to the rule.
 
+The second action, `power-off-drive-other-seat`, is needed when nobody is signed in at the server's
+screen; the rule allows both actions, and only for that login and that drive.
+
 ```javascript
 polkit.addRule(function (action, subject) {
   if (subject.user === 'replace-with-desktop-login' &&
-      action.id === 'org.freedesktop.udisks2.power-off-drive' &&
+      (action.id === 'org.freedesktop.udisks2.power-off-drive' ||
+       action.id === 'org.freedesktop.udisks2.power-off-drive-other-seat') &&
       action.lookup('drive.serial') === 'replace-with-backup-usb-serial') {
     return polkit.Result.YES
   }

@@ -556,10 +556,12 @@ run_update() {
 # Runs COMMAND… under the stubs (TEST_NO_GO_BACK=1: the installed release cannot go back;
 # INTERRUPT=<phase>: killed once that phase is on disk, as by a power cut).
 stub_run() {
-  local mode="$1" source="$2"
+  local mode="$1" source="$2" home_env=(HOME="$TMP/home")
   shift 2
+  # TEST_NO_HOME=1: no HOME at all, as a systemd service without User= starts the updater.
+  [[ -z "${TEST_NO_HOME:-}" ]] || home_env=()
   # The group's stderr also hides bash's "Killed" notice for the interruption tests.
-  if { env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" TEST_SSH_KEYGEN="$TEST_SSH_KEYGEN" \
+  if { env -i ${home_env[@]+"${home_env[@]}"} PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" TEST_SSH_KEYGEN="$TEST_SSH_KEYGEN" \
     STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" LESSON3_GO_BACK_DIR="$GO_BACK_DIR" TEST_LEGACY_UPDATER="${TEST_LEGACY_UPDATER:-}" \
     TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" UPDATE_READY_SECONDS="${READY_SECONDS:-300}" \
     TEST_FAKE_ROOT="${FAKE_ROOT-1}" TEST_GO_BACK_OWNER="${GO_BACK_OWNER:-0}" \
@@ -1912,5 +1914,27 @@ cp -R "$NEW/." "$CASE/fresh/"
 too_old_refused 'install' bash "$CASE/fresh/install.sh"
 [[ ! -e "$CASE/fresh/.env" ]] || fail 'install wrote .env before the Compose check'
 echo '  ok: install, update from a bundle, offline update and go-back stop with the plain message before anything changes'
+
+# No HOME (a systemd service without User=): lib.sh used to stop the updater with "HOME: unbound variable"
+# before anything else ran. With no HOME, lib.sh puts /usr/bin ahead of the stub folder, so a run past it
+# would call the real Docker. The first refusal after lib.sh that needs no Docker is an older updater's
+# lock folder: reaching it proves the updater got past lib.sh, and nothing changes.
+prepare home-unset
+mkdir "$TARGET/.update-lock"
+TEST_NO_HOME=1 run_update success
+failed_with "an older updater's lock exists"
+active_unchanged
+echo '  ok: with HOME unset the updater gets past lib.sh to its next refusal, and changes nothing'
+
+# lib.sh's PATH: the operator's ~/bin goes first only when HOME is set. An empty or missing HOME must never
+# put /bin (or any other folder) in front of the usual ones.
+# $1 and $PATH belong to the inner bash, not to this script, so they stay in single quotes.
+# shellcheck disable=SC2016
+path_after_lib() { env -i "$@" PATH=/usr/bin:/bin bash -c 'set -u; source "$1"; printf %s "$PATH"' _ "$ROOT/scripts/lib.sh"; }
+[[ "$(path_after_lib HOME=/home/operator)" == /home/operator/bin:/usr/local/bin:/usr/bin:/bin:/usr/bin:/bin ]] \
+  || fail 'lib.sh changed the PATH when HOME is set'
+[[ "$(path_after_lib HOME=)" == /usr/local/bin:/usr/bin:/bin:/usr/bin:/bin ]] || fail 'an empty HOME changed the PATH'
+[[ "$(path_after_lib)" == /usr/local/bin:/usr/bin:/bin:/usr/bin:/bin ]] || fail 'an unset HOME changed the PATH'
+echo '  ok: lib.sh puts ~/bin first only when HOME is set; an empty or unset HOME leaves PATH without it'
 
 echo 'test-online-update: PASS'
