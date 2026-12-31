@@ -1,6 +1,9 @@
 /**
  * The step-by-step Guide pages (issue 1449) as teachers meet them: reached from the Guide menu, with
  * every picture in place and no wider than the text, on a laptop and on a phone.
+ *
+ * ⚑ The file's name keeps it beside `guidePictures.e2e.spec.ts`, so CI runs both in one shard. A missing
+ * picture fails here too, and agentd saves the files of the shard that failed: they must hold the picture.
  */
 import { expect, test } from '@playwright/test'
 

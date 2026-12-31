@@ -119,7 +119,8 @@ export const editPresentation: StepGuide = {
         },
       ],
       more: [
-        'You cannot save a new version while it has text that doesn’t fit. The app lists what to fix.',
+        'You cannot save a new version if your changes add text that doesn’t fit. The app lists what to fix.',
+        'If some text already did not fit before your changes, you can still save. But nobody can download your version until that text fits, so make it shorter too.',
         'The list covers the whole presentation, not only the slide you are looking at.',
         'Notes under *Worth checking* do not stop you from saving.',
       ],
@@ -132,8 +133,8 @@ export const editPresentation: StepGuide = {
           title: 'To finish later: Save as draft',
           do: [
             'Choose *Save as draft*.',
-            'If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to answer notes and minutes are lost.',
-            'To save only your wording, choose *OK*. To keep the other changes too, choose *Cancel*, then save a new version instead.',
+            'If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to answer notes, summary answers and minutes are lost.',
+            'To save the draft without those changes, choose *OK*. To keep them too, choose *Cancel*, then save a new version instead.',
           ],
           picture: {
             file: 'save-draft.png',
@@ -198,6 +199,7 @@ export const editPresentation: StepGuide = {
             'Open the lesson plan from *Lessons*.',
             'At the end of the lesson’s row, choose *Presentation*.',
             'Find *Your favourite* and your version’s number. Beside it, choose *PowerPoint* to present or *PDF* to read or print.',
+            'If there is no *Your favourite*, look at the version number at the top of the menu. If it is your version’s number, choose *PPTX* or *PDF* under *DOWNLOAD*.',
             'Open the file from your downloads. In PowerPoint, start the slide show.',
           ],
           picture: {
@@ -209,7 +211,7 @@ export const editPresentation: StepGuide = {
       ],
       more: [
         'You can also download from your version’s own page. Choose *Download PowerPoint* or *Download PDF* at the top.',
-        'The *PDF* and *PPTX* buttons under *DOWNLOAD* are for the version the menu shows. That is usually the Official version.',
+        'The *PDF* and *PPTX* buttons under *DOWNLOAD* are for the version at the top of the menu. That is usually the Official version. *Your favourite* shows only when your star is on a different version.',
         'Your teacher notes are in the PowerPoint file, under each slide.',
       ],
     },

@@ -7,8 +7,9 @@
  * replace the ones the Guide shows, in `public/guide/steps/` (`docs/RELEASING.md` has the command), and
  * so they do when agentd runs this spec between coder rounds (`writesGuidePictures`).
  *
- * A picture that is not in `public/guide/steps/` fails its own test here, after it is taken: agentd runs
- * only failing tests again, and that run is what puts the picture in place (issue 1450).
+ * A picture that is not in `public/guide/steps/` fails its own test here, after it is taken. agentd then
+ * saves CI's files under `.agentd/ci/<run>/`, where the next coder round finds the picture to commit
+ * (issue 1450).
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'

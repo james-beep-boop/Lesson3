@@ -896,11 +896,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     learners’ names or ID numbers.
                   </p>
                   <p>
-                    A new version whose text doesn’t fit is not saved until you shorten it. Which
-                    slide comes where, the pictures and the links come only from ARES, so nobody can
-                    add, remove or move anything here. In a narrow window, the slide is above the
-                    tabs. Presentations can be edited on a phone too: the slide list runs across the
-                    top.
+                    If your changes add text that doesn’t fit, a new version is not saved until you
+                    shorten it. Which slide comes where, the pictures and the links come only from
+                    ARES, so nobody can add, remove or move anything here. In a narrow window, the
+                    slide is above the tabs. Presentations can be edited on a phone too: the slide
+                    list runs across the top.
                   </p>
                   <p>
                     Administrators can also change answer notes (such as LOOK FOR), the summary

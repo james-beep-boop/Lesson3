@@ -491,10 +491,10 @@ Your reason helps ARES decide what to fix. The note stays with the version, wher
 open that version can read it. To read it, view the presentation, press _More_, then _Version
 history_. Do not write learners’ names or ID numbers.
 
-A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
-pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
-narrow window, the slide is above the tabs. Presentations can be edited on a phone too: the slide
-list runs across the top.
+If your changes add text that doesn't fit, a new version is not saved until you shorten it. Which
+slide comes where, the pictures and the links come only from ARES, so nobody can add, remove or move
+anything here. In a narrow window, the slide is above the tabs. Presentations can be edited on a
+phone too: the slide list runs across the top.
 
 Administrators can also change answer notes (such as LOOK FOR), the summary answers and minutes.
 Minutes are whole numbers, 0 or more. A check's question, options and correct answer are fixed by ARES
@@ -601,7 +601,8 @@ This shows the slide exactly as it will download, and finds text that does not f
 
 More detail:
 
-- You cannot save a new version while it has text that doesn’t fit. The app lists what to fix.
+- You cannot save a new version if your changes add text that doesn’t fit. The app lists what to fix.
+- If some text already did not fit before your changes, you can still save. But nobody can download your version until that text fits, so make it shorter too.
 - The list covers the whole presentation, not only the slide you are looking at.
 - Notes under *Worth checking* do not stop you from saving.
 
@@ -612,8 +613,8 @@ Save a draft if you want to finish later, or save a new version when you are rea
 **To finish later: Save as draft**
 
 1. Choose *Save as draft*.
-2. If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to answer notes and minutes are lost.
-3. To save only your wording, choose *OK*. To keep the other changes too, choose *Cancel*, then save a new version instead.
+2. If you are an administrator, a box opens first. It says that a draft keeps only your wording. Changes to answer notes, summary answers and minutes are lost.
+3. To save the draft without those changes, choose *OK*. To keep them too, choose *Cancel*, then save a new version instead.
 
 [![The buttons at the top of the editing page. An arrow points to Save as draft.](app/public/guide/steps/edit-presentation/save-draft.png)](app/public/guide/steps/edit-presentation/save-draft.png)
 
@@ -663,7 +664,8 @@ Take your own version to class.
 1. Open the lesson plan from *Lessons*.
 2. At the end of the lesson’s row, choose *Presentation*.
 3. Find *Your favourite* and your version’s number. Beside it, choose *PowerPoint* to present or *PDF* to read or print.
-4. Open the file from your downloads. In PowerPoint, start the slide show.
+4. If there is no *Your favourite*, look at the version number at the top of the menu. If it is your version’s number, choose *PPTX* or *PDF* under *DOWNLOAD*.
+5. Open the file from your downloads. In PowerPoint, start the slide show.
 
 [![The Presentation menu on a lesson’s row. Arrows point to Presentation and to Your favourite, version 1.0.1, with its PDF and PowerPoint buttons.](app/public/guide/steps/edit-presentation/present.png)](app/public/guide/steps/edit-presentation/present.png)
 
@@ -672,7 +674,7 @@ Take your own version to class.
 More detail:
 
 - You can also download from your version’s own page. Choose *Download PowerPoint* or *Download PDF* at the top.
-- The *PDF* and *PPTX* buttons under *DOWNLOAD* are for the version the menu shows. That is usually the Official version.
+- The *PDF* and *PPTX* buttons under *DOWNLOAD* are for the version at the top of the menu. That is usually the Official version. *Your favourite* shows only when your star is on a different version.
 - Your teacher notes are in the PowerPoint file, under each slide.
 
 <!-- END edit-presentation -->

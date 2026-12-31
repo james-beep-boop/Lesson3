@@ -100,8 +100,8 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
     for (const { parts } of guide.steps) expect(parts.length).toBeGreaterThan(0)
   })
 
-  // A picture that is missing fails `guidePictures.e2e.spec.ts`, whose next run under agentd makes it. It
-  // must not fail here as well: agentd runs these tests first, and would never reach that one.
+  // A picture that is missing fails `guidePictures.e2e.spec.ts`, which also makes it. It must not fail here
+  // as well: agentd runs these tests first, and would never reach that one.
   it.each(pictureFiles(guide))('%s is a PNG, when it is in public/', (file) => {
     const path = join(process.cwd(), 'public', pictureSrc(guide, file))
     if (!existsSync(path)) return
@@ -219,6 +219,22 @@ describe('/guide/edit-presentation', () => {
       'On a computer',
       'On a phone',
     ])
+  })
+
+  it('says what a draft leaves out, what stops a save, and where the download is', () => {
+    const [draft] = editPresentation.steps[4].parts
+    // The fields only an administrator can change (`adminFields`): a draft keeps none of them.
+    expect(draft.do.join('\n')).toContain(
+      'Changes to answer notes, summary answers and minutes are lost.',
+    )
+    // `newBuilderErrors`: a save is refused only for what the edit adds; the rest stops the download.
+    expect(editPresentation.steps[3].more!.join('\n')).toMatch(
+      /if your changes add text[^]*already did not fit[^]*can still save[^]*nobody can download/,
+    )
+    // `PresentationMenu` leaves out *Your favourite* when the menu already shows the starred version.
+    expect(editPresentation.steps[6].parts[0].do.join('\n')).toMatch(
+      /\*Your favourite\*[^]*no \*Your favourite\*[^]*\*PPTX\*[^]*\*DOWNLOAD\*/,
+    )
   })
 
   it('sends a teacher to the star of their own version, not the one in the lesson’s menu', () => {
