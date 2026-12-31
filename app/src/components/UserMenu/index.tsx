@@ -3,11 +3,12 @@
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 import { CLASSROOM_APP_NAME } from '@/lib/productName'
-import React, { useEffect, useRef, useState } from 'react'
+import React from 'react'
 
 import type { UserTypeLabel } from '../../access'
 import { initials } from '../../lib/initials'
 import { EXPLICIT_LOGOUT_HEADER } from '../IdleLogout/expiryLogoutGuard'
+import { useHeaderMenu } from '../useHeaderMenu'
 import { DisplayNameForm } from './DisplayNameForm'
 
 /**
@@ -65,30 +66,7 @@ export function UserMenu({
    *  account is `notReady`, or left out (the setting is off). */
   classroomManager?: 'ready' | 'notReady'
 }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false)
-        // Escape is a keyboard dismissal — return focus to the trigger so the user isn't dropped
-        // at the top of the document (APG disclosure pattern). Outside-CLICK deliberately doesn't.
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { open, setOpen, wrapRef, triggerRef } = useHeaderMenu()
 
   const onLogout = async () => {
     try {
@@ -108,7 +86,7 @@ export function UserMenu({
   }
 
   return (
-    <div className="user-menu" ref={ref}>
+    <div className="user-menu" ref={wrapRef}>
       <button
         ref={triggerRef}
         type="button"
@@ -125,10 +103,6 @@ export function UserMenu({
           </span>
         )}
       </button>
-      {/* Disclosure pattern, NOT ARIA menu roles (D6): role="menu"/aria-haspopup promise arrow-key
-          navigation this never implemented — for two items, plain tab order through a toggled
-          region is the honest semantics (APG disclosure-navigation pattern). Escape + outside
-          click close it above. */}
       {open && (
         <div className="user-menu__dropdown">
           {schoolName}

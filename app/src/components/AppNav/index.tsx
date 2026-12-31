@@ -7,9 +7,12 @@ import { accountMenuScopeLines, resolveAccessSummary } from '../../lib/accessSco
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
+import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '../../lib/editingTour'
 import { MOST_EDITED_PATH } from '../../lib/mostEdited'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import { readyForClassroomManager } from '../../lib/classroomManager'
+import GuideMenu from '../GuideMenu'
+import { STEP_PAGES } from '../GuideMenu/stepPages'
 import SchoolName from '../SchoolName'
 import { UserMenu } from '../UserMenu'
 import NavigationFreshness, { DiscussUnreadBadge } from './NavigationFreshness'
@@ -19,7 +22,7 @@ import type { User } from '../../payload-types'
  * The ONE top navigation, rendered identically on both surfaces (the frontend header and the admin
  * header) so they match — same items, order, and styling. Items:
  *
- *   Lessons · Discuss · [Manage] · Guide · {avatar dropdown}
+ *   Lessons · Discuss · [Manage] · Guide ▾ · {avatar dropdown}
  *
  * "Discuss" opens the forum, with a dot when something in a discussion you take part in is unread
  * (§16.1). While the forum is switched off it opens Most edited instead, which counts edits, not posts,
@@ -31,6 +34,9 @@ import type { User } from '../../payload-types'
  * links: this nav also renders above the editors under `/admin`, a separate Next app, and leaving it
  * is a full navigation. Using `<a>` for every item keeps the markup (and behavior) identical on both.
  *
+ * "Guide" opens a dropdown (issue 1448). Its "Take the guided tour again" is offered on the frontend
+ * only: someone in an editor does not need the tour (David, 2026-12-31).
+ *
  * Messages lives INSIDE the avatar dropdown (below the email, above Log Out), not as a top-level item.
  * The unread badge is the in-app half of the §10 notification model (server-rendered per page load —
  * no websockets/polling; see DECISIONS 2026-07-02): counted here and passed to the menu, which shows
@@ -38,11 +44,12 @@ import type { User } from '../../payload-types'
  */
 export async function AppNav({
   user,
-  watchNavigation = false,
+  frontend = false,
 }: {
   user: User
-  /** Frontend only: re-check the forum state after soft navigations (`NavigationFreshness`). */
-  watchNavigation?: boolean
+  /** The frontend header, not the admin one: re-check the forum state after soft navigations
+   *  (`NavigationFreshness`), and offer the guided tour in the Guide menu. */
+  frontend?: boolean
 }) {
   const payload = await getPayload({ config })
   // Independent reads → run concurrently, both best-effort so the nav can't break on a DB hiccup.
@@ -52,19 +59,22 @@ export async function AppNav({
   // it does not misstate: editing access is server-enforced and unaffected, and the type is unchanged
   // (an editor is a "Teacher" with or without the line). A "(unavailable)" placeholder would be
   // uglier and no more useful, so we show the type alone.
-  const [unread, summary, forum, schoolName, pendingApprovals, flags] = await Promise.all([
-    countUnread(payload, user),
-    resolveAccessSummary(payload, user).catch(() => ({
-      typeLabel: userTypeLabel(user),
-      lines: [],
-    })),
-    forumState(payload, user),
-    schoolNameForRender(payload),
-    // New accounts (Site admins) + editing requests in the administrator's scope; 0 for others.
-    countWaitingForApproval(payload, user).catch(() => 0),
-    // The render's one settings read (never throws; a failed read is "off").
-    systemFlagsForRender(payload),
-  ])
+  const [unread, summary, forum, schoolName, pendingApprovals, flags, tourGrants] =
+    await Promise.all([
+      countUnread(payload, user),
+      resolveAccessSummary(payload, user).catch(() => ({
+        typeLabel: userTypeLabel(user),
+        lines: [],
+      })),
+      forumState(payload, user),
+      schoolNameForRender(payload),
+      // New accounts (Site admins) + editing requests in the administrator's scope; 0 for others.
+      countWaitingForApproval(payload, user).catch(() => 0),
+      // The render's one settings read (never throws; a failed read is "off").
+      systemFlagsForRender(payload),
+      // Best effort: a failed read replays the teacher tour alone.
+      frontend ? loadEditingTourGrantsOrNone(payload, replayTourScopeIds(user)) : [],
+    ])
   return (
     <nav className="app-nav" aria-label="Primary">
       {/* eslint-disable @next/next/no-html-link-for-pages */}
@@ -73,7 +83,7 @@ export async function AppNav({
       </a>
       <a className="app-nav__link" href={forum.enabled ? '/discuss' : MOST_EDITED_PATH}>
         Discuss
-        {watchNavigation ? (
+        {frontend ? (
           // `useSearchParams` needs a Suspense boundary.
           <React.Suspense fallback={<DiscussUnreadBadge unread={forum.unread} />}>
             <NavigationFreshness rendered={{ forumEnabled: forum.enabled, unread: forum.unread }} />
@@ -95,10 +105,28 @@ export async function AppNav({
           )}
         </a>
       )}
-      <a className="app-nav__link" href="/guide">
-        Guide
-      </a>
       {/* eslint-enable @next/next/no-html-link-for-pages */}
+      <GuideMenu
+        steps={STEP_PAGES.filter(({ visibleTo }) => visibleTo(user)).map(({ label, href }) => ({
+          label,
+          href,
+        }))}
+        showTechnicianGuide={isSiteAdmin(user)}
+        tour={
+          frontend
+            ? {
+                name: user.name,
+                header: {
+                  forumEnabled: forum.enabled,
+                  classroomManager: flags.classroomManager,
+                  showManage: canUseAdminPanel(user),
+                  typeLabel: summary.typeLabel,
+                },
+                editingGrants: tourGrants,
+              }
+            : undefined
+        }
+      />
       <UserMenu
         schoolName={<SchoolName name={schoolName} />}
         typeLabel={summary.typeLabel}

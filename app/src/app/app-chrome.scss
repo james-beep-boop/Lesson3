@@ -1,7 +1,7 @@
 /*
  * The top navigation and the avatar menu — ONE stylesheet for both surfaces (2026-10-25, CSS step 3).
  *
- * `<AppNav>` and `<UserMenu>` render the same markup on the App pages and in Manage/the editor. Their
+ * `<AppNav>`, `<GuideMenu>` and `<UserMenu>` render the same markup on the App pages and in Manage/the editor. Their
  * rules used to live twice, in `(frontend)/styles.css` and nested under `.lp-admin-header` in
  * `(payload)/custom.scss`, and the two copies had drifted: the avatar badge was 1.1rem at -5px on one
  * surface and 1rem at -4px on the other, the dropdown white on one and grey on the other, the Messages
@@ -10,7 +10,7 @@
  * `custom.scss`. Both surfaces use the same colour-role values (the admin's temporary re-pointing at
  * Payload's greys was retired 2026-10-25), so the rules render identically on both.
  *
- * SCOPE: only the classes these two components own (`.app-nav*`, `.user-menu*`, and the forum's
+ * SCOPE: only the classes these components own (`.app-nav*`, `.guide-menu*`, `.user-menu*`, and the forum's
  * `.disc-dot`, which shares the nav dot's geometry), plus the header's look (`.suite-header`, `.brand`)
  * and shared page labels (`.title-accent`, `.curation-approval-label`).
  * Nothing here reaches a Payload-native element, and nothing here may: Payload's own chrome stays
@@ -357,6 +357,44 @@ button.user-menu__item {
   font-size: var(--app-label-size);
 }
 
+/* The Guide menu (issue 1448): the account menu's dropdown and rows, under a nav item that is a button.
+   Only what differs is here. */
+.guide-menu {
+  position: relative;
+  display: inline-flex;
+}
+.guide-menu__trigger {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.guide-menu .guide-menu__dropdown {
+  width: 17rem;
+}
+/* The first row and the step pages have no divider above them. */
+.guide-menu .guide-menu__overview,
+.guide-menu .guide-menu__step {
+  margin-top: 0;
+  border-top: none;
+}
+.guide-menu .guide-menu__overview {
+  padding-top: 0;
+  font-weight: 700;
+}
+.guide-menu__heading {
+  margin-top: 0.45rem;
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+  font-weight: 600;
+}
+.guide-menu__note {
+  margin-top: 0.45rem;
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+}
+
 @media (max-width: 640px) {
   /* The nav stays a ROW of mixed-height controls (~22px links, a 44px avatar), so it wraps and keeps
      its centring while each header stacks into a column in its own stylesheet. */
@@ -370,6 +408,20 @@ button.user-menu__item {
   /* The menu is last in the nav row. Keep it against the header's right edge when links wrap. */
   .user-menu {
     margin-left: auto;
+  }
+
+  /* The Guide menu spreads across the screen, so it hangs from the header, not from its button. The 4px
+     is the header's green line. */
+  .suite-header {
+    position: relative;
+  }
+  .guide-menu {
+    position: static;
+  }
+  .guide-menu .guide-menu__dropdown {
+    top: calc(100% + 4px);
+    left: 0;
+    width: auto;
   }
 
   /* ⚑ The avatar dropdown's rows are touch targets too, and were NOT (measured at 390px, 2026-08-17:

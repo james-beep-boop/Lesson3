@@ -22,9 +22,7 @@ import {
   withAncestors,
   type GuidePanelId,
 } from '@/components/Guide/panelState'
-import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '@/access'
-import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '@/lib/editingTour'
+import { isSiteAdmin } from '@/access'
 import { requireUser } from '@/lib/session'
 import { hasRolesAccessGroups } from '@/lib/editorGroups'
 import { systemFlagsForRender } from '@/lib/systemFlags'
@@ -62,10 +60,8 @@ const ADMINS = ['sga', 'site'] as const
 
 export default async function UserGuidePage({ searchParams }: UserGuidePageProps) {
   const [{ payload, user }, params] = await Promise.all([requireUser(), searchParams])
-  const [flags, tourGrants, rolesAccess] = await Promise.all([
+  const [flags, rolesAccess] = await Promise.all([
     systemFlagsForRender(payload),
-    // Best effort: a failed read replays the teacher tour alone rather than losing the Guide.
-    loadEditingTourGrantsOrNone(payload, replayTourScopeIds(user)),
     // Manage shows Roles & Access only when there is a subject-grade to show in it.
     hasRolesAccessGroups(payload, user),
   ])
@@ -78,19 +74,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
   return (
     <article className="guide">
       <header className="guide-intro">
-        <PageHeader
-          title={PRODUCT_NAME}
-          actions={
-            <TakeTourAgain
-              name={user.name}
-              forumEnabled={flags.forumEnabled}
-              classroomManager={flags.classroomManager}
-              showManage={canUseAdminPanel(user)}
-              typeLabel={userTypeLabel(user)}
-              editingGrants={tourGrants}
-            />
-          }
-        />
+        <PageHeader title={PRODUCT_NAME} />
         <p>
           {PRODUCT_NAME} and {CLASSROOM_APP_NAME} together make {SUITE_NAME}. You use one account
           for both.
@@ -119,6 +103,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             </p>
           </>
         )}
+        <p>
+          Open the <strong>Guide</strong> menu and choose{' '}
+          <strong>Take the guided tour again</strong>.
+        </p>
       </header>
 
       {/* When available, Who can do what opens on arrival as well as any linked task. */}

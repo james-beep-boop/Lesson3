@@ -680,6 +680,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'new editing access comes with a tour',
     claim: 'You will get a short tour of editing when access is given',
   },
+  {
+    what: 'the guided tour is replayed from the Guide menu',
+    claim: 'Open the Guide menu and choose Take the guided tour again',
+  },
 ]
 
 /**

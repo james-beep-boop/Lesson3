@@ -254,7 +254,8 @@ _PDF_ for the presentation, or _.zip_ beside _Teacher aids_.
 
 Edit lesson plans and presentations, save versions, and make a version Official.
 
-Choose **Take the Guided Tour Again** in the Guide to see the teacher tour and the editing tour.
+Open the **Guide** menu and choose **Take the guided tour again**. You will see the teacher tour and
+the editing tour.
 
 With editing access, you can change most lesson content in Content Manager. The subjects and grades
 you can edit depend on your role. Subject-grade and Site administrators can also edit. Make changes

@@ -43,19 +43,11 @@ for (const width of [1280, 390, 320]) {
 
     const heading = page.locator('.page-heading')
     const actions = heading.locator('.page-heading__actions')
-    const tourButton = actions.getByRole('button', { name: 'Take the Guided Tour Again' })
-    await expect(tourButton).toHaveClass('btn')
-    await expect(actions.getByRole('link', { name: /^Back/ })).toHaveCount(0)
+    // The tour is replayed from the Guide menu (issue 1448), so the title has no buttons.
+    await expect(heading).toBeVisible()
+    await expect(actions).toHaveCount(0)
     await expect(page.getByText('User guide', { exact: true })).toHaveCount(0)
     await expect(page.getByText('Take the tour again', { exact: true })).toHaveCount(0)
-    await page.evaluate(() => document.fonts.ready)
-    const [tourBox, headingBox] = await Promise.all([
-      tourButton.boundingBox(),
-      heading.boundingBox(),
-    ])
-    expect(tourBox!.x).toBeGreaterThanOrEqual(headingBox!.x)
-    expect(tourBox!.x + tourBox!.width).toBeLessThanOrEqual(headingBox!.x + headingBox!.width)
-    if (phone) expect(tourBox!.height).toBeGreaterThanOrEqual(44)
 
     // Task cards: one per section a Site administrator can use, plus Who can do what and Working
     // together. Manage leads; Working together closes.

@@ -82,7 +82,7 @@ export interface TourHeader {
 
 /**
  * The top menu as the real header draws it (`AppNav`, `UserMenu`): a blue band with the items at the
- * right, Lessons · Discuss · [Manage] · Guide, then the initials. Every item is faded except the
+ * right, Lessons · Discuss · [Manage] · Guide ▾, then the initials. Every item is faded except the
  * highlighted one. Its caption sits under the control it points to.
  * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
  * the `tour-` twins of `.app-nav*` and `.user-menu*` (see `Real`).
@@ -100,7 +100,7 @@ function TopMenu({
   caption?: string
   badge?: string
 }) {
-  const item = (label: 'Lessons' | 'Discuss' | 'Manage' | 'Guide') => (
+  const item = (label: 'Lessons' | 'Discuss' | 'Manage' | 'Guide ▾') => (
     <Real
       key={label}
       className="tour-app-nav__link"
@@ -120,7 +120,7 @@ function TopMenu({
         {item('Lessons')}
         {item('Discuss')}
         {header.showManage && item('Manage')}
-        {item('Guide')}
+        {item('Guide ▾')}
         <span className={`tour-user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
           <Real
             className="tour-user-menu__avatar"
