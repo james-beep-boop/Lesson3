@@ -38,13 +38,18 @@ import type { DeckArtKey } from '../decks/art'
 import { deckVersionRenderer } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckSpec } from '../decks/storage'
-import { hasArtifact, prewarmArtifacts } from '../generator/artifactCache'
+import {
+  deckPrewarmQueuedForRender,
+  hasArtifact,
+  markDeckPrewarmQueuedForRender,
+  prewarmArtifacts,
+} from '../generator/artifactCache'
 import { isObject } from '../ingest/resourceLinks'
 import { recordSetupCapacitySkip } from '../ingest/schoolSetup/preparation'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
-import { relId } from '../lib/relId'
+import { distinctIds, relId } from '../lib/relId'
 import { startRenderTimings } from '../lib/renderTimings'
 import { poolDb, rowsOf } from '../lib/txDb'
 
@@ -143,8 +148,8 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
  * deck whose spec names one of the changed `pictures` (by lesson plan, lesson number and art id).
  * Call it after the write has committed: the job reads the version on its own connection. A version
  * whose job is still waiting to be claimed is skipped; a claimed one may have read the data before
- * the commit, so it is queued again. Never throws, like
- * `prewarmVersionArtifacts`: a failed enqueue only means the first download renders the files itself.
+ * the commit, so it is queued again. Logs and returns false on failure, so callers can retry even if
+ * some of the inserts succeeded. Upload and promotion can still finish after an enqueue failure.
  */
 export async function prewarmDeckArtifacts(
   payload: Payload,
@@ -153,11 +158,11 @@ export async function prewarmDeckArtifacts(
     pictures = [],
     setupMaterialsJobId,
   }: { versions?: number[]; pictures?: DeckArtKey[]; setupMaterialsJobId?: number },
-) {
+): Promise<boolean> {
   try {
     const ids = new Set(versions)
     for (const id of await officialVersionsUsing(payload, pictures)) ids.add(id)
-    if (!ids.size) return
+    if (!ids.size) return true
     const waiting = rowsOf(
       await poolDb(payload).execute(sql`
         SELECT "input" ->> 'deckVersionId' AS "id" FROM "payload_jobs"
@@ -175,9 +180,36 @@ export async function prewarmDeckArtifacts(
         meta: setupMaterialsJobId ? { setupMaterialsJobId } : undefined,
       })
     }
+    return true
   } catch (err) {
     payload.logger.error({ err, versions, pictures }, 'prewarmDeckArtifacts enqueue failed')
     captureException(err, { job: 'prewarmDeckArtifacts' })
+    return false
+  }
+}
+
+/** Resume a start-up pass until every Official presentation has been queued. */
+export async function prewarmOfficialDecksForRender(
+  payload: Payload,
+  stamp: string,
+): Promise<void> {
+  try {
+    if (await deckPrewarmQueuedForRender(stamp)) return
+    const { docs } = await payload.find({
+      collection: 'decks',
+      where: { officialVersion: { exists: true } },
+      select: { officialVersion: true },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
+    const versions = distinctIds(docs.map((deck) => relId(deck.officialVersion)))
+    if (await prewarmDeckArtifacts(payload, { versions })) {
+      await markDeckPrewarmQueuedForRender(stamp)
+    }
+  } catch (err) {
+    payload.logger.error({ err }, 'Could not queue Official presentations at start-up')
+    captureException(err, { job: PREWARM_DECK_ARTIFACTS_SLUG })
   }
 }
 
