@@ -688,6 +688,7 @@ undo_destination_is_foreign() {
 
 backup_before_undo() (
   local disk id installation separate='' folder key
+  local -a backup=("$REPO_DIR/scripts/backup-db.sh" --label "premigrate-prerestore-undo-$(j_get id)")
   if [[ -n "$(j_get browserId)" ]]; then
     disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
     if [[ -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
@@ -706,18 +707,27 @@ backup_before_undo() (
   fi
   if [[ -n "$separate" ]]; then
     id="$(j_get id)"
-    [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$disk" == /* && -d "$disk" && ! -L "$disk" &&
-       ! -L "$disk/$separate" ]] || return 1
+    [[ "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 1
     if [[ "$separate" == before-setup ]]; then
       folder="$disk/before-setup/undo-$id"
     else
       folder="$disk/restore-undo/$id"
+    fi
+    if ! { [[ "$disk" == /* && -d "$disk" && ! -L "$disk" && ! -L "$disk/$separate" &&
+              ! -L "$folder" ]] &&
+           (umask 077; mkdir -p -- "$folder") && [[ -w "$folder" && -x "$folder" ]]; }; then
+      [[ "$separate" == before-setup && -n "$BACKUP_RCLONE_REMOTE" ]] || return 1
+      # A missing USB is neutral to routine backups. Undo needs proof a copy was written.
+      BACKUP_DISK_DIR='' "${backup[@]}" |
+        awk '{print} $0 == "backup-db: OK" {copied=1} END {exit !copied}'
+      return
+    fi
+    if [[ "$separate" == restore-undo ]]; then
       key="$disk/school-recovery-key.age"
       if [[ -f "$key" && ! -L "$key" ]]; then
         # Keep the configured locked key beside this copy for recovery and the key status check.
         # A hard link on the server disk publishes the whole file without replacing it on retry.
-        [[ ! -L "$folder" && ! -L "$folder/school-recovery-key.age" ]] || return 1
-        (umask 077; mkdir -p -- "$folder") || return 1
+        [[ ! -L "$folder/school-recovery-key.age" ]] || return 1
         if [[ ! -e "$folder/school-recovery-key.age" ]]; then
           ln -T -- "$key" "$folder/school-recovery-key.age" || return 1
         fi
@@ -726,7 +736,7 @@ backup_before_undo() (
     fi
     export BACKUP_DISK_DIR="$folder" BACKUP_RCLONE_REMOTE=''
   fi
-  "$REPO_DIR/scripts/backup-db.sh" --label "premigrate-prerestore-undo-$(j_get id)"
+  "${backup[@]}"
 )
 
 do_undo_steps() {

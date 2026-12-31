@@ -2392,7 +2392,8 @@ then takes a backup of the current database with `backup-db.sh --label premigrat
 restarts. The restored database is kept as `lesson3_undone_<UTC>` until `--discard-previous`. If that
 backup fails, nothing is undone and the app is started again.
 Before a school recovery key is set up, browser undo saves this copy in
-`before-setup/undo-<UTC>` inside the server's disk backup folder. It opens with ARES's key.
+`before-setup/undo-<UTC>` inside the server's disk backup folder. If that folder cannot be used,
+undo uses the configured USB or online place. This copy opens with ARES's key.
 If backups are set up and a backup place belongs to a different installation than the restored
 data, browser undo saves the safety copy in `restore-undo/<UTC>` inside the server's disk backup
 folder. It keeps the locked school key beside the copy when the key is available.

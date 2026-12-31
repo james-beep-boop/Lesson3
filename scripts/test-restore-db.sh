@@ -663,6 +663,43 @@ check "undo before setup backed up to its own disk folder" called \
 check "undo before setup recorded the safety backup before the swap" state_is undo-backed-up
 check "undo before setup did not swap before taking the safety backup" not_called 'RENAME TO'
 
+for case_name in online usb offline blocked; do
+  prepare_case
+  mkdir -p "$SANDBOX/repo/scripts"
+  disk="$SANDBOX/missing-disk"
+  external="fixture:$SANDBOX/external"
+  case "$case_name" in
+    usb|offline) disk=''; external="$SANDBOX/usb" ;;
+    blocked)
+      disk="$SANDBOX/disk"; mkdir -p "$disk"
+      touch "$disk/before-setup" ;;
+  esac
+  printf 'BACKUP_DISK_DIR=%s\n' "$disk" >>"$SANDBOX/repo/.env"
+  cat >"$SANDBOX/repo/scripts/backup-db.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "${BACKUP_DISK_DIR-unset}" "$BACKUP_RCLONE_REMOTE" "$*" >>"$CALLS"
+if [[ "$BACKUP_RCLONE_REMOTE" == */usb && ! -d "$BACKUP_RCLONE_REMOTE" ]]; then
+  echo 'backup-db: no connected destination; no backup written'
+else
+  echo 'backup-db: OK'
+fi
+EOF
+  chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
+  if [[ "$case_name" == usb ]]; then mkdir -p "$external"; fi
+  journal provisional browserId="$BROWSER" undoUntil="$future" previousOid=12345
+  BACKUP_BROWSER_CONTROL=1 BACKUP_RCLONE_REMOTE="$external" RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up \
+    run undo --undo --browser-id "$BROWSER"
+  check "undo without a usable disk ($case_name) tries the configured external place" called \
+    "|$external|--label premigrate-prerestore-undo-20261021T000000Z"
+  if [[ "$case_name" == offline ]]; then
+    check "undo with a disconnected USB and no disk fails" has "the pre-undo backup failed"
+    check "undo with no safety copy restores the journal state" state_is provisional
+  else
+    check "undo with a working $case_name fallback records the safety backup" state_is undo-backed-up
+  fi
+  check "undo without a usable disk ($case_name) does not swap before the safety backup" not_called 'RENAME TO'
+done
+
 replacement_id=11111111-1111-4111-8111-111111111111
 restored_id=22222222-2222-4222-8222-222222222222
 for destination in disk usb remote matching; do

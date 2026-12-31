@@ -45,7 +45,7 @@ describe('browser backup jobs', () => {
       `backup\t${old}\t1\tSCHOOL BACKUP\tother`,
       `backup\t${oldUsb}\t1`,
       `backup\t${oldUsb}\t1\t/media/SCHOOL\tother`,
-      `backup\t${oldUsb}\t1\tSCHOOL BACKUP\tunknown`,
+      `backup\t${oldUsb}\t1\tSCHOOL BACKUP\tunverified`,
     ]) {
       expect(() => parseBackupList([line])).toThrow()
     }
@@ -63,6 +63,18 @@ describe('browser backup jobs', () => {
     const request = { job: 'check', id: choice.id, password: 'fixture only' } as const
     expect(parseBackupJob(request)).toEqual(request)
     expect(backupJobFrame(request)).toBe(`check ${oldUsb}\nfixture only\n`)
+  })
+
+  it('keeps an unknown USB origin distinct from a known installation', () => {
+    const [unknown, same] = ['unknown', 'same'].map(
+      (origin) => parseBackupList([`backup\t${oldUsb}\t7\tSCHOOL BACKUP\t${origin}`])[0],
+    )
+    expect(unknown.drive).toEqual({
+      label: 'SCHOOL BACKUP',
+      fromAnotherServer: false,
+      originUnknown: true,
+    })
+    expect(same.drive).toEqual({ label: 'SCHOOL BACKUP', fromAnotherServer: false })
   })
 
   it('uses the date of the first timestamp when a backup label also contains a timestamp', () => {

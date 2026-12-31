@@ -154,7 +154,7 @@ export type BackupChoice = {
   stream: string
   at: string
   bytes: number
-  drive?: { label: string; fromAnotherServer: boolean }
+  drive?: { label: string; fromAnotherServer: boolean; originUnknown?: true }
 }
 
 const backupId =
@@ -425,7 +425,7 @@ export function parseBackupList(lines: string[]): BackupChoice[] {
       (hasDrive &&
         (!usb ||
           !/^[a-zA-Z0-9][a-zA-Z0-9 ._+-]{0,63}$/.test(label ?? '') ||
-          (origin !== 'same' && origin !== 'other')))
+          (origin !== 'same' && origin !== 'other' && origin !== 'unknown')))
     ) {
       throw new Error('Invalid backup drive')
     }
@@ -439,7 +439,15 @@ export function parseBackupList(lines: string[]): BackupChoice[] {
       stream,
       at,
       bytes: Number(size),
-      ...(hasDrive ? { drive: { label, fromAnotherServer: origin === 'other' } } : {}),
+      ...(hasDrive
+        ? {
+            drive: {
+              label,
+              fromAnotherServer: origin === 'other',
+              ...(origin === 'unknown' ? { originUnknown: true } : {}),
+            },
+          }
+        : {}),
     })
   }
   return [...choices.values()].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))

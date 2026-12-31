@@ -313,9 +313,12 @@ if [[ "$job" == list || "${id:-}" == usb-* ]]; then
 fi
 
 usb_list_details() {
-  local marker="$2/.lesson3-installation" stored='' origin=same
-  if [[ -f "$marker" && ! -L "$marker" ]]; then stored="$(head -c 38 -- "$marker")"; fi
-  if [[ "$stored" =~ $STORAGE_KEY_RE && "$stored" != "$installation" ]]; then origin=other; fi
+  local marker="$2/.lesson3-installation" stored origin=unknown
+  if [[ "$installation" =~ $STORAGE_KEY_RE && -f "$marker" && ! -L "$marker" ]] &&
+     stored="$(head -c 38 -- "$marker")" && [[ "$stored" =~ $STORAGE_KEY_RE ]] &&
+     cmp -s "$marker" <(printf '%s\n' "$stored"); then
+    if [[ "$stored" == "$installation" ]]; then origin=same; else origin=other; fi
+  fi
   printf '\t%s\t%s' "${usb_labels[$1]}" "$origin"
 }
 

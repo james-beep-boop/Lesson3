@@ -322,11 +322,13 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                         {choice.drive?.label ?? places[choice.place]} ·{' '}
                         {formatKenyaDateTime(choice.at)} (Kenya time)
                       </p>
-                      {choice.drive?.fromAnotherServer && (
+                      {(choice.drive?.fromAnotherServer || choice.drive?.originUnknown) && (
                         <p>
-                          This backup comes from another server. Restoring replaces everything on
-                          this server, including its accounts. After the restore, sign in with an
-                          account from the backup.
+                          {choice.drive.fromAnotherServer
+                            ? 'This backup comes from another server.'
+                            : 'This backup may come from another server.'}{' '}
+                          Restoring replaces everything on this server, including its accounts.
+                          After the restore, sign in with an account from the backup.
                         </p>
                       )}
                       <p>

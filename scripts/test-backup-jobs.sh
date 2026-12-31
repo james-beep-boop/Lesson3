@@ -452,8 +452,8 @@ printf '%s\n' "$others" >"$TEST_CRONTAB"
 : >"$school/calls"
 chmod 0555 "$school"
 drive_id() {
-  local mount major_minor device mount_id uuid disk_seq
-  while read -r mount major_minor device mount_id uuid; do
+  local mount major_minor device uuid disk_seq
+  while read -r mount major_minor device _ uuid; do
     if [[ "$mount" == "$1" ]]; then
       case "$device" in /dev/sdc1) disk_seq=33 ;; /dev/sdd1) disk_seq=40 ;; *) disk_seq=41 ;; esac
       printf '%s\n' "$mount" "$major_minor" "$device" "$disk_seq" "$uuid" | sha256sum | cut -c1-16
@@ -511,6 +511,20 @@ expect [ "$(grep -c '^backup' "$tmp/output")" == 1 ]
 expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tother' "$old_id")"
 TEST_INSTALLATION="$other_installation" job listed 'list\n'
 expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tsame' "$old_id")"
+marker="$old_usb/.lesson3-installation"
+mv "$marker" "$tmp/original-marker"
+job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+ln -s "$tmp/original-marker" "$marker"
+TEST_INSTALLATION="$other_installation" job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+rm "$marker"
+printf '%s\n' "$installation" 'damaged' >"$marker"
+job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
+mv "$tmp/original-marker" "$marker"
+TEST_INSTALLATION='' job listed 'list\n'
+expect has "$(printf 'backup\t%s\t7\tOTHERUSB\tunknown' "$old_id")"
 mv "$school/scripts/restore-db.sh" "$tmp/setup-restore.sh"
 cp "$tmp/scripts/restore-db.sh" "$school/scripts/restore-db.sh"
 usb_restore() { job "$1" 'restore %s %s %s\n%s\n2026-11-30\n' "${2:-$old_id}" "$run_id" "$actor" "$secret"; }
@@ -539,9 +553,10 @@ mv "$old_usb.saved" "$old_usb"
 for part in daily files school-recovery-key.age .lesson3-backup-volume; do
   mv "$old_usb/$part" "$old_usb/$part.saved"
   ln -s "$part.saved" "$old_usb/$part"
-  result=refused
-  if [[ "$part" == school-recovery-key.age ]]; then result=key-missing; fi
-  usb_restore "$result"
+  case "$part" in
+    school-recovery-key.age) usb_restore key-missing ;;
+    *) usb_restore refused ;;
+  esac
   rm "$old_usb/$part"
   mv "$old_usb/$part.saved" "$old_usb/$part"
 done
