@@ -46,7 +46,10 @@ import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
-import { prewarmDeckArtifacts, prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
+import {
+  prewarmDeckArtifactsTask,
+  prewarmOfficialDecksForRender,
+} from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
 import { recoverInterruptedJobs } from './jobs/interruptedJobs'
 import { fillJobSlots, stopJobsOnShutdown } from './jobs/runner'
@@ -58,7 +61,11 @@ import { markCountingStarted } from './lib/usageCounts'
 import { isSiteAdmin, staffUser } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
-import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
+import {
+  firstUserBootRefusal,
+  isUndefinedTableError,
+  PayloadBootRefusal,
+} from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { isCopiedServer } from './lib/copiedServer'
 import { positiveIntEnv } from './lib/env'
@@ -145,13 +152,18 @@ const email = process.env.SMTP_HOST
   : undefined
 
 const jobLimit = positiveIntEnv('JOBS_AUTORUN_LIMIT', 2)
+const renderStamp = `generator ${GENERATOR_RENDER_VERSION}, deck ${DECK_RENDER_VERSION}`
 
 /**
  * Queue the start-up warm scan. After the cache was emptied, a waiting scan would resume after the
  * plans it already visited and leave them cold, and `enqueueWarmLessonPlans` keeps a waiting scan;
  * so queue a scan from the first plan as well. Plans both scans visit are cache hits the second time.
  */
-async function warmAfterBoot(payload: Payload, cacheEmptied: boolean): Promise<void> {
+async function warmAfterBoot(
+  payload: Payload,
+  cacheEmptied: boolean,
+  isAppServer: boolean,
+): Promise<void> {
   if (cacheEmptied) {
     try {
       await payload.jobs.queue({
@@ -162,26 +174,8 @@ async function warmAfterBoot(payload: Payload, cacheEmptied: boolean): Promise<v
     } catch (err) {
       payload.logger.error({ err }, 'warmLessonPlans restart failed')
     }
-    const { docs } = await payload.find({
-      collection: 'decks',
-      where: { officialVersion: { exists: true } },
-      select: { officialVersion: true },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-    })
-    await prewarmDeckArtifacts(payload, {
-      versions: docs.flatMap((deck) =>
-        deck.officialVersion
-          ? [
-              typeof deck.officialVersion === 'number'
-                ? deck.officialVersion
-                : deck.officialVersion.id,
-            ]
-          : [],
-      ),
-    })
   }
+  if (isAppServer) await prewarmOfficialDecksForRender(payload, renderStamp)
   await enqueueWarmLessonPlans(payload)
 }
 
@@ -419,7 +413,7 @@ export default buildConfig({
       enabled: isPublicLibraryEnabled(),
       serverUrl: process.env.SERVER_URL,
     })
-    if (publicLibraryRefusal) throw new Error(publicLibraryRefusal)
+    if (publicLibraryRefusal) throw new PayloadBootRefusal(publicLibraryRefusal)
     // QUERY_COUNT=1 only (timing runs on throwaway databases): one log line per request with its
     // SQL query count. Off, this returns at once (lib/queryCount.ts).
     watchRequestQueries(payload.logger)
@@ -440,11 +434,12 @@ export default buildConfig({
       userCount,
       allowBootstrap: process.env.ALLOW_FIRST_USER_BOOTSTRAP === '1',
     })
-    if (refusal) throw new Error(refusal)
+    if (refusal) throw new PayloadBootRefusal(refusal)
     // Only in the app's own server: a `payload run` script also comes here, while the app may be
     // running jobs. Next sets NEXT_RUNTIME; scripts do not have it. A failure stops this start, and the
     // next request tries again.
-    if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const isAppServer = process.env.NEXT_RUNTIME === 'nodejs' && !isNextBuild
+    if (isAppServer) {
       await recoverInterruptedJobs(payload)
       stopJobsOnShutdown(payload)
     }
@@ -459,9 +454,7 @@ export default buildConfig({
     // An update that changes how documents are made leaves every prepared copy unusable; empty them
     // first so the warm job below has room to prepare them again (issue 1054). A failed clear may
     // still have deleted some, so it restarts the scan too.
-    const cleared = await clearArtifactsForNewRender(
-      `generator ${GENERATOR_RENDER_VERSION}, deck ${DECK_RENDER_VERSION}`,
-    ).then(
+    const cleared = await clearArtifactsForNewRender(renderStamp).then(
       (done) => {
         if (done) payload.logger.info('Render versions changed: emptied prepared documents')
         return done
@@ -471,7 +464,7 @@ export default buildConfig({
         return true
       },
     )
-    if (!(await isCopiedServer(payload))) void warmAfterBoot(payload, cleared)
+    if (!(await isCopiedServer(payload))) void warmAfterBoot(payload, cleared, isAppServer)
   },
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
