@@ -12,6 +12,7 @@
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
     "generate:technician-guide": "node --import tsx \"src/app/(frontend)/guide/technician/generate.ts\"",
+    "generate:step-guides": "node --import tsx src/components/Guide/steps/generate.ts",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint . --max-warnings=0",
     "knip": "knip",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,scss}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.{ts,mjs}\" \"*.{ts,mts,mjs}\"",

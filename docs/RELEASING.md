@@ -15,6 +15,17 @@ cat docs/changes/[0-9]*.md   # the bullets to copy into CHANGELOG
 git rm docs/changes/[0-9]*.md
 ```
 
+In the same PR, refresh the pictures in the step-by-step Guide pages. Look at each changed picture, then
+commit it. With the stack that CI starts for its browser tests running (`docs/TESTING.md`):
+
+```bash
+docker run --rm --network lesson3_default -v "$PWD/app:/app" -v /app/node_modules -w /app --env-file .env \
+  -e E2E_BASE_URL=http://lesson3-e2e:3000 -e GUIDE_PICTURES_WRITE=1 lesson3-e2e npm run test:e2e -- guidePictures.e2e
+```
+
+Without that stack, copy them from the release PR's CI run: in its `test-results` files, `guide-pictures/`
+has the same folders as `app/public/`.
+
 ## Publishing
 
 There are two ways to publish. Both start the same workflow, because both create the tag on `main`.

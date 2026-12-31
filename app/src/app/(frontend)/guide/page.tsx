@@ -16,6 +16,8 @@ import RolesChart from '@/components/Guide/RolesChart'
 import { OpenInManage } from '@/components/Guide/OpenInManage'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
+import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
+import { stepGuidePath } from '@/components/Guide/steps/stepGuide'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import {
   resolveGuidePanelState,
@@ -44,7 +46,11 @@ type UserGuidePageProps = {
 const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
   { id: 'manage', title: 'Manage', text: 'People, uploads and Official versions.' },
   { id: 'find', title: 'Find and read', text: 'Search the library and open a lesson.' },
-  { id: 'teach', title: 'Teach a lesson', text: 'Download the plan, presentation and handouts.' },
+  {
+    id: 'materials',
+    title: 'Open and download teaching materials',
+    text: 'Download the plan, presentation and handouts.',
+  },
   { id: 'adapt', title: 'Adapt a lesson', text: 'Edit plans and presentations, save versions.' },
   { id: 'talk', title: 'Talk to colleagues', text: 'Messages and discussions.' },
   { id: 'who', title: 'Who can do what', text: 'The three kinds of account.' },
@@ -54,6 +60,12 @@ const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
     text: 'The example chart and good-to-know facts.',
   },
 ]
+
+const StepGuideLink = () => (
+  <p>
+    <Link href={stepGuidePath(editLessonPlan)}>Step by step: {editLessonPlan.title}</Link>
+  </p>
+)
 
 const EDITORS = ['edit', 'sga', 'site'] as const
 const ADMINS = ['sga', 'site'] as const
@@ -465,15 +477,20 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             </GuideAccordionPanel>
           )}
 
-          {can('teach') && (
+          {can('materials') && (
             <GuideAccordionPanel
-              id="teach"
-              title="Teach a lesson"
+              id="materials"
+              title="Open and download teaching materials"
+              legacyAnchors={['teach']}
               subtitle="What comes with each lesson, how to download it, and how to present it."
               who={everyone}
             >
-              {can('teach.kit') && (
-                <GuideAccordionPanel id="teach.kit" title="What comes with a lesson" who={everyone}>
+              {can('materials.kit') && (
+                <GuideAccordionPanel
+                  id="materials.kit"
+                  title="What comes with a lesson"
+                  who={everyone}
+                >
                   <p>
                     Each lesson can come with these files. Not every lesson has all of them yet.
                   </p>
@@ -600,9 +617,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </GuideAccordionPanel>
               )}
 
-              {can('teach.present') && (
+              {can('materials.present') && (
                 <GuideAccordionPanel
-                  id="teach.present"
+                  id="materials.present"
                   title="Download and present a presentation"
                   who={everyone}
                 >
@@ -684,9 +701,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </GuideAccordionPanel>
               )}
 
-              {can('teach.share') && (
+              {can('materials.share') && (
                 <GuideAccordionPanel
-                  id="teach.share"
+                  id="materials.share"
                   title="Email or share documents"
                   who={everyone}
                 >
@@ -754,6 +771,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               subtitle="Edit lesson plans and presentations, save versions, and make a version Official."
               who={['edit', 'sga']}
             >
+              <StepGuideLink />
               <p>
                 With editing access, you can change most lesson content in {PRODUCT_NAME}. The
                 subjects and grades you can edit depend on your role. Subject-grade and Site
@@ -762,6 +780,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('adapt.edit-plan') && (
                 <GuideAccordionPanel id="adapt.edit-plan" title="Edit a lesson plan" who={EDITORS}>
+                  <StepGuideLink />
                   <ol className="guide-steps">
                     <li>Open a lesson in a subject and grade where you have editing access.</li>
                     <li>

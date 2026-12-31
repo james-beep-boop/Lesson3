@@ -26,9 +26,9 @@ export function computeGuideAvailablePanels(
     'find.favorites',
     'find.request-editing',
 
-    'teach.kit',
-    'teach.present',
-    'teach.share',
+    'materials.kit',
+    'materials.present',
+    'materials.share',
 
     canEdit && 'adapt.edit-plan',
     canEdit && 'adapt.edit-presentation',

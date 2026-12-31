@@ -331,6 +331,7 @@ for (const width of [1280, 390]) {
       '/messages',
       '/guide',
       '/guide/technician',
+      '/guide/edit-lesson-plan',
       '/ares-upload',
       '/manage',
       '/what-i-teach',

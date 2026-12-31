@@ -61,6 +61,10 @@ describe('the ids from before the guide was arranged by task', () => {
     ['teachers.discussions', 'talk.discussions', ['talk', 'talk.discussions']],
     ['subject-admins.promote', 'manage.make-official', ['manage', 'manage.make-official']],
     ['editing.recovery', 'adapt.drafts', ['adapt', 'adapt.drafts']],
+    ['teach', 'materials', ['materials']],
+    ['teach.kit', 'materials.kit', ['materials', 'materials.kit']],
+    ['teach.present', 'materials.present', ['materials', 'materials.present']],
+    ['teach.share', 'materials.share', ['materials', 'materials.share']],
   ])('?at=%s focuses %s', (at, target, open) => {
     expect(resolveGuidePanelState({ at }, everything)).toEqual({ open, focusTarget: target })
   })
@@ -68,7 +72,11 @@ describe('the ids from before the guide was arranged by task', () => {
   // A task whose text was split across panels opens all of them, whether the link used ?at= or
   // ?open=, and ?at= focuses the first (issue 742 review R1).
   it.each([
-    ['teachers.documents', ['teach', 'teach.present', 'teach.share'], 'teach.share'],
+    [
+      'teachers.documents',
+      ['materials', 'materials.present', 'materials.share'],
+      'materials.share',
+    ],
     [
       'editing.save',
       [
@@ -100,7 +108,7 @@ describe('the ids from before the guide was arranged by task', () => {
   it('opens every section an old role heading was split into', () => {
     expect(
       resolveGuidePanelState({ open: 'teachers,editing,site-admins' }, everything).open,
-    ).toEqual(['find', 'teach', 'adapt', 'talk', 'manage'])
+    ).toEqual(['find', 'materials', 'adapt', 'talk', 'manage'])
     expect(resolveGuidePanelState({ at: 'teachers' }, everything).focusTarget).toBe('find')
   })
 
@@ -137,7 +145,7 @@ describe('which guide sections a reader sees', () => {
 
   it('a Teacher without editing access sees no Adapt or Manage steps', () => {
     const teacher = user()
-    expect(sections(teacher)).toEqual(['find', 'teach', 'talk'])
+    expect(sections(teacher)).toEqual(['find', 'materials', 'talk'])
     expect(tasks(teacher, 'adapt')).toEqual([])
     expect(tasks(teacher, 'manage')).toEqual([])
   })
@@ -146,7 +154,7 @@ describe('which guide sections a reader sees', () => {
     const editing = user({
       assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'],
     })
-    expect(sections(editing)).toEqual(['who', 'find', 'teach', 'adapt', 'talk', 'role-notes'])
+    expect(sections(editing)).toEqual(['who', 'find', 'materials', 'adapt', 'talk', 'role-notes'])
     expect(tasks(editing, 'adapt')).toContain('adapt.edit-presentation')
     expect(tasks(editing, 'manage')).toEqual([])
   })

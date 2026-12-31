@@ -63,6 +63,7 @@ async function openMenu(user: User, frontend = true) {
 }
 /** Every row of the open menu, top to bottom, with its arrow. */
 const rows = () => Array.from(dropdown()!.children, (el) => el.textContent!.replace(/\s+/g, ' '))
+const STEPS = ['Step by step', 'Edit a lesson plan ↗']
 const NOTE = '↗ Opens in a new tab, so you can keep working here.'
 
 beforeEach(() => {
@@ -71,10 +72,7 @@ beforeEach(() => {
   find.mockReset()
   find.mockResolvedValue({ docs: [{ id: 10, subject: { name: 'Biology' }, grade: 10 }] })
 })
-afterEach(() => {
-  cleanup()
-  STEP_PAGES.length = 0
-})
+afterEach(cleanup)
 
 describe('Guide menu items', () => {
   it.each([
@@ -84,11 +82,11 @@ describe('Guide menu items', () => {
     ['Site administrator', siteAdmin, ['Technician guide ↗']],
   ])('for a %s, with the tour on frontend pages only', async (_label, user, extra) => {
     await openMenu(user)
-    expect(rows()).toEqual(['Overview ↗', ...extra, TOUR, NOTE])
+    expect(rows()).toEqual(['Overview ↗', ...STEPS, ...extra, TOUR, NOTE])
     cleanup()
     find.mockClear()
     await openMenu(user, false)
-    expect(rows()).toEqual(['Overview ↗', ...extra, NOTE])
+    expect(rows()).toEqual(['Overview ↗', ...STEPS, ...extra, NOTE])
     // The admin header does not read what only the tour needs.
     expect(find).not.toHaveBeenCalled()
   })
@@ -98,6 +96,7 @@ describe('Guide menu items', () => {
     const links = within(dropdown()!).getAllByRole('link')
     expect(links.map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
       ['Overview, opens in a new tab', '/guide'],
+      ['Edit a lesson plan, opens in a new tab', '/guide/edit-lesson-plan'],
       ['Technician guide, opens in a new tab', '/guide/technician'],
     ])
     for (const link of links) {
@@ -106,19 +105,21 @@ describe('Guide menu items', () => {
     }
   })
 
-  it('lists a step page under Step by step, only for the people who may see it', async () => {
+  it('lists a step page only for the people who may see it', async () => {
     STEP_PAGES.push({
-      label: 'Edit a lesson plan',
-      href: '/guide/edit-a-lesson-plan',
+      label: 'Upload lesson plans',
+      href: '/guide/upload-lesson-plans',
       visibleTo: (user) => (user.assignments ?? []).length > 0,
     })
-    await openMenu(editing)
-    expect(rows()).toEqual(['Overview ↗', 'Step by step', 'Edit a lesson plan ↗', TOUR, NOTE])
-    const link = screen.getByRole('link', { name: 'Edit a lesson plan, opens in a new tab' })
-    expect(link.getAttribute('target')).toBe('_blank')
-    cleanup()
-    await openMenu(teacher)
-    expect(rows()).toEqual(['Overview ↗', TOUR, NOTE])
+    try {
+      await openMenu(editing)
+      expect(rows()).toEqual(['Overview ↗', ...STEPS, 'Upload lesson plans ↗', TOUR, NOTE])
+      cleanup()
+      await openMenu(teacher)
+      expect(rows()).toEqual(['Overview ↗', ...STEPS, TOUR, NOTE])
+    } finally {
+      STEP_PAGES.pop()
+    }
   })
 })
 

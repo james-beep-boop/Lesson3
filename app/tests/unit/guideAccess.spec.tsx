@@ -69,7 +69,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(titles).toEqual([
       'Manage',
       'Find and read',
-      'Teach a lesson',
+      'Open and download teaching materials',
       'Adapt a lesson',
       'Talk to colleagues',
       'Who can do what',
@@ -83,7 +83,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     )
     expect(titles).toEqual([
       'Find and read',
-      'Teach a lesson',
+      'Open and download teaching materials',
       'Adapt a lesson',
       'Talk to colleagues',
       'Who can do what',
@@ -179,7 +179,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
 
   it('shows a plain Teacher three task cards, no role labels, and the What I teach link', async () => {
     const { container } = await renderGuide(user())
-    const titles = ['Find and read', 'Teach a lesson', 'Talk to colleagues']
+    const titles = ['Find and read', 'Open and download teaching materials', 'Talk to colleagues']
     expect(renderedCardTitles()).toEqual(titles)
     openSections(...titles, 'Find and read a lesson')
     for (const title of [
@@ -245,12 +245,12 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     const scroll = vi.fn()
     Element.prototype.scrollIntoView = scroll
     await renderGuide(user())
-    const trigger = screen.getByRole('button', { name: 'Teach a lesson' })
+    const trigger = screen.getByRole('button', { name: 'Open and download teaching materials' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     const card = within(screen.getByRole('navigation', { name: 'Tasks' })).getByRole('link', {
-      name: /Teach a lesson/,
+      name: /Open and download teaching materials/,
     })
-    expect(card.getAttribute('href')).toBe('/guide?at=teach')
+    expect(card.getAttribute('href')).toBe('/guide?at=materials')
     fireEvent.click(card)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('button', { name: 'What comes with a lesson' })).not.toBeNull()
@@ -281,6 +281,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
   it.each([
     ['teachers', 'find'],
     ['editors', 'adapt'],
+    ['teach', 'materials'],
     ['subject-admins', 'manage'],
     ['site-admins', 'manage'],
     ['site-admins.first-admin', 'manage.setup'],

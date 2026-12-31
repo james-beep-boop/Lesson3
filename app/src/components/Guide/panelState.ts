@@ -15,10 +15,10 @@ export const GUIDE_PANEL_IDS = [
   'find.read',
   'find.favorites',
   'find.request-editing',
-  'teach',
-  'teach.kit',
-  'teach.present',
-  'teach.share',
+  'materials',
+  'materials.kit',
+  'materials.present',
+  'materials.share',
   'adapt',
   'adapt.edit-plan',
   'adapt.edit-presentation',
@@ -62,22 +62,27 @@ export const GUIDE_PANEL_IDS = [
 export type GuidePanelId = (typeof GUIDE_PANEL_IDS)[number]
 
 /**
- * The role-based ids used before issue 742. Each maps to every panel that now holds part of its
- * content, so an old link opens all of them, with `?open=` and `?at=` alike: `?open=teachers` opens
- * all the teacher sections, `?at=editing.save` opens the four panels its text was split into. An
- * `?at=` target focuses the first of them the reader can see.
+ * Ids from before a rename, most of them the role-based ones used before issue 742. Each maps to
+ * every panel that now holds part of its content, so an old link opens all of them, with `?open=` and
+ * `?at=` alike: `?open=teachers` opens all the teacher sections, `?at=editing.save` opens the four
+ * panels its text was split into. An `?at=` target focuses the first of them the reader can see.
  */
 export const LEGACY_PANEL_IDS: Readonly<Record<string, readonly GuidePanelId[]>> = {
-  teachers: ['find', 'teach', 'talk'],
+  teachers: ['find', 'materials', 'talk'],
   'teachers.sign-in': ['find.sign-in'],
   'teachers.find-read': ['find.read'],
   'teachers.favorites': ['find.favorites'],
   // Its download and presentation steps moved to their own panel.
-  'teachers.documents': ['teach.share', 'teach.present'],
+  'teachers.documents': ['materials.share', 'materials.present'],
   'teachers.messages': ['talk.messages'],
   'teachers.discussions': ['talk.discussions'],
   'teachers.discussion-references': ['talk.references'],
   'teachers.request-editing': ['find.request-editing'],
+  // "Teach a lesson" until issue 1449.
+  teach: ['materials'],
+  'teach.kit': ['materials.kit'],
+  'teach.present': ['materials.present'],
+  'teach.share': ['materials.share'],
   editing: ['adapt'],
   'editing.open-edit': ['adapt.edit-plan'],
   // Saving, presentation editing, saved versions and Recently deleted all lived in this one panel.
