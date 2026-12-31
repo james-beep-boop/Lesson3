@@ -585,6 +585,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'and the password from the recovery sheet',
   },
   {
+    what: 'a reused school key can open backups from before this server’s setup date',
+    claim: 'the same key and password open backups made with it before the setup date',
+  },
+  {
     what: 'the recovery-key status describes the off-box school key accurately',
     claim: 'new backups are encrypted for a recovery key held by the school',
   },

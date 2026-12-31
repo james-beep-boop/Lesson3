@@ -13,6 +13,8 @@ const setupJobs = [
   { job: 'setup-start' },
   { job: 'usb-list' },
   { job: 'setup', drive, password: words, typed: words },
+  { job: 'setup', drive, password: words, typed: words, recovery: 'reuse' },
+  { job: 'setup', drive, password: words, typed: words, recovery: 'move', signInPassword: words },
   { job: 'setup', drive: 'resume', password: words, typed: words, sheet: true },
   { job: 'set-time', time: '06:30' },
   { job: 'sheet-shown' },
@@ -110,12 +112,60 @@ it('refuses a path, extra fields or a bad time before reaching the host', async 
   for (const body of [
     { job: 'setup', drive: '/media/school/SCHOOL BACKUP', password: words, typed: words },
     { job: 'setup', drive, password: words, typed: words, folder: '/tmp' },
+    { job: 'setup', drive, password: words, typed: words, recovery: 'move' },
+    {
+      job: 'setup',
+      drive,
+      password: words,
+      typed: words,
+      recovery: 'reuse',
+      signInPassword: words,
+    },
+    {
+      job: 'setup',
+      drive,
+      password: words,
+      typed: words,
+      recovery: 'move\nextra',
+      signInPassword: words,
+    },
     { job: 'usb-list', path: '/media' },
     { job: 'sheet-shown', password: words },
     { job: 'set-time', time: '25:00' },
   ]) {
     expect((await run(body, admin)).status).toBe(400)
   }
+})
+
+it('reports earlier recovery keys, then runs either choice without putting passwords in history', async () => {
+  const password = 'from-the-earlier-backup'
+  const previous = 'saved-for-earlier-installation'
+  const request = { job: 'setup', drive, password, typed: password }
+  const attempts = [
+    [request, 'usb-earlier-key'],
+    [{ ...request, recovery: 'reuse' }, 'set-up'],
+    [{ ...request, recovery: 'move', signInPassword: fx.password }, 'set-up'],
+    [
+      { ...request, drive: 'resume', password: previous, typed: previous },
+      'setup-installation-changed',
+    ],
+  ] as const
+
+  const wrong = await run({ ...request, recovery: 'move', signInPassword: 'wrong password' }, admin)
+  expect(wrong.status).toBe(401)
+
+  for (const [body, result] of attempts) {
+    const response = await run(body, admin)
+    expect(response.status).toBe(202)
+    const { id } = await response.json()
+    await expect
+      .poll(async () => (await recent(admin)).jobs.find((job: { id: number }) => job.id === id))
+      .toMatchObject({ id, job: 'setup', result })
+  }
+  const history = JSON.stringify(await recent(admin))
+  expect(history).not.toContain(password)
+  expect(history).not.toContain(previous)
+  expect(history).not.toContain(fx.password)
 })
 
 it.each(['setupTeachingMaterials', 'aresUpload'] as const)(

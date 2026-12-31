@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { teachingMaterialsBusyMessage } from '../../lib/backupJobProtocol'
 import type {
   BackupJobRequest,
+  BackupKeyChoice,
   BackupJobResult,
   BackupPlace,
   BackupProgress,
@@ -48,12 +49,21 @@ const setupResults: Partial<Record<BackupJobResult, string>> = {
   incomplete: 'The server could not confirm the result. Open setup again to carry on.',
 }
 
-type SetupResult = BackupJobResult | 'teaching-materials-busy'
-const message = (result: SetupResult) =>
-  result === 'teaching-materials-busy'
-    ? teachingMaterialsBusyMessage
-    : (setupResults[result] ?? backupResultText[result])
+type SetupResult = BackupJobResult | 'teaching-materials-busy' | 'sign-in-required'
+function message(result: SetupResult) {
+  if (result === 'teaching-materials-busy') return teachingMaterialsBusyMessage
+  if (result === 'sign-in-required')
+    return 'Check your sign-in password. If you have been signed out, sign in again.'
+  return setupResults[result] ?? backupResultText[result]
+}
 
+const recoveryOptions: SetupResult[] = [
+  'usb-earlier-key',
+  'usb-key-missing',
+  'usb-keys-unverified',
+  'usb-ares-key-changed',
+  'earlier-key-mismatch',
+]
 // The sheet step runs right after setup, while the server restarts the app for the new settings.
 const sheetRetry: SetupResult[] = ['busy', 'unavailable', 'incomplete', 'teaching-materials-busy']
 const sheetDeadlineMs = 5 * 60 * 1000
@@ -83,6 +93,9 @@ async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<
   const reply = await runBackupJob<Outcome>(request, signal)
   if (reply.ok) return reply.body
   if (reply.teachingMaterialsBusy) return { result: 'teaching-materials-busy' }
+  if (request.job === 'setup' && request.recovery === 'move' && reply.status === 401) {
+    return { result: 'sign-in-required' }
+  }
   return { result: reply.refusal === 'busy' ? 'busy' : 'unavailable' }
 }
 
@@ -91,6 +104,7 @@ type Phase =
   | { name: 'loading' }
   | { name: 'drive'; drives: UsbDrive[] }
   | { name: 'password' }
+  | { name: 'recovery' }
   | { name: 'running' }
   | { name: 'sheet' }
   | { name: 'done' }
@@ -119,12 +133,16 @@ export function BackupSetup({
   const router = useRouter()
   const driveName = useId()
   const typedId = useId()
+  const newPasswordId = useId()
+  const signInPasswordId = useId()
   const timeId = useId()
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
   const [materialsBusy, setMaterialsBusy] = useState<boolean>()
   const [status, setStatus] = useState<SetupStatus>()
   const [notice, setNotice] = useState('')
   const [drive, setDrive] = useState('none')
+  const [recovery, setRecovery] = useState<BackupKeyChoice>()
+  const [canReuse, setCanReuse] = useState(false)
   const [written, setWritten] = useState(false)
   const [progress, setProgress] = useState('')
   const [time, setTime] = useState('02:00')
@@ -150,6 +168,8 @@ export function BackupSetup({
     setPhase({ name: 'loading' })
     setNotice('')
     setWritten(false)
+    setRecovery(undefined)
+    setCanReuse(false)
     setPassword('')
     const outcome = await runJob({ job: 'setup-start' })
     if (outcome.result !== 'setup-ready' || !outcome.setup) {
@@ -246,8 +266,14 @@ export function BackupSetup({
     event.preventDefault()
     if (materialsBusy !== false || !status || !stopped.current) return
     const signal = stopped.current.signal
-    const typed = String(new FormData(event.currentTarget).get('typed') ?? '')
-    const suggested = status.state === 'new' ? status.password! : typed
+    const data = new FormData(event.currentTarget)
+    const typed = String(data.get('typed') ?? '')
+    const suggested =
+      recovery === 'move'
+        ? String(data.get('newPassword') ?? '')
+        : status.state === 'new' && !recovery
+          ? status.password!
+          : typed
     if (typed !== suggested) {
       setNotice(
         'That does not match the password shown before. Check your paper and type it again.',
@@ -270,6 +296,10 @@ export function BackupSetup({
             drive: status.chosen !== undefined ? 'resume' : drive,
             password: suggested,
             typed,
+            ...(recovery ? { recovery } : {}),
+            ...(recovery === 'move'
+              ? { signInPassword: String(data.get('signInPassword') ?? '') }
+              : {}),
           },
           signal,
         )
@@ -295,7 +325,18 @@ export function BackupSetup({
       return
     }
     setNotice(result === 'incomplete' && status.state !== 'sheet' ? sheetLater : message(result))
-    setPhase({ name: 'idle' })
+    if (recoveryOptions.includes(result)) {
+      setCanReuse(result === 'usb-earlier-key')
+      setRecovery(undefined)
+      setPhase({ name: 'recovery' })
+    } else if (
+      (result === 'wrong-password' && recovery === 'reuse') ||
+      result === 'sign-in-required'
+    ) {
+      setPhase({ name: 'password' })
+    } else {
+      setPhase({ name: 'idle' })
+    }
   }
 
   // The sheet is painted on screen: from now on the server does not offer it again. The report waits
@@ -451,9 +492,69 @@ export function BackupSetup({
         </form>
       )}
 
+      {phase.name === 'recovery' && (
+        <div>
+          <p role="status">{notice}</p>
+          <p>
+            Starting again moves the old backups into a dated folder on the same drive. They still
+            need the old recovery sheet or ARES.
+          </p>
+          <div className={styles.actions}>
+            {canReuse && (
+              <button
+                type="button"
+                className={primary}
+                onClick={() => {
+                  setRecovery('reuse')
+                  setNotice('')
+                  setPhase({ name: 'password' })
+                }}
+              >
+                Carry on with this school’s earlier key (recommended)
+              </button>
+            )}
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                setRecovery('move')
+                setNotice('')
+                setPhase({ name: 'password' })
+              }}
+            >
+              Start again with a new key
+            </button>
+            <button type="button" className={button} onClick={() => void start()}>
+              Back to backup setup
+            </button>
+          </div>
+        </div>
+      )}
+
       {phase.name === 'password' && status && (
         <form onSubmit={(event) => void setUp(event)} autoComplete="off">
-          {status.state === 'sheet' ? (
+          {recovery === 'reuse' ? (
+            <p>Use the backup password from the school’s earlier recovery sheet.</p>
+          ) : recovery === 'move' ? (
+            <>
+              <label htmlFor={newPasswordId}>
+                Choose a new backup password (at least 12 characters)
+              </label>
+              <input
+                id={newPasswordId}
+                name="newPassword"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                minLength={12}
+                maxLength={1024}
+                className={styles.field}
+              />
+              <p>Write the new password on paper. Then type it back below.</p>
+            </>
+          ) : status.state === 'sheet' ? (
             <p>
               Backups were set up while this page was closed. Type the backup password from your
               paper to see the recovery sheet.
@@ -480,7 +581,7 @@ export function BackupSetup({
               </div>
             </>
           ) : null}
-          {(status.state !== 'new' || written) && (
+          {(recovery || status.state !== 'new' || written) && (
             <>
               <label htmlFor={typedId}>Type the backup password from your paper</label>
               <input
@@ -494,15 +595,38 @@ export function BackupSetup({
                 maxLength={1024}
                 className={styles.field}
               />
+              {recovery === 'move' && (
+                <>
+                  <label htmlFor={signInPasswordId}>
+                    Type your sign-in password to confirm the move
+                  </label>
+                  <input
+                    id={signInPasswordId}
+                    name="signInPassword"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    maxLength={1024}
+                    className={styles.field}
+                  />
+                </>
+              )}
               <div className={styles.actions}>
                 <button type="submit" className={primary} disabled={materialsBusy !== false}>
-                  {status.state === 'sheet'
-                    ? 'Show recovery sheet'
-                    : status.state === 'resume'
+                  {recovery === 'move'
+                    ? 'Move old backups aside'
+                    : recovery === 'reuse' || status.state === 'resume'
                       ? 'Carry on'
-                      : 'Set up backups'}
+                      : status.state === 'sheet'
+                        ? 'Show recovery sheet'
+                        : 'Set up backups'}
                 </button>
-                {status.state === 'new' && (
+                {recovery && (
+                  <button type="button" className={button} onClick={() => void start()}>
+                    Back to backup setup
+                  </button>
+                )}
+                {!recovery && status.state === 'new' && (
                   <button type="button" className={button} onClick={() => void start()}>
                     Start again with a new password
                   </button>
@@ -619,7 +743,12 @@ export function BackupSetup({
         className={progress || waitingForMaterials ? undefined : backupResultClass(notice)}
         role="status"
       >
-        {progress || (waitingForMaterials ? teachingMaterialsBusyMessage : notice)}
+        {progress ||
+          (waitingForMaterials
+            ? teachingMaterialsBusyMessage
+            : phase.name === 'recovery'
+              ? ''
+              : notice)}
       </p>
     </div>
   )
