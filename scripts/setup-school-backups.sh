@@ -423,6 +423,7 @@ check_setup_pool() {
 }
 # Check existing markers before offering either choice. Never adopt or move an unmarked pool.
 has_marker() { [[ -e "$WRITE_ROOT/.lesson3-installation" || -L "$WRITE_ROOT/.lesson3-installation" ]]; }
+usb_key_readable() { [[ -f "$USB_KEY" && -r "$USB_KEY" && ! -L "$USB_KEY" ]]; }
 CHECKED_KEY="$TMP/school-recovery-key.age"
 KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_space
 exec 5>"$WRITE_ROOT/.lesson3-school-key.lock"
@@ -469,12 +470,21 @@ if [[ -n "$REMOTE" ]]; then
       RESULT=setup-failed
       read_pool
       USB_KEY="$WRITE_ROOT/school-recovery-key.age"
+      if [[ ! -s "$TMP/usb-recipients" ]] && ! usb_key_readable; then
+        # A backup without supporting files never wrote a recipient stamp. If the locked key is
+        # also gone, do not treat the existing archive streams as a new backup place.
+        for archive in "$WRITE_ROOT"/{daily,weekly,monthly,premigrate}/*.dump.age; do
+          if [[ -f "$archive" && ! -L "$archive" ]]; then
+            fail usb-no-recovery-key 'the USB holds backups but has no readable locked school key or recipient record'
+          fi
+        done
+      fi
       if [[ -f "$TMP/usb-recipients" || -e "$USB_KEY" || -L "$USB_KEY" ]]; then
         has_marker || fail usb-keys-conflict 'the USB backup folder has no installation marker'
       fi
       if can_choose_recovery && [[ -f "$TMP/usb-recipients" || -e "$USB_KEY" || -L "$USB_KEY" ]]; then
         reason=usb-earlier-key
-        if [[ ! -f "$USB_KEY" || ! -r "$USB_KEY" || -L "$USB_KEY" ]]; then
+        if ! usb_key_readable; then
           reason=usb-key-missing
           if [[ ! -f "$TMP/usb-recipients" ]] || ! grep -Fxq -- "$ARES_RECIPIENT" "$TMP/usb-recipients"; then
             fail usb-no-recovery-key 'the USB locked school key is missing or unreadable and the ARES recovery key cannot be matched'

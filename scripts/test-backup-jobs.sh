@@ -990,6 +990,34 @@ published_key="$school/disk/.school-recovery-key.age.before-recovery"
 original_without_pool="$tmp/original-usb-without-pool"
 cp -a -- "$original" "$original_without_pool"
 rm -r -- "$original_without_pool/files"
+# A folder can still contain backups after both records of their recovery keys are lost.
+# Setup must leave it alone instead of claiming it for a new key.
+(
+  original="$original_without_pool"
+  for stream in daily weekly monthly premigrate; do
+    restored
+    rm -- "$usb_folder/school-recovery-key.age"
+    if [[ "$stream" != daily ]]; then mv -- "$usb_folder/daily" "$usb_folder/$stream"; fi
+    case "$stream" in
+      weekly) mkdir "$usb_folder/files"; touch "$usb_folder/files/.recipients" ;;
+      monthly) mkdir "$usb_folder/files"; cp -- "$usb_folder/$stream/${old_backup##*/}" "$usb_folder/files/orphan.age" ;;
+    esac
+    snapshot="$tmp/usb-before-$stream"
+    cp -a -- "$usb_folder" "$snapshot"
+    cp -- "$school/.env" "$tmp/before.env"
+    setup_job usb-no-recovery-key "$usb_id" "$new_password"
+    expect cmp "$tmp/before.env" "$school/.env"
+    expect diff -r -- "$snapshot" "$usb_folder"
+    expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ] && expect [ ! -e "$receipt" ]
+  done
+  v132_state published
+  setup_job usb-no-recovery-key resume "$old_password" reuse
+  setup_job usb-no-recovery-key resume "$new_password" move
+  expect diff -r -- "$snapshot" "$usb_folder"
+  expect cmp "$tmp/legacy-key" "$key"
+  expect [ ! -e "$published_key" ] && expect [ ! -e "$receipt" ]
+)
+
 (
   original="$original_without_pool"
   restored
