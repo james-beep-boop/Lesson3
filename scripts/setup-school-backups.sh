@@ -343,6 +343,10 @@ if ! choice_fixed; then
   remember external-dir "$REMOTE"
 fi
 REMOTE="$(cat "$STATE_DIR/external-dir")"
+DISK_MOVE_CODE=''
+if [[ -f "$STATE_DIR/move-disk" ]]; then
+  read -r DISK_MOVE_CODE <"$STATE_DIR/move-disk"
+fi
 MOVE_VOLUME=''
 if [[ -f "$STATE_DIR/move-usb" ]]; then
   read -r SETUP_MOVE_CODE MOVE_VOLUME <"$STATE_DIR/move-usb"
@@ -421,6 +425,14 @@ check_setup_pool() {
   [[ ! -f "$TMP/$1-recipients" ]] || { [[ -n "$RECIPIENT" ]] && pool_matches "$1"; } \
     || fail "$1-keys-conflict" 'this backup folder uses other recovery keys; keep it for those backups'
 }
+before_key_checkpoint() {
+  [[ ! -e "$RECEIPT" && ! -f "$STATE_DIR/key" && ! -f "$STATE_DIR/recipient" && ! -f "$STATE_DIR/backup" ]]
+}
+new_move_code() {
+  local id
+  read -r id </proc/sys/kernel/random/uuid
+  printf '%s' "$id" | sha256sum | cut -d' ' -f1
+}
 # Check existing markers before offering either choice. Never adopt or move an unmarked pool.
 has_marker() { [[ -e "$WRITE_ROOT/.lesson3-installation" || -L "$WRITE_ROOT/.lesson3-installation" ]]; }
 usb_key_readable() { [[ -f "$USB_KEY" && -r "$USB_KEY" && ! -L "$USB_KEY" ]]; }
@@ -428,17 +440,26 @@ CHECKED_KEY="$TMP/school-recovery-key.age"
 KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_space
 exec 5>"$WRITE_ROOT/.lesson3-school-key.lock"
 flock -n 5 || die 'another setup is using this disk backup folder'
-if has_marker; then check_marker; fi
+if has_marker; then SETUP_MOVE_CODE="$DISK_MOVE_CODE" check_marker; fi
 read_pool
 if [[ -f "$TMP/disk-recipients" ]] && ! has_marker; then
   fail disk-keys-conflict 'the disk file pool has no installation marker'
 fi
+MOVE_DISK=0
+# Updating a school whose setup was interrupted can write an ARES-only pool on the disk.
+# A different pool still needs a technician to identify its recovery keys.
+if [[ -n "$DISK_MOVE_CODE" ]] || { before_key_checkpoint &&
+  cmp -s -- "$TMP/disk-recipients" <(pool_recipient_stamp "$ARES_RECIPIENT" ''); }; then
+  MOVE_DISK=1
+fi
+check_setup_disk_pool() {
+  if [[ "$MOVE_DISK" == 0 || -f "$STATE_DIR/disk-moved" ]]; then check_setup_pool disk; fi
+}
 
 # Before the key checkpoint, v1.32 could publish a disk key and then stop at its USB key check.
 # A different locked key on this same school's USB drive can still be handled by a recovery choice.
 can_choose_recovery() {
-  [[ ! -e "$RECEIPT" && ! -f "$REPLACEMENT" && ! -f "$STATE_DIR/move-usb" &&
-    ! -f "$STATE_DIR/key" && ! -f "$STATE_DIR/recipient" && ! -f "$STATE_DIR/backup" ]] || return 1
+  before_key_checkpoint && [[ ! -f "$REPLACEMENT" && ! -f "$STATE_DIR/move-usb" ]] || return 1
   if [[ -f "$CANONICAL_KEY" ]]; then
     [[ -f "$USB_KEY" && ! -L "$USB_KEY" ]] && ! cmp -s -- "$CANONICAL_KEY" "$USB_KEY"
   else
@@ -512,15 +533,14 @@ if [[ -n "$REMOTE" ]]; then
             unlock_school_key "$CHECKED_KEY"
             [[ "$RECIPIENT" != "$ARES_RECIPIENT" ]] && pool_matches usb \
               || fail earlier-key-mismatch 'the unlocked school key and the configured ARES key do not match the USB file pool'
-            check_setup_pool disk
+            check_setup_disk_pool
             preserve_setup_key
             ;;
           move)
-            check_setup_pool disk
+            check_setup_disk_pool
             MOVE_VOLUME="$(usb_volume_id "$REMOTE")" || fail usb-move-failed 'cannot identify the USB volume'
             preserve_setup_key
-            read -r MOVE_ID </proc/sys/kernel/random/uuid
-            SETUP_MOVE_CODE="$(printf '%s' "$MOVE_ID" | sha256sum | cut -d' ' -f1)"
+            SETUP_MOVE_CODE="$(new_move_code)"
             remember move-usb "$SETUP_MOVE_CODE $MOVE_VOLUME"
             ;;
           *) fail "$reason" 'this USB backup folder uses earlier recovery keys' ;;
@@ -552,7 +572,7 @@ if [[ ! -f "$CANONICAL_KEY" && ( -f "$STATE_DIR/key-created-at" || -f "$STATE_DI
 fi
 if [[ ! -f "$KEY_FILE" && ! -f "$STAGED_KEY" ]]; then
   # A new key cannot use an existing pool. Catch this before generating it.
-  check_setup_pool disk
+  check_setup_disk_pool
   check_setup_pool remote
   if [[ -n "$EXISTING_RECIPIENT" ]]; then
     [[ -f "$STATE_DIR/previous-recipient" ]] || remember previous-recipient "$EXISTING_RECIPIENT"
@@ -570,7 +590,8 @@ stage_key() {
   echo 'setup-school-backups: key-staged complete'
 }
 prepare_destinations() {
-  KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; claim_marker
+  KIND=disk; DEST_ROOT="$DISK_DIR"; open_local
+  SETUP_MOVE_CODE="$DISK_MOVE_CODE" claim_marker
   if [[ -n "$REMOTE" ]]; then
     select_external
     if [[ "$KIND" == usb ]]; then
@@ -587,7 +608,7 @@ prepare_destinations() {
   setting BACKUP_RCLONE_REMOTE "$REMOTE"
   [[ -f "$STATE_DIR/destinations" ]] || checkpoint destinations
 }
-if [[ ! -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
+if [[ "$MOVE_DISK" == 0 && ! -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
 if [[ "$RECOVERY" == reuse ]]; then
   stage_key <"$CHECKED_KEY"
 fi
@@ -637,10 +658,19 @@ if [[ -n "$EXISTING_RECIPIENT" && "$EXISTING_RECIPIENT" != "$RECIPIENT" ]]; then
   [[ ! -f "$STATE_DIR/recipient" && -f "$STATE_DIR/previous-recipient" && "$(cat "$STATE_DIR/previous-recipient")" == "$EXISTING_RECIPIENT" ]] \
     || die 'the configured school key changed during setup; no key was replaced'
 fi
-check_setup_pool disk
+check_setup_disk_pool
 if [[ ! -f "$STATE_DIR/move-usb" || -f "$STATE_DIR/usb-moved" ]]; then check_setup_pool usb; fi
 check_setup_pool remote
 
+if [[ "$MOVE_DISK" == 1 && ! -f "$STATE_DIR/disk-moved" ]]; then
+  if [[ -z "$DISK_MOVE_CODE" ]]; then
+    DISK_MOVE_CODE="$(new_move_code)"
+    remember move-disk "$DISK_MOVE_CODE"
+  fi
+  BACKUP_DISK_DIR="$DISK_DIR" "$SCRIPT_DIR/backup-db.sh" --move-old disk "$DISK_MOVE_CODE" --setup \
+    || fail disk-keys-conflict 'could not move the ARES-only disk backups aside; carry on after fixing the cause'
+  checkpoint disk-moved
+fi
 if [[ -f "$STATE_DIR/move-usb" && ! -f "$STATE_DIR/usb-moved" ]]; then
   MOVE_STATUS=0
   BACKUP_RCLONE_REMOTE="$REMOTE" "$SCRIPT_DIR/backup-db.sh" --move-old usb "$SETUP_MOVE_CODE" --setup "$MOVE_VOLUME" || MOVE_STATUS=$?
@@ -650,7 +680,7 @@ if [[ -f "$STATE_DIR/move-usb" && ! -f "$STATE_DIR/usb-moved" ]]; then
     *) fail usb-move-failed 'could not move the earlier backups aside; carry on after fixing the cause' ;;
   esac
 fi
-if [[ -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
+if [[ "$MOVE_DISK" == 1 || -f "$STATE_DIR/move-usb" ]]; then prepare_destinations; fi
 
 if [[ "$KEY_FILE" == "$STAGED_KEY" ]]; then
   if [[ "$STAGED_KEY" == "$REPLACEMENT" && "$CANONICAL_KEY" -ef "$PRESERVED_KEY" ]]; then
@@ -697,6 +727,10 @@ if [[ ! -f "$STATE_DIR/recipient" ]]; then
   # The browser's app is waiting for this job, so browser setup does this last (below).
   if [[ "$MODE" == terminal ]]; then docker compose up -d --no-deps --no-build --pull never --wait app; fi
   checkpoint recipient
+fi
+if [[ "$MOVE_DISK" == 1 ]]; then
+  rm -f -- "$DISK_DIR/.lesson3-setup-moving"
+  sync -f "$DISK_DIR"
 fi
 if [[ -f "$STATE_DIR/move-usb" ]]; then
   select_external; open_setup_usb; verify_mount; check_marker

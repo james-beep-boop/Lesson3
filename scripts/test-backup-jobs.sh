@@ -899,10 +899,12 @@ test_folder="${usb_folder%/*}"
 normal_stage="$school/disk/.school-recovery-key.age.staged"
 replacement_stage="$school/disk/.school-recovery-key.age.replacement"
 restored() {
+  local source="${1:-$original}"
   # This deletes only the throwaway fixture. A real setup never clears a backup place.
-  rm -rf -- "$state" "$receipt" "$school/disk" "$school/out/ops/backup" "$test_folder"/lesson3-backups*
+  rm -rf -- "$state" "$receipt" "$school/disk" "$school"/disk-old-* \
+    "$school/out/ops/backup" "$test_folder"/lesson3-backups*
   mkdir -p "$school/disk"
-  cp -a -- "$original" "$usb_folder"
+  cp -a -- "$source" "$usb_folder"
   cat >"$school/.env" <<ENV
 BACKUP_BROWSER_CONTROL=1
 BACKUP_DISK_DIR=$school/disk
@@ -934,10 +936,10 @@ setup_job() { # result, drive, password [, earlier-key choice]
   job "$1" 'setup %s\n%s\n%s\n' "$header" "$3" "$3"
 }
 compare_files() {
-  local rel
+  local rel source="${2:-$original}"
   while IFS= read -r -d '' rel; do
-    cmp -- "$original/${rel#./}" "$1/${rel#./}" || return
-  done < <(cd "$original" && find . -type f -print0)
+    cmp -- "$source/${rel#./}" "$1/${rel#./}" || return
+  done < <(cd "$source" && find . -type f -print0)
 }
 both_open() {
   local place="$1" chosen_password="$2" old_place="$3" newest
@@ -945,7 +947,7 @@ both_open() {
   expect [ -n "$newest" ]
   expect opens "$old_password" "$old_place/school-recovery-key.age" "$old_place/$old_backup" 'backup before restore'
   expect opens "$chosen_password" "$place/school-recovery-key.age" "$place/daily/$newest" 'backup after restore'
-  expect compare_files "$old_place"
+  expect compare_files "$old_place" "${4:-$original}"
 }
 archive_is_complete() {
   local -a archives=("$test_folder"/lesson3-backups-old-*)
@@ -953,8 +955,49 @@ archive_is_complete() {
   [[ -d "${archives[0]}" ]]
   expect [ ! -e "$usb_folder/$old_backup" ]
   expect [ ! -e "$usb_folder/.lesson3-setup-moving" ]
-  both_open "$usb_folder" "$new_password" "${archives[0]}"
+  both_open "$usb_folder" "$new_password" "${archives[0]}" "${1:-$original}"
 }
+
+before_update="$tmp/before-update-disk"
+premigrate_archive=premigrate/lesson3-20261229T000000Z-premigrate-v1.33.dump.age
+mkdir -p "$before_update"/{premigrate,files}
+cp -- "$original/.lesson3-installation" "$before_update/"
+pool_recipient_stamp "$ares" '' >"$before_update/files/.recipients"
+printf 'database before update' | age -r "$ares" -o "$before_update/$premigrate_archive"
+printf 'supporting file before update' | age -r "$ares" -o "$before_update/files/fixture.age"
+updated_from_v132() {
+  restored
+  v132_state
+  printf 'BACKUP_AGE_RECIPIENT_SCHOOL=\n' >>"$school/.env"
+  rm -- "$state/previous-recipient"
+  cp -a -- "$before_update/." "$school/disk/"
+  mkdir -p "$school/disk/before-setup"
+  cp -- "$before_update/$premigrate_archive" "$school/disk/before-setup/manual.dump.age"
+}
+disk_archive_is_complete() {
+  local -a archives=("$school"/disk-old-*)
+  expect [ "${#archives[@]}" == 1 ]
+  expect compare_files "${archives[0]}" "$before_update"
+  expect cmp "$before_update/$premigrate_archive" "$school/disk/before-setup/manual.dump.age"
+  expect [ ! -e "$school/disk/$premigrate_archive" ]
+  expect [ ! -e "$school/disk/.lesson3-setup-moving" ]
+}
+
+updated_from_v132
+setup_job usb-earlier-key resume "$other_password"
+setup_job wrong-password resume "$other_password" reuse
+expect compare_files "$school/disk" "$before_update"
+setup_job set-up resume "$old_password" reuse
+expect cmp "$tmp/legacy-key" "$normal_stage"
+disk_archive_is_complete
+both_open "$usb_folder" "$old_password" "$usb_folder"
+
+updated_from_v132
+setup_job usb-earlier-key resume "$other_password"
+setup_job set-up resume "$new_password" move
+expect cmp "$tmp/legacy-key" "$normal_stage"
+disk_archive_is_complete
+archive_is_complete
 
 restored
 setup_job usb-earlier-key "$usb_id" "$new_password"
@@ -992,45 +1035,39 @@ cp -a -- "$original" "$original_without_pool"
 rm -r -- "$original_without_pool/files"
 # A folder can still contain backups after both records of their recovery keys are lost.
 # Setup must leave it alone instead of claiming it for a new key.
-(
-  original="$original_without_pool"
-  for stream in daily weekly monthly premigrate; do
-    restored
-    rm -- "$usb_folder/school-recovery-key.age"
-    if [[ "$stream" != daily ]]; then mv -- "$usb_folder/daily" "$usb_folder/$stream"; fi
-    case "$stream" in
-      weekly) mkdir "$usb_folder/files"; touch "$usb_folder/files/.recipients" ;;
-      monthly) mkdir "$usb_folder/files"; cp -- "$usb_folder/$stream/${old_backup##*/}" "$usb_folder/files/orphan.age" ;;
-    esac
-    snapshot="$tmp/usb-before-$stream"
-    cp -a -- "$usb_folder" "$snapshot"
-    cp -- "$school/.env" "$tmp/before.env"
-    setup_job usb-no-recovery-key "$usb_id" "$new_password"
-    expect cmp "$tmp/before.env" "$school/.env"
-    expect diff -r -- "$snapshot" "$usb_folder"
-    expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ] && expect [ ! -e "$receipt" ]
-  done
-  v132_state published
-  setup_job usb-no-recovery-key resume "$old_password" reuse
-  setup_job usb-no-recovery-key resume "$new_password" move
+for stream in daily weekly monthly premigrate; do
+  restored "$original_without_pool"
+  rm -- "$usb_folder/school-recovery-key.age"
+  if [[ "$stream" != daily ]]; then mv -- "$usb_folder/daily" "$usb_folder/$stream"; fi
+  case "$stream" in
+    weekly) mkdir "$usb_folder/files"; touch "$usb_folder/files/.recipients" ;;
+    monthly) mkdir "$usb_folder/files"; cp -- "$usb_folder/$stream/${old_backup##*/}" "$usb_folder/files/orphan.age" ;;
+  esac
+  snapshot="$tmp/usb-before-$stream"
+  cp -a -- "$usb_folder" "$snapshot"
+  cp -- "$school/.env" "$tmp/before.env"
+  setup_job usb-no-recovery-key "$usb_id" "$new_password"
+  expect cmp "$tmp/before.env" "$school/.env"
   expect diff -r -- "$snapshot" "$usb_folder"
-  expect cmp "$tmp/legacy-key" "$key"
-  expect [ ! -e "$published_key" ] && expect [ ! -e "$receipt" ]
-)
+  expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ] && expect [ ! -e "$receipt" ]
+done
+v132_state published
+setup_job usb-no-recovery-key resume "$old_password" reuse
+setup_job usb-no-recovery-key resume "$new_password" move
+expect diff -r -- "$snapshot" "$usb_folder"
+expect cmp "$tmp/legacy-key" "$key"
+expect [ ! -e "$published_key" ] && expect [ ! -e "$receipt" ]
 
-(
-  original="$original_without_pool"
-  restored
-  v132_state published
-  setup_job usb-keys-unverified resume "$other_password"
-  setup_job usb-keys-unverified resume "$old_password" reuse
-  expect cmp "$tmp/legacy-key" "$key"
-  expect [ ! -e "$published_key" ]
-  expect diff -r -- "$original" "$usb_folder"
-  setup_job set-up resume "$new_password" move
-  expect cmp "$tmp/legacy-key" "$published_key"
-  archive_is_complete
-)
+restored "$original_without_pool"
+v132_state published
+setup_job usb-keys-unverified resume "$other_password"
+setup_job usb-keys-unverified resume "$old_password" reuse
+expect cmp "$tmp/legacy-key" "$key"
+expect [ ! -e "$published_key" ]
+expect diff -r -- "$original_without_pool" "$usb_folder"
+setup_job set-up resume "$new_password" move
+expect cmp "$tmp/legacy-key" "$published_key"
+archive_is_complete "$original_without_pool"
 
 # If the USB key has a matching recipient stamp, the published disk key can also be set aside
 # to reuse the earlier key. A wrong password leaves both places untouched.
@@ -1078,7 +1115,7 @@ mkdir -p "$school/disk/files"
 cp -- "$original/.lesson3-installation" "$school/disk/"
 cp -- "$original/files/.recipients" "$school/disk/files/"
 setup_job disk-keys-conflict none "$new_password"
-printf '\n%s\n' "$ares" >"$school/disk/files/.recipients"
+pool_recipient_stamp "$legacy_recipient" '' >"$school/disk/files/.recipients"
 setup_job disk-keys-conflict none "$new_password"
 expect [ ! -e "$key" ] && expect [ ! -e "$normal_stage" ]
 
@@ -1137,15 +1174,19 @@ for step in "$state/move-usb" "$replacement_stage" '*/.lesson3-setup-moving' '*/
   cut_setup "$step" move "$new_password"
   archive_is_complete
 done
-(
-  original="$original_without_pool"
-  for step in "$state/move-usb" "$replacement_stage" "rm:$key" "$key"; do
-    restored
-    v132_state published
-    cut_setup "$step" move "$new_password" resume
-    expect cmp "$tmp/legacy-key" "$published_key"
-    archive_is_complete
-  done
-)
+for step in "$state/move-usb" "$replacement_stage" "rm:$key" "$key"; do
+  restored "$original_without_pool"
+  v132_state published
+  cut_setup "$step" move "$new_password" resume
+  expect cmp "$tmp/legacy-key" "$published_key"
+  archive_is_complete "$original_without_pool"
+done
+for step in "$state/move-disk" "$school/disk/.lesson3-setup-moving" '*/disk-old-*/files' \
+  '*/disk-old-*/.lesson3-installation' "$state/disk-moved"; do
+  updated_from_v132
+  cut_setup "$step" reuse "$old_password" resume
+  disk_archive_is_complete
+  both_open "$usb_folder" "$old_password" "$usb_folder"
+done
 
 printf 'Backup jobs shell checks passed.\n'

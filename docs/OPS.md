@@ -300,6 +300,9 @@ its own USB drive. You can choose what to do before a new key is made.
 
 If an older version stopped after saving a disk key, setup keeps that locked key as
 `.school-recovery-key.age.before-recovery` in the disk backup folder when you choose how to carry on.
+An update made before setup finished can leave a backup that only ARES can open. When setup
+continues, it moves those disk backups into a dated folder on the server. If you need to restore
+one of those copies, contact ARES at MarkK@AresEducation.org.
 
 **What the messages mean:**
 
@@ -312,7 +315,7 @@ If an older version stopped after saving a disk key, setup keeps that locked key
 | The backups on this USB drive use this school’s earlier recovery key. | Use the earlier recovery sheet, or choose **Start again with a new key** to keep the old backups in their own dated folder. |
 | The server could not check which recovery keys these USB backups use. | Choose **Start again with a new key** to move the old backups aside. Keep the earlier sheet with those backups. |
 | The locked school key is missing or the ARES recovery key is different. | Setup explains which key it could not match. If the page offers **Start again with a new key**, it can move the old backups aside. If it cannot match either key, contact ARES at MarkK@AresEducation.org. Keep the drive and the earlier sheet. |
-| The backups on this server’s disk use other recovery keys. | Contact ARES at MarkK@AresEducation.org to check the disk folder and its installation marker. Keep the old backups and their locked key together. |
+| The backups on this server’s disk use other recovery keys, or have no installation marker. | Contact ARES at MarkK@AresEducation.org to check the disk folder and its installation marker. Keep the old backups and their locked key together. |
 | This USB drive is nearly full. | Use another drive, or one with more free space. No key was made. |
 | The first backup did not finish. | Leave the USB drive plugged in and press **Carry on**. Setup also stops here if the drive was unplugged before the first backup reached it. |
 | A backup job is already running | Wait for it to finish, then try again. |

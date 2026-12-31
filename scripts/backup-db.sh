@@ -61,8 +61,12 @@ case "${1:-}" in
     MOVE_OLD="${2:-}"; MOVE_CODE="${3:-}"
     [[ ( "$MOVE_OLD" == disk || "$MOVE_OLD" == usb ) && "$MOVE_CODE" =~ ^[0-9a-f]{64}$ ]] || exit 14
     if [[ "${4:-}" == --setup ]]; then
-      [[ "$#" == 5 && "$MOVE_OLD" == usb && "${5:-}" =~ ^[a-f0-9-]{8,64}$ ]] || exit 14
-      SETUP_MOVE=1; SETUP_VOLUME="$5"
+      if [[ "$MOVE_OLD" == usb ]]; then
+        [[ "$#" == 5 && "$5" =~ ^[a-f0-9-]{8,64}$ ]] || exit 14
+      else
+        [[ "$#" == 4 ]] || exit 14
+      fi
+      SETUP_MOVE=1; SETUP_VOLUME="${5:-}"
     fi ;;
   --copied-school)
   COPIED_SCHOOL=1
@@ -1085,6 +1089,13 @@ move_old() {
     # The installation marker matches during a restored school's move. Refuse ordinary writes
     # until the last rename is durable, even if power is lost and the backup lock is released.
     if [[ ! -e "$setup_guard" ]]; then
+      if [[ "$KIND" == disk ]]; then
+        # The upgrade can leave an ARES-only pool at the school destination. Only that pool
+        # can be moved automatically. A retry with the guard can already have moved files/.
+        local stamp="$WRITE_ROOT/files/.recipients"
+        [[ -n "$BACKUP_AGE_RECIPIENT" && ! -L "$WRITE_ROOT/files" && -f "$stamp" && ! -L "$stamp" ]] &&
+          cmp -s -- "$stamp" <(pool_recipient_stamp "$BACKUP_AGE_RECIPIENT" '') || exit 14
+      fi
       copy_checked "$TMP/setup-move-code" "$setup_guard" || die 'could not protect the old backups during the move'
       sync -f "$WRITE_ROOT"
     fi
@@ -1115,6 +1126,11 @@ move_old() {
   # Two files are needed in both folders: a drive without its sentinel is refused, and on the server's disk the
   # key is this school's own. The key on a drive is the other server's: it goes with the old backups.
   if [[ "$KIND" == usb ]]; then kept+=(.lesson3-backup-volume)
+  elif [[ "$SETUP_MOVE" == 1 ]]; then
+    # The ARES-only backups need none of setup's key files. Leave the active key, all staged
+    # or preserved keys, the setup lock and the separate before-setup backup place in use.
+    skip+=(! -name school-recovery-key.age ! -name '.school-recovery-key.*'
+      ! -name .lesson3-school-key.lock ! -name before-setup)
   elif [[ "$have_key" == 1 ]]; then kept+=(school-recovery-key.age); fi
   for name in "${kept[@]}"; do
     if [[ -e "$archive/$name" || -L "$archive/$name" ]]; then
