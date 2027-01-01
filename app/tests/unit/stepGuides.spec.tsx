@@ -18,11 +18,15 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`)
   },
+  notFound: () => {
+    throw new Error('not found')
+  },
 }))
 
 import EditLessonPlanGuidePage from '@/app/(frontend)/guide/edit-lesson-plan/page'
 import EditPresentationGuidePage from '@/app/(frontend)/guide/edit-presentation/page'
 import DiscussGuidePage from '@/app/(frontend)/guide/discuss/page'
+import ManageColleaguesGuidePage from '@/app/(frontend)/guide/manage-colleagues/page'
 import { OTHER_NOTES } from '@/decks/buildMessages'
 import { STEP_PAGES } from '@/components/GuideMenu/stepPages'
 import { STEP_GUIDES } from '@/components/Guide/steps'
@@ -314,5 +318,60 @@ describe('/guide/discuss', () => {
       expect(html).toContain('<h1 class="title-accent">Discuss with colleagues</h1>')
       expect(html).toContain('Do not write learners’ names or ID numbers')
     }
+  })
+})
+
+describe('/guide/manage-colleagues', () => {
+  it('sends a signed-out visitor to sign in, and back here afterwards', async () => {
+    await expect(ManageColleaguesGuidePage()).rejects.toThrow(
+      'redirect /login?next=%2Fguide%2Fmanage-colleagues',
+    )
+  })
+
+  it.each(users.slice(0, 2))('refuses a %s', async (_label, who) => {
+    state.user = who
+    await expect(ManageColleaguesGuidePage()).rejects.toThrow('not found')
+  })
+
+  const editingAccess = 'Review editing requests and change editing access'
+  const handover = 'Hand administration to another person'
+  const siteSteps = [
+    'Approve new accounts',
+    'Add people and print a sign-in sheet',
+    editingAccess,
+    'Make a password reset without email',
+    'Change a person’s access',
+  ]
+
+  it.each([
+    ['Subject-grade administrator', users[2][1], [editingAccess, handover]],
+    ['Site administrator', users[3][1], siteSteps],
+    [
+      'Site administrator with a subject-grade assignment',
+      user({ roles: ['siteAdmin'], assignments: users[2][1].assignments }),
+      siteSteps,
+    ],
+  ] as const)('shows the steps a %s can do', async (_label, who, titles) => {
+    state.user = who
+    const html = renderToStaticMarkup(await ManageColleaguesGuidePage())
+    expect(html).toContain('<h1 class="title-accent">Manage colleagues</h1>')
+    expect([...html.matchAll(/<h2>\d+\. (.*?)<\/h2>/g)].map((match) => match[1])).toEqual(titles)
+    expect(html).not.toContain('You need editing access')
+  })
+
+  it('lists all six steps and their audiences in the manual', () => {
+    const section = userGuide.match(
+      /<!-- START manage-colleagues:.*?-->([\s\S]*?)<!-- END manage-colleagues -->/,
+    )?.[1]
+    expect(
+      [...section!.matchAll(/#### \d+\. (.*?)\n\n\*Who: (.*?)\*/g)].map((match) => match.slice(1)),
+    ).toEqual([
+      [siteSteps[0], 'Site admin'],
+      [siteSteps[1], 'Site admin'],
+      [editingAccess, 'Subject-grade admin, Site admin'],
+      [handover, 'Subject-grade admin'],
+      [siteSteps[3], 'Site admin'],
+      [siteSteps[4], 'Site admin'],
+    ])
   })
 })

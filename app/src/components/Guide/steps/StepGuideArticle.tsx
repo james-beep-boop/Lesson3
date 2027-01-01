@@ -4,6 +4,7 @@ import Link from 'next/link'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 
+import RoleChips from '../RoleChips'
 import { pictureSrc, type StepGuide } from './stepGuide'
 
 /** The text's two marks (`stepGuide.ts`): `*name on the screen*` and `` `something to type` ``. */
@@ -46,6 +47,7 @@ export default function StepGuideArticle({
           <h2>
             {i + 1}. {step.title}
           </h2>
+          {step.who && <RoleChips who={step.who} />}
           <p>
             <Marked text={step.why} />
           </p>

@@ -1261,6 +1261,117 @@ removes it for all Site administrators. **Review setup** beside the Manage headi
 For setup details, see **Set up a new school** in the
 [Technician guide](docs/OPS.md#set-up-a-new-school).
 
+<!-- START manage-colleagues: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Manage colleagues
+
+Use *Manage* to help colleagues sign in and give them the access they need.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Approve new accounts
+
+*Who: Site admin*
+
+Approving a new account lets the person sign in.
+
+1. Open *Manage*, then *Waiting for you*. This box appears when there is something to review.
+2. Tick the people marked *New account* whose accounts you want to approve.
+3. Choose *Approve selected*. This also approves any editing requests shown for the people you ticked.
+4. Use *Approve all* only if you want to approve every account and editing request shown.
+
+[![Waiting for you, with a new account ticked and Approve selected below the list.](app/public/guide/steps/manage-colleagues/approve-accounts.png)](app/public/guide/steps/manage-colleagues/approve-accounts.png)
+
+**When it worked:** The approved accounts leave *Waiting for you*. Those people can now sign in.
+
+#### 2. Add people and print a sign-in sheet
+
+*Who: Site admin*
+
+You can create accounts for colleagues and give them codes to use at first sign-in.
+
+1. Open *Manage*, then *School name and features*. Check that *School address for teachers* is the address teachers can open on the school Wi-Fi. If it is blank, the sheet uses the address you opened *Manage* at.
+2. Open *Add people* in *Manage*.
+3. Under *Type them in*, enter each person’s first name, last name and email. Use *+ Add another person* for another row.
+4. If you have a list in a spreadsheet, save it as a CSV file and use *Or choose a file*. The file can hold up to 500 people and needs the headings *First name*, *Last name* and *Email*. You can also include *Password*.
+5. Leave the password blank for each person who needs a sign-in code. If you enter a password, use at least eight characters and give it to that person privately.
+6. Choose *Add people* to save the accounts.
+7. On the *Teacher sign-in sheet*, choose *Print sign-in sheet* or *Download as CSV* before you close it. Give each person their code and the sign-in instructions on the sheet.
+
+[![A teacher sign-in sheet with sample names and the Print sign-in sheet and Download as CSV buttons.](app/public/guide/steps/manage-colleagues/sign-in-sheet.png)](app/public/guide/steps/manage-colleagues/sign-in-sheet.png)
+
+**When it worked:** The report counts the accounts ready to use and the accounts with codes. It lists any rows to fix. The sheet lists the people who need codes.
+
+#### 3. Review editing requests and change editing access
+
+*Who: Subject-grade admin, Site admin*
+
+Give teachers permission to edit lesson materials for a subject and grade, or take that permission away.
+
+1. In *Manage*, open *Waiting for you* if requests are waiting. Subject-grade administrators see requests for the subjects and grades they manage.
+2. Choose *Review requests* by the teacher’s name.
+3. Tick the subjects and grades you want to approve. Choose *Approve* with the number of ticked requests, or choose *Refuse all* to refuse every request shown for that teacher.
+4. To give or take away access directly, use a computer. Open *Roles & Access* in *Manage*.
+5. Choose the box for the subject and grade. Its details open below the table.
+6. Under *Give editing access to*, type the person’s name or email. Check their email, choose the person and select *Add*.
+7. To take away editing access, choose *Remove* beside the person under *Can edit*. Check the person and confirm.
+
+[![Roles & Access for one subject and grade, with Give editing access to and Remove under Can edit.](app/public/guide/steps/manage-colleagues/editing-access.png)](app/public/guide/steps/manage-colleagues/editing-access.png)
+
+**When it worked:** Requests you approved or refused leave *Waiting for you*. The *Can edit* list for the subject and grade shows who has editing access after your changes.
+
+#### 4. Hand administration to another person
+
+*Who: Subject-grade admin*
+
+Hand over your subject and grade when someone else is ready to manage it.
+
+1. On a computer, open *Manage*, then *Roles & Access*.
+2. Choose the box for your subject and grade.
+3. Choose *Change administrator*. If the button is missing, first give someone editing access for that subject and grade.
+4. Choose someone from the list of people who already have editing access there.
+5. Choose *Hand over*. Check the person and confirm. You will keep editing access there. Only a Site administrator can give you administration access again.
+
+[![The person list and Hand over button for one subject and grade in Roles & Access.](app/public/guide/steps/manage-colleagues/hand-over.png)](app/public/guide/steps/manage-colleagues/hand-over.png)
+
+**When it worked:** A message names the new administrator and says you have editing access there.
+
+#### 5. Make a password reset without email
+
+*Who: Site admin*
+
+Help someone choose a new password when they cannot get a reset email.
+
+1. Open *Manage* at the address teachers use on the school Wi-Fi.
+2. Open *People* and choose the person’s row. Check their email address.
+3. Under *Account*, choose *Make a password reset*.
+4. On a phone connected to the school Wi-Fi, the person can scan the QR code with their camera. The QR code works for 60 minutes.
+5. To use the short code, the person opens *Forgot password?* on the sign-in page. They enter their email and the *Code from your administrator*, then choose *Continue*. The code works for 15 minutes and stops working after five wrong tries.
+6. You can also choose *Copy link* and give the link to the person privately. The link works for 60 minutes.
+7. After using any one of these, the person enters a new password and chooses *Set new password*.
+
+[![A password reset for a sample person with a QR code, short code and Copy link.](app/public/guide/steps/manage-colleagues/password-reset.png)](app/public/guide/steps/manage-colleagues/password-reset.png)
+
+**When it worked:** You see *Password reset for* followed by the person’s name. After they set a new password, they can sign in with it.
+
+#### 6. Change a person’s access
+
+*Who: Site admin*
+
+Give a colleague access to edit or manage specific subjects and grades, or to manage the whole site.
+
+1. On a computer, open *Manage*, then *People*.
+2. Choose the person’s row and check their email address. If they were given a sign-in code, wait for them to sign in before changing access.
+3. Under *Access*, tick *Site administrator* to let the person manage the whole site. Leave it unticked to set access for individual subjects and grades.
+4. For each subject and grade, choose *Can edit* or *Administers*. Choose *—* to remove their access there. If you appoint a new administrator, the previous administrator keeps editing access there.
+5. Choose *Save access*.
+
+[![Access choices by subject and grade, the Site administrator checkbox and Save access.](app/public/guide/steps/manage-colleagues/save-access.png)](app/public/guide/steps/manage-colleagues/save-access.png)
+
+**When it worked:** A message says *Saved access for* followed by the person’s name.
+
+<!-- END manage-colleagues -->
+
 ### Approve an account
 
 *Who: Site admin*
