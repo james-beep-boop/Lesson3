@@ -1,1 +1,0 @@
-- Guide, manual and technician guide checked against the app. The steps for uploading, listing saved versions, checking backups and switching Discussions now match the screens. Update screens say "this phone or computer" instead of "this phone", so the words are also right on a laptop.
