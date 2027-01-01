@@ -1,1 +1,0 @@
-- **Security update for `ws` (8.23.1 to 8.23.4).** Fixes two ways a bad WebSocket message could make the server run out of memory or stop (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr). Payload and the test tools pull it in; nothing else changes.

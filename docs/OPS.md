@@ -155,6 +155,10 @@ versions, accounts, roles, messages and drafts. It saves that copy in up to two 
   in so the next backup reaches it. When someone can, take it to another building, and plug it back
   in when it returns. A copy kept away from the server can survive if the server is stolen or damaged.
 
+An Online school can also keep a copy at Kenya Lessons. In **Manage → Backups**, choose **Also back up to
+kenyalessons.org (off-site)**. You need a one-time code from ARES. This copy leaves out teachers' Notes for
+later, because they can contain learners' names.
+
 Each place keeps several copies. The server keeps up to four regular copies. It keeps the latest
 daily, weekly and monthly copies, plus one older copy from the last six months. It also keeps the
 latest copy made before a program update.
@@ -318,7 +322,7 @@ one of those copies, contact ARES at MarkK@AresEducation.org.
 | This USB drive holds the backups of another server. | Its `lesson3-backups` folder belongs to another installation. Use another drive. No key was made. |
 | The backups on this USB drive use this school’s earlier recovery key. | Use the earlier recovery sheet, or choose **Start again with a new key** to keep the old backups in their own dated folder. |
 | The server could not check which recovery keys these USB backups use. | Choose **Start again with a new key** to move the old backups aside. Keep the earlier sheet with those backups. |
-| The locked school key is missing or the ARES recovery key is different. | Setup explains which key it could not match. If the page offers **Start again with a new key**, it can move the old backups aside. If it cannot match either key, contact ARES at MarkK@AresEducation.org. Keep the drive and the earlier sheet. |
+| The locked school key is missing or unreadable, or the backups on this USB drive use a different ARES recovery key. | Setup explains which key it could not match. If the page offers **Start again with a new key**, it can move the old backups aside. If it cannot match either key, contact ARES at MarkK@AresEducation.org. Keep the drive and the earlier sheet. |
 | The backups on this server’s disk use other recovery keys, or the installation marker is different or missing. | Keep the old backups and their locked key together. If the disk folder belongs to an earlier installation and there is no move button, follow [the manual steps for a reused folder](#backup-folder-another-installation). If the key is unclear, contact ARES at MarkK@AresEducation.org. |
 | The saved backup setup belongs to an earlier installation. | Keep the earlier recovery key and ask your technician to check the saved setup before you try again. |
 | This USB drive is nearly full. | Use another drive, or one with more free space. No key was made. |
