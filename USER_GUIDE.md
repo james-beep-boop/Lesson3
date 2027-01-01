@@ -973,7 +973,7 @@ A number in a red circle on a picture is the number of the line it goes with. Ch
 A message lets you share a note with one colleague.
 
 1. Open *Messages* from the menu under your initials.
-2. Choose a person, write your message, then choose *Send*.
+2. Choose *New message*. Choose a person under *To*, write your message, then choose *Send*.
 3. From a lesson plan, choose *Share* or *More*, then *Message a colleague*, to attach that plan.
 
 [![Messages with a person selected and a message ready to send.](app/public/guide/steps/discuss/send-message.png)](app/public/guide/steps/discuss/send-message.png)
@@ -985,10 +985,10 @@ A message lets you share a note with one colleague.
 Replies keep a conversation going, and the count shows when a message is waiting.
 
 1. Open *Messages* from the menu under your initials.
-2. Choose *Reply* on a message, write your reply, then choose *Send*.
+2. Choose *Reply* on a message, write your reply, then choose *Send reply*.
 3. Look at the count on your initials to see unread messages.
 
-[![A message with its Reply button and an unread count on the initials menu.](app/public/guide/steps/discuss/reply-message.png)](app/public/guide/steps/discuss/reply-message.png)
+[![The menu under your initials, with the unread count on the initials and on Messages.](app/public/guide/steps/discuss/reply-message.png)](app/public/guide/steps/discuss/reply-message.png)
 
 **When it worked:** Your reply appears in Messages. Opening Messages marks the messages shown as read.
 
@@ -1009,10 +1009,10 @@ A discussion lets colleagues share ideas about a lesson or a question.
 A reply adds to a discussion. You can correct your own post soon after writing it.
 
 1. Open a discussion.
-2. Choose *Add a reply*, write your reply, then choose *Post*.
+2. Write your reply in the *Reply* box under the posts, then choose *Post reply*.
 3. To correct a post or reply you wrote, choose *Edit* within 15 minutes, make the change and save it.
 
-[![A discussion post with Add a reply and Edit buttons.](app/public/guide/steps/discuss/reply-discussion.png)](app/public/guide/steps/discuss/reply-discussion.png)
+[![A discussion post with its Edit button, and the Reply box with Post reply under it.](app/public/guide/steps/discuss/reply-discussion.png)](app/public/guide/steps/discuss/reply-discussion.png)
 
 **When it worked:** Your reply appears in the discussion. An edited post shows *Edited*.
 

@@ -16,7 +16,7 @@ export const discuss: StepGuide = {
         {
           do: [
             'Open *Messages* from the menu under your initials.',
-            'Choose a person, write your message, then choose *Send*.',
+            'Choose *New message*. Choose a person under *To*, write your message, then choose *Send*.',
             'From a lesson plan, choose *Share* or *More*, then *Message a colleague*, to attach that plan.',
           ],
           picture: {
@@ -34,12 +34,12 @@ export const discuss: StepGuide = {
         {
           do: [
             'Open *Messages* from the menu under your initials.',
-            'Choose *Reply* on a message, write your reply, then choose *Send*.',
+            'Choose *Reply* on a message, write your reply, then choose *Send reply*.',
             'Look at the count on your initials to see unread messages.',
           ],
           picture: {
             file: 'reply-message.png',
-            alt: 'A message with its Reply button and an unread count on the initials menu.',
+            alt: 'The menu under your initials, with the unread count on the initials and on Messages.',
           },
           worked:
             'Your reply appears in Messages. Opening Messages marks the messages shown as read.',
@@ -71,12 +71,12 @@ export const discuss: StepGuide = {
         {
           do: [
             'Open a discussion.',
-            'Choose *Add a reply*, write your reply, then choose *Post*.',
+            'Write your reply in the *Reply* box under the posts, then choose *Post reply*.',
             'To correct a post or reply you wrote, choose *Edit* within 15 minutes, make the change and save it.',
           ],
           picture: {
             file: 'reply-discussion.png',
-            alt: 'A discussion post with Add a reply and Edit buttons.',
+            alt: 'A discussion post with its Edit button, and the Reply box with Post reply under it.',
           },
           worked: 'Your reply appears in the discussion. An edited post shows *Edited*.',
         },
