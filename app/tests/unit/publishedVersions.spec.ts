@@ -1,5 +1,5 @@
 /**
- * "Check for newer versions from this phone" (issue 900): the comparison, its wording, and the one
+ * "Check for newer versions from this phone or computer" (issue 900): the comparison, its wording, and the one
  * request the browser makes to Kenya Lessons.
  */
 import { describe, expect, it, vi } from 'vitest'
@@ -143,7 +143,7 @@ describe('checkPublishedVersions', () => {
       UNREACHABLE,
     )
     expect(UNREACHABLE).toBe(
-      "This phone couldn't reach the internet. That's fine; try again another time.",
+      "This phone or computer couldn't reach the internet. That's fine; try again another time.",
     )
   })
 

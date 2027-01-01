@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * "Check for newer versions from this phone" (issue 900) appears on Offline schools only, in
+ * "Check for newer versions from this phone or computer" (issue 900) appears on Offline schools only, in
  * Manage → System → Update and on the setup page, and fetches nothing until it is tapped.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const BUTTON = 'Check for newer versions from this phone'
+const BUTTON = 'Check for newer versions from this phone or computer'
 const versions = { materialsDate: '2026-11-01', appVersion: '1.20' }
 const VERSIONS_URL = 'https://kenyalessons.org/versions.json'
 
@@ -84,7 +84,7 @@ for (const [where, show] of [
   it(`shows the phone check on an Offline school in ${where}, fetching only after the tap`, async () => {
     const outside = stubFetch()
     show(false)
-    expect(screen.getByText("Uses about 5 KB of your phone's data.")).toBeTruthy()
+    expect(screen.getByText('Uses about 5 KB of data.')).toBeTruthy()
     await Promise.resolve()
     expect(outside).not.toHaveBeenCalled()
 
@@ -120,7 +120,7 @@ it('says a lost connection is fine, as a status rather than an alert', async () 
   renderPanel(false)
   fireEvent.click(screen.getByRole('button', { name: BUTTON }))
   const message = await screen.findByText(
-    "This phone couldn't reach the internet. That's fine; try again another time.",
+    "This phone or computer couldn't reach the internet. That's fine; try again another time.",
   )
   expect(message.getAttribute('role')).toBe('status')
   expect(screen.queryByRole('alert')).toBeNull()

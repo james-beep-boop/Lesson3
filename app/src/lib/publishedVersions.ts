@@ -1,5 +1,5 @@
 /**
- * "Check for newer versions from this phone" (issue 900). On an Offline school the technician's
+ * "Check for newer versions from this phone or computer" (issue 900). On an Offline school the technician's
  * browser, not the server, reads one small file from Kenya Lessons over the phone's own mobile
  * data and compares it with what this server has. It never downloads the big files.
  *
@@ -26,7 +26,7 @@ const PUBLISHED_VERSIONS_REQUEST: RequestInit = {
 }
 
 export const UNREACHABLE =
-  "This phone couldn't reach the internet. That's fine; try again another time."
+  "This phone or computer couldn't reach the internet. That's fine; try again another time."
 export const UNREADABLE = "Couldn't read the version list. Try again another time."
 export const UP_TO_DATE = 'This server is up to date.'
 

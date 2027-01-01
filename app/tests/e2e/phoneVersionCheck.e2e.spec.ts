@@ -1,5 +1,5 @@
 /**
- * "Check for newer versions from this phone" (issue 900) in a real browser at 360px, with a
+ * "Check for newer versions from this phone or computer" (issue 900) in a real browser at 360px, with a
  * stubbed Kenya Lessons `versions.json`. Shown only on Offline schools, in Manage → System → Update
  * and on the setup page, and nothing is fetched before the tap.
  */
@@ -9,7 +9,7 @@ import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { setOnlineSchool, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 const VERSIONS_URL = 'https://kenyalessons.org/versions.json'
-const BUTTON = 'Check for newer versions from this phone'
+const BUTTON = 'Check for newer versions from this phone or computer'
 
 let fx: RoleFixture
 let originalOnline: boolean
@@ -61,7 +61,7 @@ for (const [where, path, loaded] of pages) {
 
     const button = page.getByRole('button', { name: BUTTON })
     await expect(button).toBeVisible()
-    await expect(page.getByText("Uses about 5 KB of your phone's data.")).toBeVisible()
+    await expect(page.getByText('Uses about 5 KB of data.')).toBeVisible()
     await page.waitForTimeout(1000)
     expect(requests, 'nothing is fetched before the tap').toHaveLength(0)
 

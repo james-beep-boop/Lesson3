@@ -16,11 +16,11 @@ export const manageServer: StepGuide = {
       parts: [
         {
           do: [
-            'On a computer, open *Manage*, then *Upload lesson plans, presentations and documents*.',
-            'Choose the ZIP file or files you were given.',
-            'Choose *Upload and review*. Nothing is saved yet.',
-            'Read the list. Each row says what the file is and which lesson it belongs to. Untick any row you do not want.',
-            'Choose the button at the end to save the ticked rows.',
+            'Open *Manage*, then *Upload lesson plans, presentations and documents*.',
+            'Choose the ZIP or files you were given. On a phone, connect to the school Wi-Fi first.',
+            'Choose *Upload and review*. Keep the page open while the files are sent. Nothing is added yet.',
+            'Read the report. Answer every question in the *Decide before importing* box. If some lesson plans or presentations have changed, it asks whether to replace them, add them as a new version, or leave them as they are.',
+            'Enter your password if asked. Then choose the *Import* button, which shows how many files will be added.',
           ],
           // Arrow 1 points to the section heading.
           picture: {
@@ -38,7 +38,7 @@ export const manageServer: StepGuide = {
       parts: [
         {
           do: [
-            'Open the lesson plan. The *N versions* box lists every saved version.',
+            'Open the lesson plan, then open *Versions & details*. Choose the button with the number of versions, such as *2 versions*, to list them.',
             'Open the version you want to review. Use *Compare* to see what changed.',
             'When it is ready, choose *Make Official* and confirm.',
           ],
@@ -83,20 +83,20 @@ export const manageServer: StepGuide = {
         {
           do: [
             'Open *Manage*, then *Backups*.',
-            'Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. It should be no more than a day old.',
-            'If a line is red, or the newest backup is old, tell your technician.',
+            'Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. The disk backup should be no more than a day old, and the USB backup no more than 30 days old.',
+            'If a line is red or says *Overdue*, or the newest backup is old, tell your technician.',
           ],
           // Arrows 1 and 2 point to the section and the Disk backup line.
           picture: {
             file: 'backups.png',
             alt: 'The Backups section in Manage.',
           },
-          worked: 'The newest backup is from today or yesterday.',
+          worked: 'The newest disk backup is from today or yesterday.',
         },
       ],
       more: [
-        `*Installation status* shows the version of ${PRODUCT_NAME} and whether the server is healthy.`,
-        `When a newer version is ready, *Update ${PRODUCT_NAME}* appears under *Server*. Your technician can also update the server. See the *Technician guide*.`,
+        `*Installation status* shows whether the services on the server are working. The version of ${PRODUCT_NAME} is at the bottom of the menu under your initials.`,
+        `If browser updates are switched on for your server, *Update ${PRODUCT_NAME}* is under *Server*. Ask your technician before you update. See the *Technician guide*.`,
       ],
     },
     {
@@ -108,14 +108,14 @@ export const manageServer: StepGuide = {
           do: [
             'Open *Manage*, then *School name and features*.',
             'Tick or untick *Discussions enabled*.',
-            'Choose *Save changes*.',
+            'Choose *Save changes*. Enter your password, then choose *Save settings*.',
           ],
           // Arrow 2 points to Discussions enabled.
           picture: {
             file: 'features.png',
             alt: 'School name and features, with the Discussions enabled checkbox.',
           },
-          worked: 'A message says the change is saved.',
+          worked: 'A message says *Discussions switched on* or *Discussions switched off*.',
         },
       ],
     },

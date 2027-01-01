@@ -121,7 +121,7 @@ describe('editing-access tour', () => {
       [
         `${title} · Step 4 of 4`,
         'Who decides what teachers download',
-        'In the subjects and grades you can now edit, lesson pages show version numbers. When there is more than one version, open Versions & details for the versions chip and Compare. The chip opens the list of saved versions. You’ll also see it beside plans in Lessons. Use Compare to see what changed. Teachers download the Official version. Your subject administrator can make a saved version Official.',
+        'In the subjects and grades you can now edit, lesson pages show version numbers. When there is more than one version, open Versions & details for the versions chip and Compare. The chip opens the list of saved versions. You’ll also see it beside plans in Lessons. Use Compare to see what changed. Teachers download the Official version. Your Subject-grade administrator can make a saved version Official.',
       ],
     ])
     expect(screen.queryByRole('button', { name: 'Skip tour' })).toBeNull()

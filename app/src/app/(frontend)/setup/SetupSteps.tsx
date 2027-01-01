@@ -365,7 +365,8 @@ export function SetupSteps({
             {!onlineSchool && (
               <>
                 <p>
-                  Open the link on a phone with mobile data. Save the ZIP, then choose it below.
+                  Open the link on a phone with mobile data, or on any computer with internet. Save
+                  the ZIP, then choose it below.
                 </p>
                 <p>
                   <a href={TEACHING_MATERIALS_URL} target="_blank" rel="noreferrer">
@@ -409,7 +410,8 @@ export function SetupSteps({
               <>
                 <p role="status">{online.message}</p>
                 <p>
-                  Open the link on a phone with mobile data. Save the ZIP, then choose it below.
+                  Open the link on a phone with mobile data, or on any computer with internet. Save
+                  the ZIP, then choose it below.
                 </p>
                 {online.release ? (
                   <p>

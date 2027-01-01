@@ -2441,7 +2441,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     In <em>Manage → School name and features</em>, enter the <em>School name</em>{' '}
                     and choose
-                    <em> Save</em>. Review the change and enter your password. Only a Site
+                    <em>Save changes</em>. Review the change and enter your password. Only a Site
                     administrator can set it. The name appears on sign-in, in the account menu, and
                     under Lesson Plans, Discussions and Manage headings. It also appears in the
                     browser tabs of sign-in, forgot password and a few other pages, but not in the
@@ -2453,14 +2453,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     In <em>Manage → School name and features</em>, enter the{' '}
                     <em>School address for teachers</em>: the address teachers type to open{' '}
                     {PRODUCT_NAME} on the school Wi-Fi, for example http://ares.local:3001. Choose{' '}
-                    <em>Save</em> and enter your password. Sign-in sheets and reset links show this
-                    address. Setup fills it in with the address you used to set up the school,
-                    unless that was localhost. Leave it empty to use the address you opened Manage
-                    at.
+                    <em>Save changes</em> and enter your password. Sign-in sheets and reset links
+                    show this address. Setup fills it in with the address you used to set up the
+                    school, unless that was localhost. Leave it empty to use the address you opened
+                    Manage at.
                   </p>
                   <p>
                     Advanced tools is off by default. In <em>Manage → School name and features</em>,
-                    switch on <em>Advanced tools</em> and choose <em>Save</em> to show{' '}
+                    switch on <em>Advanced tools</em> and choose <em>Save changes</em> to show{' '}
                     <em>Combine versions</em> and <em>Show details</em> in the editor, and{' '}
                     <em>Email</em> in a lesson page’s <em>More</em> or <em>Share</em> menu when the
                     site can send email. Teachers who can edit the plan also see <em>Email</em>{' '}
@@ -2470,20 +2470,20 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     To make this an Offline or Online school, open{' '}
                     <em>Manage → School name and features</em>, choose <em>An Offline school</em> or{' '}
                     <em>An Online school</em> next to <em>This school is</em>, then choose{' '}
-                    <em>Save</em> and enter your password. An Online school shows the internet
-                    features, such as checking online for teaching materials and updates, and the
-                    Donate buttons. An Offline school hides them. In lessons and discussions, a link
-                    to a website outside the school then shows <em>needs internet</em>, so you know
-                    before class that it will not open at school. Downloaded Word and PDF files do
-                    not change.
+                    <em>Save changes</em> and enter your password. An Online school shows the
+                    internet features, such as checking online for teaching materials and updates,
+                    and the Donate buttons. An Offline school hides them. In lessons and
+                    discussions, a link to a website outside the school then shows{' '}
+                    <em>needs internet</em>, so you know before class that it will not open at
+                    school. Downloaded Word and PDF files do not change.
                   </p>
                   <p>
                     <em>{CLASSROOM_APP_NAME} is installed on this server</em> is on by default.
                     While it is on, teachers see both app buttons on the sign-in page. The account
                     menu has <em>Go to {CLASSROOM_APP_NAME}</em>. On a server without{' '}
                     {CLASSROOM_APP_NAME}, such as a test site, untick it in{' '}
-                    <em>Manage → School name and features</em>, then choose <em>Save</em> and enter
-                    your password.
+                    <em>Manage → School name and features</em>, then choose <em>Save changes</em>{' '}
+                    and enter your password.
                   </p>
                   <p>
                     {CLASSROOM_APP_NAME} reads Official lessons and the staff list with a{' '}
@@ -2677,16 +2677,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <strong>Open update</strong>.
                   </p>
                   <p>
-                    You can get an update from a phone, a USB key, the internet or the server image.
-                    Ask teachers to save their work first. The site will be unavailable for a few
-                    minutes.
+                    You can get an update from a phone or computer, a USB key, the internet or the
+                    server image. Ask teachers to save their work first. The site will be
+                    unavailable for a few minutes.
                   </p>
                   <p>
                     On an Offline school (one with no internet), this panel has{' '}
-                    <strong>Check for newer versions from this phone</strong>. Tap it when the phone
-                    is using its own mobile data, not the school Wi-Fi. The update files come from
-                    the release page on GitHub, and the teaching materials from Kenya Lessons. For
-                    the steps, see the{' '}
+                    <strong>Check for newer versions from this phone or computer</strong>. Choose it
+                    when your phone or computer has its own internet, such as mobile data, not the
+                    school Wi-Fi. The update files come from the release page on GitHub, and the
+                    teaching materials from Kenya Lessons. For the steps, see the{' '}
                     <TechnicianGuideLink section="keep-an-offline-school-up-to-date" />.
                   </p>
                   <p>
@@ -2713,9 +2713,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <OpenInManage panel="system.features" />
                   <p>
                     Discussions are on by default. In <em>Manage → School name and features</em>,
-                    change <em>Discussions enabled</em> and choose <em>Save</em>. Review the change
-                    and enter your password. The switch stays unchanged until Save succeeds. If
-                    someone else saved settings first, reload before saving.
+                    change <em>Discussions enabled</em> and choose <em>Save changes</em>. Review the
+                    change and enter your password. The switch stays unchanged until Save succeeds.
+                    If someone else saved settings first, reload before saving.
                   </p>
                   <p>
                     Open a thread and choose <em>More</em>, beside <em>Back to discussions</em> at

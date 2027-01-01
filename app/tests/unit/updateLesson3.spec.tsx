@@ -66,13 +66,13 @@ it('offers no internet source on an Offline school; phone, USB key and image sta
   fireEvent.click(screen.getByRole('button', { name: 'Look for updates' }))
   expect(await screen.findByRole('heading', { name: 'USB key' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Server image' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'This phone' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Phone or computer' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: 'Internet' })).toBeNull()
 })
 
 it('on an Online school, says plainly when the internet cannot be reached (issue 897)', async () => {
   const message =
-    "Couldn't reach the internet today. You can still update from this phone, a USB key or the server image."
+    "Couldn't reach the internet today. You can still update from this phone or computer, a USB key or the server image."
   vi.stubGlobal(
     'fetch',
     statusAndFind((url, body) =>

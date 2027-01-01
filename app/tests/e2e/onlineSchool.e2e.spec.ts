@@ -118,7 +118,9 @@ for (const width of [360, 1280]) {
     await expect(page.getByRole('button', { name: 'Check the internet' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Look for updates' }).click()
     await expect(page.getByRole('heading', { name: 'USB key', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'This phone', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Phone or computer', exact: true }),
+    ).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Internet', exact: true })).toHaveCount(0)
     await fits(page, width)
 

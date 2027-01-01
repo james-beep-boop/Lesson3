@@ -1225,7 +1225,8 @@ server, the sign-in page shows **Set up this school**.
    you choose on your phone or computer. Choose **See what this school will get**, review the list
    and choose **Use these**. The list names any older copies that will move to Recently deleted.
    Enter your password if asked. On an Offline school, the page links to
-   Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
+   Kenya Lessons: open it on a phone with mobile data, or on any computer with
+   internet. Save the ZIP, then choose it.
 4. **Teachers.** Type people in or choose a CSV or Excel file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Wait for any teaching materials install
@@ -1245,8 +1246,10 @@ Manage checks again every few minutes. The warning goes away when the files are 
 When preparation has ended, choose **Dismiss warning on this browser** to close the warning.
 
 If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in
-Classroom Navigator, and choose **Connect to Content Manager**. Classroom Navigator can then show
-Official lessons and the staff list.
+Classroom Navigator, and choose **Connect to Content Manager**. This gives Classroom Navigator
+access to the school’s staff list and Official versions. It uses the ARES lessons it already has
+until it gets the update described under
+[Mark a version approved by the curation committee](#mark-a-version-approved-by-the-curation-committee).
 
 **This server was set up before** means the server has records from a school set up on a different
 machine. For the same school, sign in as its Site administrator and choose **Keep everything**. For
@@ -1784,32 +1787,32 @@ lessons for the period you chose.
   expiry and sign-in timeouts depend on the server's clock, so ask the person who manages the server
   to check its date and time.
 - **Name this school:** in **Manage → School name and features**, enter the **School name** and choose
-  **Save**. Review the change and enter your password. Only a Site administrator can set it.
+  **Save changes**. Review the change and enter your password. Only a Site administrator can set it.
   The name appears on sign-in, in the account menu, and under Lesson Plans, Discussions and Manage
   headings. It also appears in the browser tabs of sign-in, forgot password and a few other pages,
   but not in the tabs of the main pages, such as Lessons and Guide. It never appears in the top bar
   or generated documents.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
-- **School address for teachers:** in **Manage → School name and features**, enter the address teachers
-  type to open Content Manager on the school Wi-Fi, for example http://ares.local:3001. Choose
-  **Save** and enter your password. Sign-in sheets and reset links show this address. Setup fills it
-  in with the address you used to set up the school, unless that was localhost. Leave it empty to
-  use the address you opened Manage at.
-- **Show advanced tools:** Advanced tools is off by default. In **Manage → School name and features**, switch
-  on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
-  and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers
-  who can edit the plan also see *Email* under *Presentation*.
-  It does not change anyone's permissions.
-- **Offline or Online school:** in **Manage → School name and features**, choose **An Offline school** or
-  **An Online school** next to **This school is**, then choose **Save** and enter your password. An
-  Online school shows the internet features, such as checking online for teaching materials and
-  updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
-  to a website outside the school then shows **needs internet**, so you know before class that it
-  will not open at school. Downloaded Word and PDF files do not change.
+- **School address for teachers:** in **Manage → School name and features**, enter the address
+  teachers type to open Content Manager on the school Wi-Fi, for example http://ares.local:3001.
+  Choose **Save changes** and enter your password. Sign-in sheets and reset links show this address.
+  Setup fills it in with the address you used to set up the school, unless that was localhost. Leave
+  it empty to use the address you opened Manage at.
+- **Show advanced tools:** Advanced tools is off by default. In **Manage → School name and
+  features**, switch on **Advanced tools** and choose **Save changes** to show *Combine versions*
+  and *Show details* in the editor, and show *Email* in a lesson page's *More* or *Share* menu when
+  the site can send email. Teachers who can edit the plan also see *Email* under *Presentation*. It
+  does not change anyone's permissions.
+- **Offline or Online school:** in **Manage → School name and features**, choose **An Offline
+  school** or **An Online school** next to **This school is**, then choose **Save changes** and
+  enter your password. An Online school shows the internet features, such as checking online for
+  teaching materials and updates, and the Donate buttons. An Offline school hides them. In lessons
+  and discussions, a link to a website outside the school then shows **needs internet**, so you know
+  before class that it will not open at school. Downloaded Word and PDF files do not change.
 - **Classroom Navigator:** **Classroom Navigator is installed on this server** is on by default.
   While it is on, teachers see both app buttons on the sign-in page. The account menu has
   **Go to Classroom Navigator**. On a server without Classroom Navigator, such as a test site, untick it in
-  **Manage → School name and features**, then choose **Save** and enter your password.
+  **Manage → School name and features**, then choose **Save changes** and enter your password.
 - **School key for Classroom Navigator:** Classroom Navigator reads Official lessons and the staff
   list with a school key. The key cannot change anything. To make one, sign in to Content Manager as
   a Site administrator, open the admin page in Classroom Navigator in the same browser, and choose
@@ -1925,13 +1928,14 @@ See **Set up backups** and **Recover lost data** in the
 When browser updates are enabled, open **Manage → Update Content Manager**.
 Choose **Open update**.
 
-You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
-save their work first. The site will be unavailable for a few minutes.
+You can get an update from a phone or computer, a USB key, the internet or the server image. Ask
+teachers to save their work first. The site will be unavailable for a few minutes.
 
 On an Offline school (one with no internet), this panel has **Check for newer versions from this
-phone**. Tap it when the phone is using its own mobile data, not the school Wi-Fi. The update files
-come from the release page on GitHub, and the teaching materials from Kenya Lessons; see **Keep an
-Offline school up to date** in the [Technician guide](docs/OPS.md#keep-an-offline-school-up-to-date).
+phone or computer**. Choose it when your phone or computer has its own internet, such as mobile
+data, not the school Wi-Fi. The update files come from the release page on GitHub, and the teaching
+materials from Kenya Lessons; see **Keep an Offline school up to date** in the
+[Technician guide](docs/OPS.md#keep-an-offline-school-up-to-date).
 
 An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
 
@@ -1952,10 +1956,10 @@ your web server never publishes. Follow the
 
 *Who: Site admin*
 
-- **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
-  and choose **Save**. Review the change and enter your password. The switch stays unchanged until
-  Save succeeds. If someone else saved settings first, reload before saving.
-  While Discussions are off, **Discuss** opens **Most edited**. Notes for later are switched off too:
+- **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions
+  enabled** and choose **Save changes**. Review the change and enter your password. The switch stays
+  unchanged until Save succeeds. If someone else saved settings first, reload before saving. While
+  Discussions are off, **Discuss** opens **Most edited**. Notes for later are switched off too:
   nobody can add or see them until Discussions are on again, but the notes are kept.
 - **Moderate discussions:** open a thread and choose **More**, beside **Back to discussions** at the
   top. Use **Pin** or **Unpin** to change its position. Use **Mark as handled** when the problem has
@@ -1984,11 +1988,11 @@ A number in a red circle on a picture is the number of the line it goes with. Ch
 
 Add new ARES materials, or newer copies of materials you already have.
 
-1. On a computer, open *Manage*, then *Upload lesson plans, presentations and documents*.
-2. Choose the ZIP file or files you were given.
-3. Choose *Upload and review*. Nothing is saved yet.
-4. Read the list. Each row says what the file is and which lesson it belongs to. Untick any row you do not want.
-5. Choose the button at the end to save the ticked rows.
+1. Open *Manage*, then *Upload lesson plans, presentations and documents*.
+2. Choose the ZIP or files you were given. On a phone, connect to the school Wi-Fi first.
+3. Choose *Upload and review*. Keep the page open while the files are sent. Nothing is added yet.
+4. Read the report. Answer every question in the *Decide before importing* box. If some lesson plans or presentations have changed, it asks whether to replace them, add them as a new version, or leave them as they are.
+5. Enter your password if asked. Then choose the *Import* button, which shows how many files will be added.
 
 [![The Upload lesson plans, presentations and documents section in Manage.](app/public/guide/steps/manage-server/upload.png)](app/public/guide/steps/manage-server/upload.png)
 
@@ -2000,7 +2004,7 @@ Add new ARES materials, or newer copies of materials you already have.
 
 The Official version is the one teachers see first. You decide when an edited version is ready.
 
-1. Open the lesson plan. The *N versions* box lists every saved version.
+1. Open the lesson plan, then open *Versions & details*. Choose the button with the number of versions, such as *2 versions*, to list them.
 2. Open the version you want to review. Use *Compare* to see what changed.
 3. When it is ready, choose *Make Official* and confirm.
 
@@ -2034,17 +2038,17 @@ Deleted lesson plans, presentations and versions are kept for 30 days.
 A backup lets the technician bring back your school’s lessons if the server breaks.
 
 1. Open *Manage*, then *Backups*.
-2. Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. It should be no more than a day old.
-3. If a line is red, or the newest backup is old, tell your technician.
+2. Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. The disk backup should be no more than a day old, and the USB backup no more than 30 days old.
+3. If a line is red or says *Overdue*, or the newest backup is old, tell your technician.
 
 [![The Backups section in Manage.](app/public/guide/steps/manage-server/backups.png)](app/public/guide/steps/manage-server/backups.png)
 
-**When it worked:** The newest backup is from today or yesterday.
+**When it worked:** The newest disk backup is from today or yesterday.
 
 More detail:
 
-- *Installation status* shows the version of Content Manager and whether the server is healthy.
-- When a newer version is ready, *Update Content Manager* appears under *Server*. Your technician can also update the server. See the *Technician guide*.
+- *Installation status* shows whether the services on the server are working. The version of Content Manager is at the bottom of the menu under your initials.
+- If browser updates are switched on for your server, *Update Content Manager* is under *Server*. Ask your technician before you update. See the *Technician guide*.
 
 #### 5. Turn Discussions on or off
 
@@ -2054,11 +2058,11 @@ Your school decides whether teachers can use Discussions.
 
 1. Open *Manage*, then *School name and features*.
 2. Tick or untick *Discussions enabled*.
-3. Choose *Save changes*.
+3. Choose *Save changes*. Enter your password, then choose *Save settings*.
 
 [![School name and features, with the Discussions enabled checkbox.](app/public/guide/steps/manage-server/features.png)](app/public/guide/steps/manage-server/features.png)
 
-**When it worked:** A message says the change is saved.
+**When it worked:** A message says *Discussions switched on* or *Discussions switched off*.
 
 <!-- END manage-server -->
 

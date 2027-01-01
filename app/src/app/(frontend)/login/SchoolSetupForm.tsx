@@ -160,7 +160,9 @@ export function SchoolSetupForm() {
               required
               disabled={busy}
             />
-            <span id="setup-school-name-help">Shown at the top of every page.</span>
+            <span id="setup-school-name-help">
+              Shown on sign-in, in the account menu and under main page headings.
+            </span>
           </div>
           <div>
             <label htmlFor="setup-school-code">ARES school code</label>

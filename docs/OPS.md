@@ -104,9 +104,11 @@ http://ares.local:3001, not localhost on the server itself. Setup saves that add
 **School address for teachers**. Sign-in sheets and reset links show it. You can change it later
 in **Manage → School name and features**. Follow these steps.
 
-1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
-   code. Enter your name and email address for the first Site administrator. Enter the same password
-   twice. Choose **Set up this school**. The **Teaching materials** step opens.
+1. **School**. On the first visit, **Set up this school** opens. Choose **Offline school setup** if
+   the school has no internet, or has it only now and then. Choose **Online school setup** if it has
+   its own internet connection. Then enter the school name and ARES school code. Enter your name and
+   email address for the first Site administrator. Enter the same password twice. Choose **Set up
+   this school**. The **Teaching materials** step opens.
 2. **Teaching materials**. Tick the sources you want. The screen lists teaching materials already
    on the server and any ZIPs placed there for setup. To use a USB stick, plug it into the computer
    you are using for setup. Use **Choose a ZIP on this phone or computer** to pick the file from the
@@ -566,19 +568,21 @@ internet, get the teaching materials, then install the update.
 
 ### Check for a newer version
 
-1. Connect your phone to the school Wi-Fi. Sign in as a Site administrator.
+1. Connect your phone or computer to the school Wi-Fi. Sign in as a Site administrator.
 2. Open **Manage → Update Content Manager**. You can also open the setup page and go to **Newer
    versions**.
-3. Turn the phone's Wi-Fi off, so the phone uses its own mobile data. The check needs the internet,
-   and the school Wi-Fi has none. The page stays open.
-4. Tap **Check for newer versions from this phone**. The check uses about 5 KB of the phone's data.
-   It does not download the program or the teaching materials.
+3. Connect to the internet without closing the page. The check needs the internet, and the school
+   Wi-Fi has none. On a phone, turn Wi-Fi off, so it uses its own mobile data. On a computer, change
+   to a Wi-Fi network with internet, such as a phone's hotspot.
+4. Choose **Check for newer versions from this phone or computer**. The check uses about 5 KB of
+   data. It does not download the program or the teaching materials.
 5. Read the answer:
    - **This server is up to date.** You do not need to do anything.
    - **A newer app version exists** (with its number and size). Get the update file below.
    - **Newer teaching materials exist** (with their date and size). Get the teaching materials below.
-   - **This phone couldn't reach the internet** or **Couldn't read the version list**. The check did
-     not work. Try again another time, with mobile data.
+   - **This phone or computer couldn't reach the internet** or **Couldn't read the version list**.
+     The check did not work. Try again another time, with mobile data or another internet
+     connection.
 
 Both of the newer answers can appear together. Some answers also say that the version list does not
 show the newest app or teaching materials yet. Check again another time.
@@ -628,8 +632,9 @@ files that you saved above.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
    - **Server image**. Tap **Look for updates** to see updates that ARES left on the server.
-   - **This phone**. Choose the three matching ARES files, then tap **Send files**. If the upload
-     pauses, tap **Resume upload**. The update file can be up to 2 GB.
+   - **Phone or computer**. Under **Send update files from this phone or computer**, choose the
+     three matching ARES files, then tap **Send files**. If the upload pauses, tap **Resume
+     upload**. The update file can be up to 2 GB.
    - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
      before you tap **Download version**. The server downloads only the parts of the program it needs.
 5. Tap **Update to…**. Wait for Content Manager to check the ARES signature. Read the steps, enter
@@ -1569,8 +1574,8 @@ the same page to see the size before downloading.
 
 The Rock also serves <https://kenyalessons.org/versions.json>, a file of a few hundred bytes with
 the newest teaching-materials release (`materials`: id, date, size) and the newest app version
-(`app`: version, date, size). On an Offline school, **Check for newer versions from this phone**
-reads it in the technician's browser over the phone's own data, from the setup page or Manage →
+(`app`: version, date, size). On an Offline school, **Check for newer versions from this phone or computer**
+reads it in the technician's browser over the device's own internet, from the setup page or Manage →
 Update Content Manager. The browser fetches it from a page on `http://ares.local`, so it is served
 with `Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school,
 and the Rock sets none. The publisher below writes the `materials` part. The release step in
