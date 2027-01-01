@@ -7,7 +7,8 @@ import { takeAdminCountLock } from '../hooks/userRoles'
 import { requireInstallationId } from '../lib/identity/installationId'
 import { WRITE_PASSWORD_CHANGE_FLAG } from '../lib/initialPassword'
 import { readSchoolAddress } from '../lib/systemFlags'
-import { parseTeacherCsv, TeacherCsvError, teacherPasswordRejection } from '../lib/teacherCsv'
+import { TeacherCsvError, teacherPasswordRejection } from '../lib/teacherCsv'
+import { parseTeacherFile } from '../lib/teacherImportFile'
 import {
   issueTeacherCode,
   newTeacherCodeExpiry,
@@ -36,13 +37,13 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 const MAX_UPLOAD_BYTES = MAX_TEACHER_CSV_BYTES + 16 * 1024
 // 500 Postgres integer IDs take at most 5.5 kB in compact JSON.
 const MAX_NEW_CODES_BODY_BYTES = 16 * 1024
-const TOO_LARGE = 'Use a CSV file smaller than 1 MB.'
+const TOO_LARGE = 'Use a file smaller than 1 MB.'
 
-async function readCsv(req: PayloadRequest) {
+async function readUpload(req: PayloadRequest) {
   assertDeclaredBodyWithin(req, MAX_UPLOAD_BYTES, TOO_LARGE)
   const contentType = req.headers.get('content-type')
   if (!contentType?.startsWith('multipart/form-data') || !req.body) {
-    throw new APIError('Choose a CSV file.', 400)
+    throw new APIError('Choose a file.', 400)
   }
 
   // Enforce the actual size even when the client sends a chunked body.
@@ -69,18 +70,9 @@ async function readCsv(req: PayloadRequest) {
     .formData()
     .catch(() => null)
   const file = form?.get('file')
-  if (!file || typeof file === 'string' || !file.name.toLowerCase().endsWith('.csv')) {
-    throw new APIError('Choose a CSV file.', 400)
-  }
+  if (!file || typeof file === 'string') throw new APIError('Choose a file.', 400)
   if (file.size > MAX_TEACHER_CSV_BYTES) throw new APIError(TOO_LARGE, 413)
-  try {
-    return {
-      csv: new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
-      mustChangePassword: form?.get('mustChangePassword') === '1',
-    }
-  } catch {
-    throw new APIError('Save the file as CSV UTF-8 and try again.', 400)
-  }
+  return { file, mustChangePassword: form?.get('mustChangePassword') === '1' }
 }
 
 export const importTeachersEndpoint: Endpoint = {
@@ -93,10 +85,10 @@ export const importTeachersEndpoint: Endpoint = {
     if (req.headers.get('X-Requested-With') !== 'XMLHttpRequest') {
       throw new APIError('Open Manage to upload the file.', 403)
     }
-    const { csv, mustChangePassword } = await readCsv(req)
+    const { file, mustChangePassword } = await readUpload(req)
     let teachers
     try {
-      teachers = parseTeacherCsv(csv)
+      teachers = await parseTeacherFile(file)
     } catch (error) {
       if (error instanceof TeacherCsvError) throw new APIError(error.message, 400)
       throw error
@@ -117,7 +109,7 @@ export const importTeachersEndpoint: Endpoint = {
           true
       )
         reason = 'Email address is not valid.'
-      else if (row.extraCells) reason = 'This row has more columns than the headings.'
+      else if (row.columnError) reason = row.columnError
       else if (seen.has(row.email)) reason = 'This email appears twice in the file.'
       else reason = teacherPasswordRejection(row.password)
       if (reason) rejected.push({ line: row.line, reason })

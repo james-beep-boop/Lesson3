@@ -19,6 +19,19 @@ function readCsv(file: File) {
   })
 }
 
+it('offers CSV, text and Excel uploads and explains the optional heading row', async () => {
+  render(<TeacherCsvImport apiBase="/api" schoolName={null} />)
+  const file = screen.getByLabelText('Or choose a file')
+  expect(file.getAttribute('accept')).toBe('.csv,.txt,.tsv,.xlsx,.xls')
+  expect(
+    screen.getByText(
+      'A CSV or Excel file with the columns First name, Last name, Email and, if you like, Password. A heading row is optional. Up to 500 people at a time. Use at least 8 characters for each password.',
+    ),
+  ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
+  await screen.findByText('Type at least one person or choose a file.')
+})
+
 it('sends typed rows to the setup CSV import, preserving punctuation and omitting blank rows', async () => {
   const fetchMock = vi.fn(async (_url: string, _request: RequestInit) =>
     Response.json({ added: 0, ready: 0, withCodes: 0, notAdded: 2, rejected: [], codes: [] }),

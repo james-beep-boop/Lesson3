@@ -112,8 +112,9 @@ in **Manage → School name and features**. Follow these steps.
    you are using for setup. Use **Choose a ZIP on this phone or computer** to pick the file from the
    phone, computer or stick. Keep the page open while it sends the ZIP. Choose **See what this school
    will get**. Check the list, then choose **Use these**. Enter your password if asked.
-3. **Teachers**. Type each teacher's first name, last name and email, or choose a CSV file. Choose
-   **Add people** and print their sign-in sheet. Check that the address on the sheet is the one
+3. **Teachers**. Type each teacher's first name, last name and email, or choose a CSV or Excel file.
+   Put First name, Last name, Email and, if you like, Password in that order. A heading row is optional.
+   Choose **Add people** and print their sign-in sheet. Check that the address on the sheet is the one
    teachers open on the school Wi-Fi. Choose **Continue to backups** or **Skip teachers**.
 4. **Backups**. Check where the server keeps its copies. If you see **Set up a USB backup**,
    follow [Set up backups](#school-setup-password-locked-recovery-key) from here.

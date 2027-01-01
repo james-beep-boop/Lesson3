@@ -1892,11 +1892,12 @@ or saved versions require the administrator to check the files again.
   links remain usable until consumed or cleared. There is no resend endpoint. **Changing an
   account's email is Site-Admin-only** (a self-service change would claim an unproven address).
   The verify endpoint is rate-capped site-globally.
-- **Add people (#698, #1014).** Only a Site Administrator may add teachers in Manage → Users →
-  Add people. Typed rows and CSV files use the same import. A CSV holds up to 500 rows and
-  requires First name, Last name and Email, with an optional Password heading. Recognized
-  headings may come in any order, case-insensitively, once each. Comma and semicolon separators
-  and Excel's UTF-8 BOM are supported. The report counts ready accounts and sign-in codes
+- **Add people (#698, #1014, #1465).** Only a Site Administrator may add teachers in Manage → People →
+  Add people. Typed rows, delimited text and the first worksheet of an Excel Workbook (.xlsx) use
+  the same import. A file holds up to 500 people and may include headings. Without headings the
+  columns are First name, Last name, Email and optional Password. Recognized headings may come in
+  any order, once each. Text uploads support commas, semicolons and tabs, with UTF-8 (including a
+  BOM) or Windows-1252. The report counts ready accounts and sign-in codes
   separately and gives a reason and line number for each skipped row. Existing email addresses
   are skipped without changing the account.
 - A blank password makes an approved Teacher with a sign-in code and `first_sign_in_pending`
@@ -2159,8 +2160,8 @@ or saved versions require the administrator to check the files again.
   server while files are being prepared. The setup progress record keeps a JSON list of the plan
   and deck version IDs being prepared and the start time. This is job status, contains no teaching
   content, and is read only by Site Administrators.
-  The teacher step uses the standard CSV and printable sign-in sheet. The backup step shows the
-  existing disk and USB backup status. The summary shows the school, code, Installation ID,
+  The teacher step uses the standard Add people import and printable sign-in sheet. The backup step
+  shows the existing disk and USB backup status. The summary shows the school, code, Installation ID,
   teaching materials, teachers added, backups, app version and the person who set up the school.
 - **Copied-school decision.** While a different hardware ID is pending, every page opens
   **This server was set up before**. It shows the school name, the recorded setup date

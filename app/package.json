@@ -38,6 +38,7 @@
     "@payloadcms/translations": "3.97.0",
     "@payloadcms/ui": "3.97.0",
     "@sentry/node": "10.78.0",
+    "@xmldom/xmldom": "0.8.15",
     "acorn": "8.19.0",
     "chart.js": "4.6.3",
     "cross-env": "7.0.3",

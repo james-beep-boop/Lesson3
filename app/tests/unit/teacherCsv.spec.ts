@@ -4,6 +4,38 @@ import { parseTeacherCsv, teacherPasswordRejection } from '@/lib/teacherCsv'
 import { MAX_TEACHER_ROWS } from '@/lib/teacherSignInContract'
 
 describe('teacher CSV', () => {
+  it('starts at line 1 without headings and keeps line numbers across blank lines', () => {
+    expect(
+      parseTeacherCsv('Pat,Name,p@school.org,12345678\n\nSam,Name,s@school.org'),
+    ).toMatchObject([
+      { line: 1, firstName: 'Pat', lastName: 'Name', email: 'p@school.org', password: '12345678' },
+      { line: 3, firstName: 'Sam', lastName: 'Name', email: 's@school.org', password: '' },
+    ])
+  })
+
+  it.each([
+    ['Given name', 'Surname', 'E-mail'],
+    ['First_Name', 'Family.Name', 'Email address'],
+    ['Firstname', 'Lastname', 'Mail'],
+    ['First', 'Last', 'Email'],
+  ])('reads the aliases %s, %s and %s in tab-separated text', (first, last, email) => {
+    expect(parseTeacherCsv(` ${last} \t${email}\t${first}\nName\tp@school.org\tPat`)).toMatchObject(
+      [{ line: 2, firstName: 'Pat', lastName: 'Name', email: 'p@school.org' }],
+    )
+  })
+
+  it('reports a fifth non-blank cell without headings and accepts trailing blank cells', () => {
+    expect(
+      parseTeacherCsv('Pat,Name,p@school.org,,extra\nSam,Name,s@school.org,, ,'),
+    ).toMatchObject([
+      {
+        line: 1,
+        columnError: 'This row has more columns than First name, Last name, Email and Password.',
+      },
+      { line: 2, columnError: '' },
+    ])
+  })
+
   it('reads Excel quotes, a BOM, semicolons and reordered headings with extra spaces', () => {
     expect(
       parseTeacherCsv(
@@ -17,7 +49,7 @@ describe('teacher CSV', () => {
         lastName: 'A;B',
         email: 'pat@school.org',
         password: '',
-        extraCells: false,
+        columnError: '',
       },
     ])
   })
@@ -85,9 +117,13 @@ describe('teacher CSV', () => {
   })
 
   it.each([
-    ['Name,Email\nPat,p@school.org', 'Start the file'],
+    [
+      'Name,Email\nPat,p@school.org',
+      'Put the columns in this order: First name, Last name, Email and, if you like, Password. A heading row is optional.',
+    ],
     ['Password,First name,Last name,Email,pASSWORD\nPat,Test,p@school.org,,', 'each heading once'],
     ['First name,Last name,Email,Email\nPat,Test,p@school.org,q@school.org', 'each heading once'],
+    ['First,Surname,E-mail,Mail\nPat,Test,p@school.org,q@school.org', 'each heading once'],
     ['First name,Last name,Email\n"Pat,Test,p@school.org', 'Line 2 has an unclosed quote'],
     ['First name,Last name,Email\n', 'no teacher rows'],
   ])('reports the problem in a structurally invalid file (%s)', (source, message) => {

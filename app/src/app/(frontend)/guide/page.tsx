@@ -1527,7 +1527,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <tr>
                     <th scope="row">People → Add people</th>
                     <td>
-                      Type people in or choose a CSV file. Print the sheet if anyone needs a code.
+                      Type people in or choose a CSV or Excel file. Print the sheet if anyone needs
+                      a code.
                     </td>
                     <td>Site admin</td>
                   </tr>
@@ -1832,8 +1833,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Use these</strong>. Enter your password if asked.
                     </li>
                     <li>
-                      <strong>Teachers.</strong> Type their names and emails or choose a CSV file.
-                      Print their sign-in sheet. To add them later from{' '}
+                      <strong>Teachers.</strong> Type their names and emails or choose a CSV or
+                      Excel file. Print their sign-in sheet. To add them later from{' '}
                       <strong>Manage → Add people</strong>, choose <strong>Skip teachers</strong>.
                     </li>
                     <li>
@@ -1931,9 +1932,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Open <em>Manage → Add people</em>. Type each person’s first name, last name
-                      and email. You can also choose a CSV file with the headings{' '}
-                      <em>First name</em>, <em>Last name</em>, <em>Email</em> and, if you like,{' '}
-                      <em>Password</em>. You can add up to 500 people at a time.
+                      and email. You can also choose a CSV or Excel file. Put First name, Last name,
+                      Email and, if you like, Password in that order. A heading row is optional. You
+                      can add up to 500 people at a time.
                     </li>
                     <li>
                       Leave the password blank for anyone who needs a sign-in code. If you enter a
