@@ -516,11 +516,11 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the four update sources',
-    claim: 'an update from a phone, a USB key, the internet or the server image',
+    claim: 'an update from a phone or computer, a USB key, the internet or the server image',
   },
   {
-    what: 'the Offline check button, which asks the phone to check for newer versions',
-    claim: 'Check for newer versions from this phone',
+    what: 'the Offline check button, which asks the phone or computer to check for newer versions',
+    claim: 'Check for newer versions from this phone or computer',
   },
   {
     what: 'the site restarts during an update',
@@ -836,7 +836,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the Offline check button is named where the technician taps it',
-    claim: 'Check for newer versions from this phone',
+    claim: 'Check for newer versions from this phone or computer',
   },
   {
     what: 'the release page where the update files are downloaded',

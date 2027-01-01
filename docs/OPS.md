@@ -96,17 +96,19 @@ have them turned on, contact ARES at MarkK@AresEducation.org.
 
 Bring the school's **ARES school code** and the newest teaching materials ZIP on a USB stick or
 phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If you have a list of
-teachers to add, bring their names and email addresses, typed out or as a CSV file. You can also add
-teachers later.
+teachers to add, bring their names and email addresses, typed out or as a CSV or Excel file. You can
+also add teachers later.
 
 Connect to the school Wi-Fi and open Content Manager at the address teachers will use, for example
 http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
 **School address for teachers**. Sign-in sheets and reset links show it. You can change it later
 in **Manage → School name and features**. Follow these steps.
 
-1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
-   code. Enter your name and email address for the first Site administrator. Enter the same password
-   twice. Choose **Set up this school**. The **Teaching materials** step opens.
+1. **School**. On the first visit, **Set up this school** opens. Choose **Offline school setup** if
+   the school has no internet, or has it only now and then. Choose **Online school setup** if it has
+   its own internet connection. Then enter the school name and ARES school code. Enter your name and
+   email address for the first Site administrator. Enter the same password twice. Choose **Set up
+   this school**. The **Teaching materials** step opens.
 2. **Teaching materials**. Tick the sources you want. The screen lists teaching materials already
    on the server and any ZIPs placed there for setup. To use a USB stick, plug it into the computer
    you are using for setup. Use **Choose a ZIP on this phone or computer** to pick the file from the
@@ -276,7 +278,7 @@ backups** button then becomes available.
    cancelled print. The sheet's restore steps first link the backup folder to
    `/tmp/lesson3-backups`, so a drive name with spaces still works.
 7. On a school server, backups are then made automatically while the server is on. Where the backup
-   time comes from this login's crontab (the Rock), the page offers **Backup time**. Weekly and
+   time comes from this login's crontab (the ARES test server), the page offers **Backup time**. Weekly and
    monthly copies are made 10 and 20 minutes after it.
 
 **If setup stops** (a power cut, or the phone was closed): open setup again. Type the **same**
@@ -408,7 +410,8 @@ one used). It never rewrites the secrets already in the file.
 
 The school timer checks five minutes after the server starts and once an hour while it is on.
 It makes a daily backup if one is due today, a weekly copy after seven days, and a monthly copy
-as soon as a new month starts. The Rock still runs its scheduled backups from cron.
+as soon as a new month starts. The ARES test server still runs its
+scheduled backups from cron.
 
 To take today's work away on a USB drive, plug in the school's drive. On the school network, sign
 in as a Site Administrator and open **Manage → Backups**. Choose **Back up to USB**.
@@ -517,8 +520,8 @@ Do not delete the `.lesson3-installation` file. It is what keeps the old folder'
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
 step 2. A long folder name is shortened in the middle in the message; `.env` has the full name.
 
-**To change the backup time on a server that uses this login's crontab** (the Rock), use **Backup
-time** in browser setup, or `crontab -e`. **On a server that uses the root cron file**, open the
+**To change the backup time on a server that uses this login's crontab** (the ARES test server), use
+**Backup time** in browser setup, or `crontab -e`. **On a server that uses the root cron file**, open the
 schedule with `sudo nano /etc/cron.d/lesson3-backups`. Each backup line starts with two numbers, the
 minute and the hour (`0 2` means 02:00). Change them to a time when the server is on, keeping the
 weekly and monthly lines a few minutes later than the daily one. Save and close; the schedule notices
@@ -566,19 +569,21 @@ internet, get the teaching materials, then install the update.
 
 ### Check for a newer version
 
-1. Connect your phone to the school Wi-Fi. Sign in as a Site administrator.
+1. Connect your phone or computer to the school Wi-Fi. Sign in as a Site administrator.
 2. Open **Manage → Update Content Manager**. You can also open the setup page and go to **Newer
    versions**.
-3. Turn the phone's Wi-Fi off, so the phone uses its own mobile data. The check needs the internet,
-   and the school Wi-Fi has none. The page stays open.
-4. Tap **Check for newer versions from this phone**. The check uses about 5 KB of the phone's data.
-   It does not download the program or the teaching materials.
+3. Connect to the internet without closing the page. The check needs the internet, and the school
+   Wi-Fi has none. On a phone, turn Wi-Fi off, so it uses its own mobile data. On a computer, change
+   to a Wi-Fi network with internet, such as a phone's hotspot.
+4. Choose **Check for newer versions from this phone or computer**. The check uses about 5 KB of
+   data. It does not download the program or the teaching materials.
 5. Read the answer:
    - **This server is up to date.** You do not need to do anything.
    - **A newer app version exists** (with its number and size). Get the update file below.
    - **Newer teaching materials exist** (with their date and size). Get the teaching materials below.
-   - **This phone couldn't reach the internet** or **Couldn't read the version list**. The check did
-     not work. Try again another time, with mobile data.
+   - **This phone or computer couldn't reach the internet** or **Couldn't read the version list**.
+     The check did not work. Try again another time, with mobile data or another internet
+     connection.
 
 Both of the newer answers can appear together. Some answers also say that the version list does not
 show the newest app or teaching materials yet. Check again another time.
@@ -589,7 +594,7 @@ show the newest app or teaching materials yet. Check again another time.
 2. Open the newest release. Download the update file for your server type. Each release has two
    update files:
    - `lesson3-offline-update-vX.Y-amd64.tar` for most school servers, which have an Intel or AMD processor.
-   - `lesson3-offline-update-vX.Y-arm64.tar` for an ARM board, such as the Rock 5B.
+   - `lesson3-offline-update-vX.Y-arm64.tar` for a server with an ARM processor.
 
    `X.Y` is the version number, such as `1.21`.
 3. The app does not show the server type. To find it, open a terminal on the server and run
@@ -628,8 +633,9 @@ files that you saved above.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
    - **Server image**. Tap **Look for updates** to see updates that ARES left on the server.
-   - **This phone**. Choose the three matching ARES files, then tap **Send files**. If the upload
-     pauses, tap **Resume upload**. The update file can be up to 2 GB.
+   - **Phone or computer**. Under **Send update files from this phone or computer**, choose the
+     three matching ARES files, then tap **Send files**. If the upload pauses, tap **Resume
+     upload**. The update file can be up to 2 GB.
    - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
      before you tap **Download version**. The server downloads only the parts of the program it needs.
 5. Tap **Update to…**. Wait for Content Manager to check the ARES signature. Read the steps, enter
@@ -1569,8 +1575,8 @@ the same page to see the size before downloading.
 
 The Rock also serves <https://kenyalessons.org/versions.json>, a file of a few hundred bytes with
 the newest teaching-materials release (`materials`: id, date, size) and the newest app version
-(`app`: version, date, size). On an Offline school, **Check for newer versions from this phone**
-reads it in the technician's browser over the phone's own data, from the setup page or Manage →
+(`app`: version, date, size). On an Offline school, **Check for newer versions from this phone or computer**
+reads it in the technician's browser over the device's own internet, from the setup page or Manage →
 Update Content Manager. The browser fetches it from a page on `http://ares.local`, so it is served
 with `Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school,
 and the Rock sets none. The publisher below writes the `materials` part. The release step in
@@ -1765,7 +1771,7 @@ One-time setup after pulling the feature:
 3. Run the normal `scripts/deploy.sh`; no database migration is involved. The app container must be
    recreated to receive the new read-only mount and environment value.
 4. Sign in through the standard public HTTPS app address, open a lesson version for editing, and use
-   *Insert link*. Selecting a Rock PDF inserts an absolute URL using that browser origin.
+   *Insert link*. Selecting a PDF under *PDFs on the school server* inserts an absolute URL using that browser origin.
 
 Opening a configured PDF requires an account unless `PDF_LIBRARY_PUBLIC=1`; listing filenames
 always requires sign-in. Filename tokens are not secrets. Disabling Explore does not revoke an

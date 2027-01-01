@@ -62,7 +62,7 @@ export const addTeachers: StepGuide = {
           title: 'Type in the teachers',
           do: [
             'Open *Manage*, then *Add people*.',
-            'Under *Type them in*, enter each teacher’s first name, last name and email. Choose *+ Add another person* for the next teacher.',
+            'Under *Type them in*, enter each teacher’s first name, last name and email. Choose *+ Add another person* for the next teacher. If you already have a list in a CSV or Excel file, see *More detail* below.',
             'For a sign-in code, leave *Password* blank. For a password you choose, type at least eight characters, and tell the teacher in private.',
             'If you typed passwords and want each teacher to change theirs, tick *Ask them to choose their own password when they first sign in*.',
             'Choose *Add people*.',
@@ -92,7 +92,9 @@ export const addTeachers: StepGuide = {
         },
       ],
       more: [
-        'You can also add up to 500 people from a file with *Or choose a file*.',
+        'To add teachers from a CSV or Excel (.xlsx) file, leave the boxes under *Type them in* blank. Choose the file under *Or choose a file*, then choose *Add people*. You can add up to 500 people at a time.',
+        'In the file, put First name, Last name, Email and, if you like, Password in that order. A heading row is optional. A teacher with no password in the file gets a sign-in code.',
+        'If your list is an old Excel file (.xls), open it in Excel and save it as an Excel Workbook (.xlsx) first.',
         'Everyone you add starts as a Teacher. To give editing access, see *Manage colleagues* in the Guide menu.',
         'If a teacher loses their code, open *People*, choose their row and choose *New sign-in code*.',
       ],

@@ -27,7 +27,7 @@ const unavailable = 'The update service is not available. Ask your technician to
  * Exported for `tests/unit/updateOnlineCheck.spec.ts`.
  */
 export const NO_INTERNET_TODAY =
-  "Couldn't reach the internet today. You can still update from this phone, a USB key or the server image."
+  "Couldn't reach the internet today. You can still update from this phone or computer, a USB key or the server image."
 
 /**
  * When Check the internet last reached the internet: an empty file on the app's data volume, whose

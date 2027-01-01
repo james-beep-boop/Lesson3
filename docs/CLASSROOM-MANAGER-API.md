@@ -551,8 +551,8 @@ unchanged.
 
 **Adding people offline.** Every teacher has an email address, used as their sign-in name; Content
 Manager never needs to send mail to it. Email confirmation is off by default, and a Site
-administrator adds teachers by typing them in or from a CSV file, then prints a sign-in sheet with a
-one-time code for each (Manage → Users → Add people). No placeholder IDs are needed.
+administrator adds teachers by typing them in or from a CSV or Excel file, then prints a sign-in
+sheet with a one-time code for each (Manage → Users → Add people). No placeholder IDs are needed.
 
 ## 9. What Classroom Navigator changes
 

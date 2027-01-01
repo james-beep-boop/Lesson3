@@ -580,8 +580,8 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
           is more than one version, open <strong>Versions &amp; details</strong> for the versions
           chip and <strong>Compare</strong>. The chip opens the list of saved versions. You’ll also
           see it beside plans in Lessons. Use Compare to see what changed. Teachers download the{' '}
-          <strong>Official</strong> version. Your subject administrator can make a saved version
-          Official.
+          <strong>Official</strong> version. Your Subject-grade administrator can make a saved
+          version Official.
         </>
       ),
       diagram: (

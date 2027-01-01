@@ -29,7 +29,7 @@ const RECONNECT_ADDRESS = '/update-lesson3'
 const sources: Record<UpdateSource, string> = {
   usb: 'USB key',
   image: 'Server image',
-  phone: 'This phone',
+  phone: 'Phone or computer',
   internet: 'Internet',
 }
 
@@ -154,7 +154,7 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
         ? next.activity
         : next.past.find((entry) => entry.id === launch.id)
     if (!latest) {
-      // Another administrator can start a job before this phone next checks the status.
+      // Another administrator can start a job before this page next checks the status.
       if (Date.now() - launch.started > 4000) {
         setLaunch(undefined)
         setNotice('Look for updates again to see what is ready.')
@@ -520,7 +520,7 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
                 )
               })}
           <section className={styles.section}>
-            <h3>Send update files from this phone</h3>
+            <h3>Send update files from this phone or computer</h3>
             <p>
               Choose the update file and its two matching files ending in .sha256 and .sig. The
               update file can be up to 2 GB.

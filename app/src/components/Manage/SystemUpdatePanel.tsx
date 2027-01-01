@@ -22,8 +22,8 @@ export function SystemUpdatePanel({
       <p className="lp-manage__desc">
         Install a newer version of {PRODUCT_NAME} from{' '}
         {online
-          ? 'a phone, a USB key, the internet or the server image'
-          : 'a phone, a USB key or the server image'}
+          ? 'a phone or computer, a USB key, the internet or the server image'
+          : 'a phone or computer, a USB key or the server image'}
         .
       </p>
       <Link className="btn" href="/update">

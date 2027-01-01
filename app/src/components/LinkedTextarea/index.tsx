@@ -197,9 +197,12 @@ export default function LinkedTextarea(
           </div>
 
           {library.status !== 'off' && (
-            <section aria-label="PDFs on the Rock" aria-busy={library.status === 'loading'}>
+            <section
+              aria-label="PDFs on the school server"
+              aria-busy={library.status === 'loading'}
+            >
               <div className="prose-link-dialog__divider" role="separator">
-                PDFs on the Rock
+                PDFs on the school server
               </div>
               {library.status === 'loading' ? (
                 <div className="prose-link-dialog__loading" aria-hidden="true">
@@ -207,7 +210,7 @@ export default function LinkedTextarea(
                 </div>
               ) : library.status === 'error' ? (
                 <p className="prose-link-dialog__error" role="alert">
-                  Could not load PDFs from the Rock. You can still paste a web address.
+                  Could not load PDFs from the school server. You can still paste a web address.
                 </p>
               ) : library.status === 'ready' && library.files.length > 0 ? (
                 <ul className="prose-link-dialog__files">

@@ -126,7 +126,7 @@ cat > "$work/index.html" <<EOF
 </html>
 EOF
 # versions.json beside the teaching-materials folder, served as https://kenyalessons.org/versions.json.
-# Offline schools' "Check for newer versions from this phone" reads it. This script owns its
+# Offline schools' "Check for newer versions from this phone or computer" reads it. This script owns its
 # materials part; the release step in docs/RELEASING.md owns the app part, kept here as it is.
 # Both read and replace the file while holding .publish.lock (taken above), so neither undoes the other.
 versions="$(dirname -- "$root")/versions.json"

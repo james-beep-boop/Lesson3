@@ -30,9 +30,9 @@ export function PhoneVersionCheck(server: ServerVersions) {
         disabled={checking}
         onClick={() => void check()}
       >
-        Check for newer versions from this phone
+        Check for newer versions from this phone or computer
       </button>
-      <p>Uses about 5 KB of your phone&apos;s data.</p>
+      <p>Uses about 5 KB of data.</p>
       {checking && <p role="status">Checking…</p>}
       {message && <p role="status">{message}</p>}
     </div>

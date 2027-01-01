@@ -189,7 +189,7 @@ export async function installedMaterials(req: IngestReq) {
 /**
  * The newest ARES release date among what {@link installedMaterials} counts as on this server, so
  * items that setup's inventory leaves out (a presentation or document for a lesson no longer on the
- * Official plan) do not count. For "Check for newer versions from this phone" (issue 900). Null when
+ * Official plan) do not count. For "Check for newer versions" (issue 900). Null when
  * none has a release date. A date guessed from a file's date is not a release date, so it is left out.
  */
 export async function newestMaterialsDate(payload: Payload): Promise<string | null> {
