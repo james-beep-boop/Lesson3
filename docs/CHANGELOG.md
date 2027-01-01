@@ -13,6 +13,226 @@ Concise record of delivered product changes, newest first. Detailed implementati
 Newer unreleased entries are the files in [`docs/changes/`](changes/README.md), one per change.
 They move here under the version heading at release (`docs/RELEASING.md`).
 
+## v1.34 (2027-01-01)
+
+- Choose and restore backups from the school's connected USB drive on a replacement server before setting up backups, and fix an intermittent restore check that could reject known migrations.
+- After a restore, backup setup can reuse the school’s earlier USB recovery key or move its old backups into a dated folder before making new ones.
+- After an update changes how files are made, the server prepares all Official presentations in the background and resumes after a restart, even if no one signs in.
+- Fixed the updater stopping with "HOME: unbound variable" when a service starts it with no user, and the USB backup saying it did not finish when Ubuntu would not power off the drive with nobody signed in at the server; the OPS.md Polkit rule now allows that power-off too.
+- **Guide** in the top menu is now a dropdown menu, on every page. **Overview** opens the Guide, and Site administrators also get **Technician guide**. Both open in a new tab, so your work stays open. **Take the guided tour again** is now in this menu, not beside the Guide's title, and plays the tour on the page you are on. The lesson plan and presentation editors and the other admin pages do not offer the tour.
+- New step-by-step Guide page, **Edit a lesson plan**, with a picture for every step. It is in the **Guide** menu for everyone, linked from **Adapt a lesson**, and also in `USER_GUIDE.md`. The Guide section "Teach a lesson" is now called **Open and download teaching materials**; old links to it still work.
+- New step-by-step Guide page, **Edit a presentation**, with a picture for every step. It is in the **Guide** menu for everyone, linked from **Adapt a lesson → Edit a presentation**, and also in `USER_GUIDE.md`. A Guide picture that is not committed now fails the test that takes it.
+- The unit tests now fail when a step-by-step Guide picture, or any picture `USER_GUIDE.md` links to, is not a PNG with a real size (above zero pixels wide and high, and under 100 KB). A missing picture is left to the browser check, which makes it.
+- Add the Discuss with colleagues step-by-step Guide page, with forum-off steps hidden when Discussions are switched off.
+- **Fixed a Usage report test that failed on every pull request from 1 January 2027.** People signed in by other tests were counted in the year the test uses; the test now sets them aside while it runs. No change to the app.
+- Add people accepts CSV and Excel workbooks with or without a heading row, as well as tab-separated lists and CSV files saved by Excel on Windows.
+- Guide: four more step-by-step pages with pictures. **Add teachers** (Site administrators) explains the three ways a teacher gets a first password (a sign-in code on a printed sheet with a QR code, a password you type, or creating their own account for you to approve) and when to use which. **Manage colleagues** covers editing access, handing over administration, password resets and changing access. **Manage lessons and the school server** covers uploads, making a version Official, Recently deleted, backups and Discussions. **Classroom Navigator** appears only where it is switched on. (#1459, #1460, #1461)
+- The Guide, manual and technician guide match the app again. **Add teachers** says you can add teachers from a CSV or Excel file, with a new picture. The steps for uploading, listing saved versions, checking backups and switching Discussions follow the current screens. Update screens say "this phone or computer" instead of "this phone", so the words are also right on a laptop. The list of PDFs in *Insert link* is titled "PDFs on the school server" instead of "PDFs on the Rock".
+- **Security and system updates.** rclone 1.76.1 in the off-site backup store (many security fixes), a newer build of the same PostgreSQL 16.16 image (Alpine 3.25, OpenSSL 3.5.10), and newer code-checking tools that clear the `minimatch` and `semver` alerts. Nothing is meant to look or work differently. Updating restarts the database.
+- **Security update for `ws` (8.23.1 to 8.23.4).** Fixes two ways a bad WebSocket message could make the server run out of memory or stop (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr). Payload and the test tools pull it in; nothing else changes.
+- Technician guide: an Online school can also keep a backup copy at Kenya Lessons, and a backup setup message matches the screen.
+
+## v1.33 (2026-12-30)
+
+- **Presentations can be made on processors without AVX.** The slide builder measures text with HarfBuzz as WebAssembly (`harfbuzzjs` 0.10.3) in place of `@napi-rs/canvas`, which stopped with "Illegal instruction" on the school servers' Celeron N5105, so no presentation could be made there. Every presentation is the same file as before, byte for byte, so nothing already prepared is made again (Mark's builder `bac9344d6`, coordination #297).
+
+## v1.32 (2026-12-30)
+
+- The new ARES Education logo (coloured ARES letters over EDUCATION, without the map) on the shared sign-in page and on every presentation slide, with the SeaVuria logo smaller beside it. Presentations come from Mark's builder at `59c66f87` and are made again (deck render revision 23).
+
+## v1.31 (2026-12-29)
+
+- School setup now goes on after a restart or power cut that comes just after you choose the teaching materials. You no longer have to send the ZIP from the phone or computer again.
+- Sort subject-grade assignment rows numerically in the appointment demotion integration test, avoiding ID-width-dependent failures.
+- Check the school's backup key against its saved fingerprint and let an interrupted move finish even after a new backup runs.
+- The presentation editor shows the slides' minute total and won't save minutes that the server would refuse.
+- Compare shows only the changed parts of a slide.
+- Small fixes: setup summary, feature wording, tab titles, Most edited wording, sign-in label, version history in more menus.
+- Group items that can't be restored at the bottom of Recently deleted, and let Site administrators search and delete replaced lesson plans and presentations together.
+- Fixed the end-to-end test that counts the presentation menu's groups: the Compare group (#1314) makes five, not four.
+
+## v1.30 (2026-12-29)
+
+- Serve cached presentation PDF ZIPs after checking access and reading only the fields needed to identify the file.
+- The list of versions behind a Most edited row opens faster and shows 50 versions a page, and the Most edited CSV file is quicker to make for a school with many lesson plans.
+- School setup reuses the checked copy of a ZIP sent from a phone or computer when it installs teaching materials.
+- The coder's quick check runs the unit tests in the same layout as agentd's check, so a unit test that reads a repo file outside `app/` that the mount list does not have fails there too; unit specs read such files through one shared helper (`app/tests/helpers/repoRoot.ts`).
+- Prepare files after an import much faster. The background job runner now starts the next waiting job as soon as a slot is free, instead of waiting for the next 3-second tick (#1367).
+- Classroom Navigator can send the exact presentation and lesson plan versions from its cached catalogue so delayed notes use the slide layout the teacher saw.
+- School setup checks only presentations teachers can open, keeps progress visible during the final check, and clears missing-material warnings once the files are ready.
+- Docs: wrote down the agentd database URL form, that a busy Spark's local test timeouts are not failures, that PDFs are never byte-reproducible, that the Classroom Navigator link and checkbox are broken on purpose for now, and David's 2026-12-28 rules for what agentd may approve and merge by itself (PR 1377).
+- Status tables on Manage → Backups and Installation status no longer split words such as "Succeeded" and "Classroom" at medium widths: their cells wrap at spaces (`overflow-wrap: break-word`) instead of breaking anywhere.
+- **Setting up backups in the browser no longer looks like a fault (#1382).** Right after setup, the server still restarts the program while the page already asks for the recovery sheet. The page keeps trying, and **Recent backup jobs** no longer shows "A backup job is already running" for that step. A backup request that the server answers with "already running" is no longer listed as a failed job on the server. Real failures still are.
+- **The presentation quick preview no longer prints a picture's description under it (#1383).** The real slide uses that text only as the picture's alt text, so the preview now does the same. Long descriptions no longer run off the bottom of the preview, and slides keep their normal size.
+- **Move old backups aside safely after a restore from another server (#1384, #1390).** A USB move is tied to the mounted volume UUID as well as the refused folder and installation, so another rotating drive cannot inherit its confirmation. Before moving, the server checks the age armor and encrypted key header, and refuses a truncated replacement key.
+- **A power cut right after a prepared file is finished no longer loses that file (#1388).** Content Manager now also saves the folder after naming each prepared file, so the name survives a power cut. Before, the file was made again the next time someone opened it.
+- Rename the password reset action and order its QR code, reset code and link instructions.
+- Added regression coverage for the four long illustration descriptions: each stays available as picture alt text and is not printed as a slide caption.
+- Manage’s status-table browser check now attaches 1100px before-and-after screenshots and checks whole-word wrapping at the required viewport widths.
+- Backup setup waits for teaching materials installs and ARES uploads to finish so the restart does not interrupt them (#1397).
+- Removed ARES's two sample PDFs (Compact Teacher Guide and Student Summary Table, November pilot) from `vendor/ares-curriculum/`. They were only a layout model and nothing used them.
+- Made Back buttons follow the menu-page rule, adding them to Setup and the Most edited versions list.
+- Fix an end-to-end test of backup setup that broke on main after #1397: the wrong-password message is now also listed under Recent backup jobs, so the test looks only at the status line (PR 1406).
+- Move old backups aside now accepts the password-locked recovery key created during school backup setup.
+
+## v1.29.1 (2026-12-28)
+
+- **A power cut while files are prepared no longer leaves empty files that are served as ready (#1380).** Content Manager now saves each prepared file to disk before naming it, and treats an empty prepared file as missing, so the next opening makes it again. This also repairs servers that already have empty files.
+
+## v1.29 (2026-12-28)
+
+- Show the age and last disconnected attempt for each Classroom Navigator backup copy separately.
+- School setup checks which lesson plans and presentations were prepared ahead and tells you how many items will take longer to open the first time.
+- **The editor's preview and the download pick the same picture for a slide (#1358).** A picture with a lesson key but no lesson number is no longer shown in the editor, as it was never used in a download. In both, the newest picture for a slide is the one used, even if its file is missing.
+- Record an upload's uploader only when that upload creates a plan or moves its Official version.
+- Content Manager now notices when its newest copy of Classroom Navigator's backup is damaged, and makes it again. Each copy has a small `.sha256` file beside it for this check. If a new copy cannot be made, the old one is kept and **Manage → Backups** shows the problem (#1360).
+- **Backup setup in the browser shows the recovery sheet again (#1369).** Setup finished, but the page stopped before the recovery sheet and Recent backup jobs said "No result recorded", because Content Manager restarted before it had saved the result. It now saves the result first.
+- **A new administrator sees the welcome window first, then the tour (#1370).** The tour used to cover the window with the setup steps, so it had to be skipped to reach **Go to Manage**.
+
+## v1.28 (2026-12-27)
+
+- Each backup to the server disk or USB drive now also takes an encrypted copy of Classroom Navigator's newest backup, so one drive and one password cover both apps; **Manage → Backups** shows when it was last copied. It is never sent to an online store.
+- Keep Notes for later in school backups and leave them out of new Kenya Lessons off-site copies to protect learners' names.
+- During a school's first import of teaching materials (and any large upload), the administrator who started it can sign in again and close the welcome window at once: the import no longer holds that person's account until it ends. Who uploaded each lesson plan is now recorded right after the import is saved, instead of inside it.
+- Site Administrators can follow teaching materials import and file preparation at the top of Manage after leaving school setup.
+- The coder's quick check (`.agentd/coder-check.sh`) now runs the unit tests against the same repo files agentd's check mounts, so a unit test that reads an unmounted file fails there too, with a line saying to add a `:ro` mount in `scripts/in-deps.sh`.
+
+## v1.27 (2026-12-27)
+
+- The Classroom Navigator list no longer uses a lot of memory, so many calls at once cannot stop the app. Content Manager reads the presentations a few at a time, works the list out once for everyone who asks together, and keeps it until something in it changes. The setup and update check reads presentations a few at a time too.
+- Site administrators can mark a lesson plan or presentation version as approved by the curation committee for Classroom Navigator.
+- Browser backups, "Start fresh" backups and browser updates now start on a new school server that had no user number 1001: the school services installer makes the system user `lesson3-app` with that number when none exists.
+- The setup page now shows how many teaching materials are done and the percentage (for example "13 of 844 lesson plans and presentations done (1%).") in place of the time left, which could be far too long at the start.
+- **Set up this school** says when the email address has no ending (such as `name@school`) and shows the reason for any other refused detail, instead of only "Could not set up the school".
+
+## v1.26 (2026-12-27)
+
+- Presentations: you can now compare two versions of a presentation, slide by slide, as you can for lesson plans. Removed words are red on the left and added words are green on the right. Choose **Compare** in the lesson's **Presentation** menu, or **Compare to Official** in the presentation editor. Only the words on the slides and the teacher notes are compared, not pictures.
+- The Boresha Learning icon, a blue B wearing a green graduation cap, is at the left of the header on every page. The browser tab icon does not change (#1305).
+- Every presentation now offers its teacher notes under **Teacher aids**, also for lessons without handouts. The Classroom Manager API reports `hasAids: true` for them, with a working download.
+- New schools keep up to 8 GB of prepared files in the temporary document storage (`ARTIFACT_CACHE_MAX_BYTES` now defaults to 8589934592 bytes, was 512 MB), so a full grade stays ready and teachers do not wait at the first download. A `.env` that already has the old value keeps it until changed.
+- The Lesson Sequence prints every "Related topic" note Mark's does, and the Compact Teacher Guide and Student Summary Table use Mark's final wording (Mark's test of v1.23a, points 1 and 2).
+- School servers retry failed starts after a power cut, including on Ubuntu 24.04's Docker Compose.
+- School setup can start an interrupted import again, or skip it, after a power cut. An import that was already saved finishes preparing its files, and files left by an unfinished one are removed. Other background work that a power cut stopped is run again or marked as failed.
+- The database no longer compiles queries before running them (`jit=off` for Postgres in `docker-compose.yml` and the release bundle), which makes a full-grade import about three times faster on a school server (Mark's image test: 7 minutes instead of about an hour). Postgres restarts once on the next update to take the setting.
+
+## v1.24 (2026-12-26)
+
+- Lesson plans: **Save as new version** now opens the same small box as for presentations. It says which parts you changed, such as **Lesson 3 · Explain Phase**, and can take an optional reason. Discussions: **Most edited** has a new **Lesson plans** list below the slides, with one row for each lesson phase or other part that teachers changed. The CSV file for Site Administrators has these rows too, with a new **part** column. Versions saved earlier are counted, without a reason.
+
+## v1.23a (2026-12-26)
+
+- **Presentation menu (#1255).** People who can edit now see **Edit presentation** as a blue button at the top of the menu.
+- **My favourites** now lists starred presentations alongside lesson plans. Choose a
+  presentation to open its lesson with the Presentation menu open. (#1256)
+- The lesson plan and presentation editors now share a shorter bar. Open More for Discard changes or Help. In a lesson plan, open Preview for Quick preview or Formatted PDF, and find Insert link at the end of the Lessons row. You can also star the plan version beside its title.
+- The presentation editor uses the whole page: a list of slide thumbnails, one big slide, and three tabs (Teacher notes, Words on the slide, Details) side by side. On a small laptop the slide and its first notes are visible together. Items of a list share one heading, a check's notes are headed by their own names, and a table is edited as a table. What each person can change is the same as before. (#1258)
+- In the presentation editor, the _Quick preview_ and the small pictures in the slide list now look more like the real slide: phase names and colours, numbered dots, tables, coloured boxes, the STOP band with options A to D, the dark title slide and the slide's own pictures. A diagram shows as a box labelled "Diagram". _Show real slide_ is still the exact one.
+- A large import's progress counts only the files being imported, so it ends at the Import button's number. The upload and import reports say how many ID files were checked against their presentations, instead of listing them as skipped, and name skipped layout files and extra copies of shared pictures instead of "other files". (#1264)
+- The site keeps answering while presentations are prepared after a large upload. Each PowerPoint file is now made in a process of its own, at most two at a time, instead of inside the web server. The files themselves do not change. (#1265)
+- agentd can now run the failing browser (Playwright) tests between coder rounds: the config starts the app itself, with agentd's database, when there is no `.env`, and the plain `playwright test` command works without `NODE_OPTIONS`. CI and `npm run test:e2e` are unchanged.
+- agentd's own check no longer stops on five integration tests that need the PDF converter or a TCP database address. They are skipped only in agentd's sandbox and still run in CI (issues 1268-1272).
+- Presentation files from ARES may now say that the title slide has no picture, where a slide's task is printed, and a block's column vectors. Lesson3 stores these, keeps them when a teacher saves, and lets nobody change them. Such a presentation can't be downloaded until the new slide builder arrives; the build says that it needs a newer version.
+- Start the app for agentd's between-round Vitest HTTP runs.
+- Keep the deck builder’s temporary test files out of the dependency directory so the tests run with read-only dependencies.
+- Content Manager builds presentations with picture-free title slides, materials lines, or column vectors. It also uses ARES’s finished drawings and prints “Student number” on handouts.
+- The Word and PDF files of a lesson plan now match ARES's finished design. Short table rows stay on one page, the student Final Explanation asks for a “Student number”, a phase without a match says “No video” or “No reading”, and a link that is close but not exact says “Related topic”. Powers and indices print as raised and lowered characters. The new credits are at the foot of every page, and on presentations and teacher aids.
+- ARES handouts can include drawings in sections, tables and cards. Presentations show the credits on the title and last shown slides, and lesson plans display barred digits correctly in Word, PDF and on screen.
+- Show the same save confirmation in both editors, match tab titles to page headings, wrap long editor headings, match the presentation version picker to the app’s dropdowns, and use the same presentation name in both Manage lists. Full dates and times in the forum and Messages now say Kenya time.
+- Presentation editor: minutes must be whole numbers of 0 or more, on the server too. The quick preview stays while the real slide is built, and *Open the real slide* takes the place of *Show real slide*. Details, the draft comparison and the builder's notes use plain names instead of stored codes. The check topic and a table's unused text box no longer show where they do nothing, and a slide with a timer says that ARES fixes the timer. The Guide, the manual and Help say the same about answer notes, summary answers and minutes.
+- Discussions: Content Manager can now receive notes for later from Classroom Navigator. A note sent while presenting goes into that teacher's own private **Notes for later** list, with its lesson, version and slide. Classroom Navigator does not have the button yet.
+- Presentations: **Save as new version** now opens a small box that says which slides you changed and can take an optional reason. **More → Version history** on a presentation shows each version's reason. Discussions: the new **Most edited** tab shows which slides teachers change most and why, for everyone, with a CSV file for Site Administrators. It stays when Discussions are switched off: **Discuss** in the menu then opens it. Versions saved earlier are counted too, without a reason.
+- Discussions: a note for later from Classroom Navigator is refused with `version_gone` when an Official version of its lesson plan was deleted for good and the note may be about it. A version that is in Recently deleted keeps its number, so a new version in that round does not take it.
+- Download all presentations as PDF now prepares and sends the ZIP in one request, avoiding a second lookup of the same presentations.
+- Presentations use the agreed ARES link form (`http://ares.local/go/?k=...`), as Mark's final build does.
+- Guide, manual and tour: they now match the app. Lesson plans need a computer to edit, and presentations can be edited on a phone too. The Guide and the manual say how to change your display name, where to find presentations if you can edit the plan, and that notes for later are off while Discussions are off. While Discussions are off, the Guide shows one line in place of the forum tasks, and the tour says that **Discuss** shows what teachers change most.
+- Tests: the Most edited database tests no longer fail on a busy machine while cleaning up (#1311).
+- Gave the Roles & Access browser tests their own Chemistry subject so they can run after the saved versions tests without a duplicate subject error.
+
+## v1.23 (2026-12-25)
+
+- PowerPoint files, their PDFs, teacher notes and handouts now carry their permanent document IDs, written by Mark's updated builders. An upload that gives IDs to only some of a presentation's documents is refused, and the message names the missing ones. So is one with document IDs whose handouts name a different lesson from its presentation or lesson plan. A presentation already stored with incomplete IDs still downloads, without document IDs in its files. Files of presentations without document IDs do not change. Every cached presentation file and teacher aids ZIP is built again once.
+- The app is now called **Content Manager** (it was Maandalio), and Mark's classroom app is called **Classroom Navigator** (it was Classroom Manager). Together they are **Boresha Learning**. Every screen, email, download name, technician message and manual uses the new names. Emails come from "Boresha Learning" unless `EMAIL_FROM_NAME` says otherwise; on an existing server, change that line in `.env` by hand. We now suggest `/srv/content-manager` as the folder for a new installation; existing installations stay where they are.
+- Upload ARES files, Set up this school and the server folder import now read the permanent ARES ID inside Quick Checks, answer keys and materials files. A file with an ID goes to its lesson whatever its name is, and needs no quiz list. A changed file replaces the older copy, which moves to Recently deleted. This includes older ARES copies without an ID, but never a file a person added under another name. A file whose ID details are wrong or clash with another document shows Check this, and the other files still go in. Set up this school lists the older copies that will move before you choose Use these. An older copy can't be uploaded or restored once a newer one with an ID is here. When a document lost its lesson, Reattach in Manage now moves its Word and PDF copies together, and not to a lesson that already has another ARES document of that kind. Files without IDs are still matched by name, and the report says how many were.
+- Sign in to Boresha Learning and choose Classroom Navigator or Content Manager with one button press.
+- Buttons, text fields and dropdowns now look the same across the App, Manage and the account menu. Every text field and dropdown has the same text size, border and height, and is taller on a phone, so it is easier to tap. Save and Cancel in the account menu look like the other buttons, and the Delete button for documents not linked to a lesson is red. (#1225)
+- Saving a lesson with a blank phase keeps that phase's row open even when a slow page update arrives a few seconds later; the row stays open until you click, tap or type.
+- Saving opens the row for a missing phase and puts the cursor on the phase list. You can save again as soon as you choose a phase.
+- Removed 'all presentations as PowerPoint'. Download presentations one at a time as PowerPoint, or all together as PDF.
+- A link to a slide in a forum post or message now opens that slide.
+- Forum posts show their subject, grade and lesson the same way everywhere.
+- You can now fix your own forum post within 15 minutes, or withdraw it.
+- Clearer guides and wording: technician guide, people status, usage, spelling and labels.
+- Keep the password-reset rate-limit test within one counting window so it consistently checks the blocked response and retry header.
+- Every page now has the shared Boresha Learning look: a blue-to-teal header with a green line, navy page titles with a gold line, and the school name in teal. The sign-in pages show the ARES Education and SeaVuria logos, and the Content Manager button is green beside the blue Classroom Navigator button. (#1244)
+- Integration tests (`test:int`) can run in an agentd coder sandbox: `vitest.setup.ts` uses agentd's private Postgres (`AGENTD_DATABASE_URL`) when it is set, instead of the localhost test database. (#1251)
+- agentd's check (`scripts/agentd-check.sh`) also runs the integration tests when agentd gives the repo a Postgres database (`coder_postgres`); without one it runs the same three checks as before. (#1261)
+- Saving a lesson with a blank phase opens the row and keeps the phase list in focus if the form replaces it during the update.
+
+## v1.22 (2026-12-23)
+
+- Use one subject and grade table across teaching and access screens, with a read-only phone view and simpler editing in Manage → Subjects and grades.
+- Show Manage → Roles & Access as a subject and grade table: each box names the administrator and how many people can edit, and choosing one opens a panel to change both; on a phone it is read-only.
+- Manage is grouped under five headings: People, Lesson Materials, School, Reports and Server. When someone is waiting for approval, "Waiting for you" is open at the top with a count. Old bookmarks still work. On a phone, each person's access and Clean up documents are read-only and say to use a computer.
+- **Recently deleted is a table.** In Manage, deleted lesson plans, presentations and other documents each have their own table. Tick the items you want and choose **Restore selected**, or choose **Restore everything**. If an item cannot be restored, the reason is shown under its title, and the other items are still restored. Replaced plans and presentations uses the same table.
+- Delete a plan and Delete a presentation (all versions) now fold their strands like the Lessons page, and the selection bar names what is selected, with Clear and a red Delete selected button.
+- Reorganized school settings into a plain form with one Save changes button, and moved the Classroom Manager school key into its own bordered box below it.
+- Installation status and Backups are now a status table (Item and Status, with each explanation folded under "More"), problems are listed first, and each backup line names its kind: daily, weekly, monthly or pre-update.
+- Deployment docs brought up to date: RELEASING.md describes publishing from GitHub's New release page and says the versions.json step needs the Kenya Lessons setup first; ROCK5B-SETUP.md describes the public test site (tunnel, trusted proxy, first administrator); the README lists the OpenSSH client and the real update sources.
+- Let deploy.sh run the pre-update backup for disk-only backup setups.
+- Updated the vendored ARES figure builder to fit periodic tables at smaller sizes, wrap colour keys, and repair 16 figure faults.
+- Accept ARES lesson plans at schema 1.3.0 and carry their document IDs through saved versions and ARES JSON exports.
+- Word and PDF files of a lesson plan carry their permanent ARES document IDs, hidden in the file's properties. Lesson plans, presentations and teacher aids show Mark's new shorter credits, with the draft notice ("DRAFT for teacher review: not for distribution") until he switches the credits file to final. The licence named is now CC BY-NC-SA 4.0.
+- The installer, updater (including offline updates) and go-back check at the start that the server's Docker Compose reads `--no-env-resolution`, and refuse an older one before changing anything. Maandalio needs Ubuntu 24.04 or later with Docker Compose 2.24 or newer.
+- Fix the flaky Manage test "a Site Administrator’s closed panels fill when each is opened": the Delete panel helper now waits for its strands to load before opening them, and a test delays the rows to pin the race.
+- Teacher sign-in sheet: a "Download as CSV" button beside "Print sign-in sheet" saves the codes as a spreadsheet file (Name, Email, Code). The shared CSV cell helper moved to `app/src/lib/csvCell.ts` and also quotes text that starts with a tab or carriage return.
+- Lesson plan upload refuses a 1.3.0 file that gives one permanent document ID to two documents, or to a document and the unit or a lesson. The error names both places, as the lesson ID check already does.
+- Uploading a lesson plan that is already here, now as a 1.3.0 file with the same content, adds its document IDs to the saved version instead of making a new version or being refused. Its Word and PDF files are prepared again so they carry the IDs. A file whose document IDs differ from the saved ones is refused.
+- Saving a user now demotes another Subject Administrator only when that save makes someone a Subject Administrator. Before, a name change or password change to one of two administrators could quietly turn the other into a Teacher with editing access.
+- Roles & Access no longer offers a teacher who has not finished their first sign-in for editing access or administration. Before, the panel offered them and the server refused the choice afterwards.
+- The server now refuses a request larger than 4 MB, with "Request body too large", when it saves unsaved work or uses one of Payload's own addresses (such as posting in the forum). Before, a very large request could use up the server's memory. File uploads keep their own limits.
+- A subject and grade can no longer be deleted while Recently deleted can still restore its lesson plans, presentations or documents. Manage says how many items there are and the last day they can be restored. Before, deleting it meant those items could never be restored.
+- Making a Teacher with editing access a Subject Administrator is now one request. Before, Manage first removed their editing access, so a lost connection or refused change could leave them with no access in that subject and grade.
+- The restore stack test no longer fails about 1 run in 64 when the school key it checks starts with `-`. Node had read such a key as an option; the test now puts `--` before the arguments it passes to Node.
+- Discussions: a post about a lesson plan or presentation can name the lesson or slide and carry up to three tags, and the new **Most discussed** tab shows which lesson plans, lessons, presentations and slides teachers discuss most. Every composer now says not to write students' names or ID numbers.
+- Discussions: Site administrators can mark a discussion **Handled** or open again. **Most discussed** now counts open discussions unless you choose **Handled** or **All**, and Site administrators can download the whole list as a CSV file.
+- Discussions: **Note for later** lets any teacher keep a quick private note about a lesson, or about a slide in the presentation editor. The notes wait at the top of **Discuss**, where **Post to forum** turns one into a discussion with its lesson or slide, tags and text filled in. Only the person who wrote a note can see it, and notes are never counted.
+- When a browser (e2e) test fails in CI, the run now keeps Playwright's failure details, including the page snapshot, as a workflow artifact named `test-results-e2e-<shard>` (for example `test-results-e2e-1-of-2`), so agentd can show the coder the page at the failure. Green runs upload nothing.
+- Presentation and teacher aids files may now carry permanent document IDs for the presentation, teacher notes, reference figures and each handout. Lesson3 stores them as system-only fields, keeps them when a teacher saves, and refuses an ID that another document already has. A deleted item can't be restored if another document has taken one of its IDs. Uploading an unchanged presentation again with IDs adds them to the saved version. The reference figures PDF carries its ID.
+- A re-upload of a saved presentation whose handouts have the same content may now list them in another order and still add their document IDs. Each handout keeps the ID it already has, and an ID that belongs to a different handout is still refused.
+- Discussions: during a school holiday, **Most discussed** under **This term** counts the posts written in the holiday too, and its line above the list says so (the CSV file uses the same period).
+- Discussions: the Discuss pages are quieter. The list has no boxes, and each row shows who started the discussion, what it is about, its tags, the number of replies and the date of the latest activity. A discussion has a smaller title, and what a post is about is in a frame under its text, with **Open lesson plan** or **Open presentation** and **Compare changes**. For Site administrators, Pin, Mark as handled, Delete thread and Redact are now in a **More** menu at the top, and Redact for a reply is in a **⋯** menu beside that reply's name.
+
+## v1.21 (2026-12-22)
+
+- Manage now has Clean up documents, where administrators can reattach files, review possible duplicates, and find and delete stored documents.
+- One sign-in with ARES Classroom Manager: a "Go to Classroom Manager" tick on the sign-in page and button in the account menu, a "who is this?" check for Classroom Manager, and a Manage tab no longer signs a teacher out of Classroom Manager at its old deadline, while Log Out always signs out.
+- ARES Classroom Manager can read the staff list when a Site administrator is signed in, and can still show a person's name on lesson certifications and tests after their account is deleted.
+- Classroom Manager can list and download Official lesson plans, presentations and teacher aids, and see whether the Official version matches the latest ARES release uploaded at the school.
+- Classroom Manager can see the PowerPoint slide and PDF page for each part of a check for understanding once the Official presentation is ready.
+- Manage now looks like the rest of the site, with the same top bar, headings, buttons and open/close boxes as the lesson page. Its address is now /manage, and old links still work.
+- Text sizes, corners and colours are now the same on every page. Green means Official, done or saved; amber means a warning or not saved yet; red is only for deleting and errors.
+- The lesson plan and presentation editors now match the rest of Maandalio, with aligned sections, smaller gaps and shared button styles. Lesson titles use the same format as on the lesson page.
+- After an update, presentations are prepared again in the background, so downloads are quick.
+- The editor now warns when a draft can't keep a change.
+- Small fixes: page names in browser tabs, clearer version details, favorites update during a search, links in messages work like links in discussions.
+- Show a delayed status while the lesson or presentation editor is opening or checking for a draft.
+- Browser tabs name their page: Compare shows "Compare: <lesson name>", a discussion shows its title (unless the viewer cannot read it), Create an account shows its own name, and the New discussion, Upload, Set up this school and Update pages show their own names.
+
+## v1.20 (2026-12-21)
+
+- The Usage report loads lesson details faster for Subject Administrators by reading only the details it needs from current Official plans.
+- Download all presentations saves the ZIP through the browser’s download manager and adds to Usage only when the server finishes streaming it.
+- Usage opens on Week, shows unique users as soon as their activity is counted, and explains which lesson files were downloaded or emailed and which lessons were expanded on the page.
+- Sign-in returns you to Manage, subject administrators see one welcome checklist, discussion labels update as you use them, ARES update notices appear on the Official version, app dates use Kenya time, and the Guide explains who can edit.
+- Uploads and school setup confirm when materials are installed, even if older files could not be moved to Recently deleted.
+- Share one same-origin request check across backup, update and copied-school recovery endpoints.
+- Start fresh on a copied school now requires the ARES school code from the technician's records and pauses for 15 minutes after five wrong codes.
+
+## v1.17 to v1.21 (2026-12-05 to 2026-12-22)
+
+These entries were not sorted by release at the time.
+
 - Usage counts a set of presentations only when it has fully downloaded.
 
 - **Consistent page headings (#1115).** Page headings share the same blue line and spacing on computers and phones. The Guide’s **Take the Guided Tour Again** button sits beside **Back**.
