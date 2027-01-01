@@ -14,9 +14,14 @@
  */
 import { join } from 'node:path'
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { createLocalReq } from 'payload'
 
+import { addTeachers } from '../../src/components/Guide/steps/addTeachers'
+import { classroomNavigator } from '../../src/components/Guide/steps/classroomNavigator'
 import { discuss } from '../../src/components/Guide/steps/discuss'
+import { manageColleagues } from '../../src/components/Guide/steps/manageColleagues'
+import { manageServer } from '../../src/components/Guide/steps/manageServer'
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '../../src/components/Guide/steps/editPresentation'
 import {
@@ -37,8 +42,11 @@ import {
 } from '../helpers/editRecoveryUi'
 import { createTopicAs, testSubmissionKey } from '../helpers/discussions'
 import {
+  createUserVerified,
+  deleteUserFixture,
   MARK,
   minimalBundleContent,
+  setClassroomManager,
   setForumEnabled,
   setupRoleFixture,
   type RoleFixture,
@@ -201,6 +209,8 @@ async function samplePresentation() {
 
 test.afterAll(async () => {
   if (fx) await restoreNames()
+  if (fx) await removeSamplePeople()
+  if (fx) await putAddressBack()
   await fx?.teardown()
 })
 
@@ -609,7 +619,7 @@ async function useNames() {
 }
 
 async function restoreNames() {
-  for (const key of ['editor', 'teacher'] as const) {
+  for (const key of ['editor', 'teacher', 'subjectAdmin', 'siteAdmin'] as const) {
     await fx.payload.update({
       collection: 'users',
       id: fx.users[key].id,
@@ -846,15 +856,413 @@ const DISCUSS: Record<string, (page: Page) => Promise<Shot>> = {
   },
 }
 
+/*
+ * The administrators' pages (Add teachers, Manage colleagues, Manage lessons and the school server)
+ * and Classroom Navigator. Every person in them has a made-up name and an example.com address.
+ */
+const ADMIN_NAMES = {
+  ...NAMES,
+  subjectAdmin: 'Mary Njeri',
+  siteAdmin: 'Joseph Kamau',
+} as const
+const emailOf = (name: string) => `${name.toLowerCase().replace(' ', '.')}@example.com`
+/** People the pictures create, who do not carry the test tag, so the fixture's clean-up misses them. */
+const SAMPLE_PEOPLE = {
+  newAccount: 'Amina Hassan',
+  withCode: 'Faith Achieng',
+  withPassword: 'Samuel Mutua',
+} as const
+
+async function removeSamplePeople(names: string[] = Object.values(SAMPLE_PEOPLE)) {
+  const { docs } = await fx.payload.find({
+    collection: 'users',
+    where: { email: { in: names.map(emailOf) } },
+    overrideAccess: true,
+    limit: 10,
+  })
+  for (const { id } of docs) await deleteUserFixture(fx.payload, id)
+}
+
+/** A made-up school address, so sheets and reset codes show no real one. Put back afterwards. */
+const SCHOOL_ADDRESS = 'http://school.example'
+let addressWas: string | null | undefined
+async function putAddressBack() {
+  if (addressWas === undefined) return
+  await fx.payload.updateGlobal({
+    slug: 'system-settings',
+    data: { schoolAddress: addressWas } as never,
+    overrideAccess: true,
+  })
+}
+
+let castReady: Promise<void> | undefined
+/** Names everyone, and leaves a new account and an editing request waiting. Once per run. */
+function adminCast() {
+  castReady ??= (async () => {
+    for (const key of ['editor', 'teacher', 'subjectAdmin', 'siteAdmin'] as const) {
+      await fx.payload.update({
+        collection: 'users',
+        id: fx.users[key].id,
+        data: { name: ADMIN_NAMES[key] },
+        overrideAccess: true,
+      })
+    }
+    await removeSamplePeople()
+    const settings = await fx.payload.findGlobal({ slug: 'system-settings', overrideAccess: true })
+    addressWas = (settings as { schoolAddress?: string | null }).schoolAddress ?? null
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { schoolAddress: SCHOOL_ADDRESS } as never,
+      overrideAccess: true,
+    })
+    await createUserVerified(fx.payload, {
+      name: SAMPLE_PEOPLE.newAccount,
+      email: emailOf(SAMPLE_PEOPLE.newAccount),
+      password: fx.password,
+      _verified: false,
+    } as never)
+    await fx.payload.create({
+      collection: 'editing-access-requests',
+      data: { requester: fx.users.teacher.id, subjectGrade: fx.subjectGrade.id, status: 'pending' },
+      overrideAccess: true,
+    })
+  })()
+  return castReady
+}
+
+/** Shows each fixture person's made-up address, where the page shows the tagged one. */
+const showSampleEmails = (page: Page) =>
+  page.evaluate(
+    ({ mark, emails }) => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        const value = node.nodeValue ?? ''
+        // Only addresses: names carry the tag in capitals, and the picture takes that out itself.
+        if (!value.includes(mark)) continue
+        const key = Object.keys(emails).find((k) => value.includes(`_${k}@`))
+        node.nodeValue = key ? emails[key] : ''
+      }
+    },
+    {
+      mark: MARK.toLowerCase(),
+      emails: Object.fromEntries(
+        (['editor', 'teacher', 'subjectAdmin', 'siteAdmin'] as const).map((key) => [
+          key.toLowerCase(),
+          emailOf(ADMIN_NAMES[key]),
+        ]),
+      ),
+    },
+  )
+
+/** Brings the top of what a picture shows just under the app's header, which stays at the top. */
+const toTop = (target: Locator) =>
+  target.evaluate((el) => {
+    // Instant: the app scrolls smoothly, and a second scroll would stop the first.
+    el.scrollIntoView({ block: 'start', behavior: 'instant' })
+    window.scrollBy({ top: -90, behavior: 'instant' })
+  })
+
+async function signInAs(page: Page, key: 'siteAdmin' | 'subjectAdmin' | 'editor') {
+  await adminCast()
+  await page.context().clearCookies()
+  await loginAs(page, fx, key)
+}
+
+async function openManage(page: Page, panel: string) {
+  await page.goto(`${BASE}/manage`)
+  await openPanel(page, panel)
+  return panelRegion(page, panel)
+}
+
+/** Peter's row in People, open. */
+async function openPersonRow(page: Page) {
+  const people = await openManage(page, 'People')
+  const row = people.locator('.lp-users__row').filter({ hasText: NAMES.teacher })
+  await row.locator('.lp-users__summary').click()
+  return row
+}
+
+const ADD_TEACHERS: Record<string, (page: Page) => Promise<Shot>> = {
+  'school-address.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'School name and features')
+    const address = panel.getByLabel('School address for teachers')
+    return {
+      area: [panel.getByText('School address for teachers', { exact: true }), address],
+      arrows: [{ line: 2, to: address, from: 'right' }],
+    }
+  },
+
+  'add-people.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'Add people')
+    const fill = async (row: number, name: string, password = '') => {
+      const [first, last] = name.split(' ')
+      await panel.getByLabel('First name').nth(row).fill(first)
+      await panel.getByLabel('Last name').nth(row).fill(last)
+      await panel.getByLabel('Email').nth(row).fill(emailOf(name))
+      if (password)
+        await panel
+          .getByLabel(/^Password/)
+          .nth(row)
+          .fill(password)
+    }
+    await fill(0, SAMPLE_PEOPLE.withCode)
+    await fill(1, SAMPLE_PEOPLE.withPassword, 'Chalkboard27')
+    const add = panel.getByRole('button', { name: 'Add people', exact: true })
+    return {
+      area: [panel.getByText('Type them in').first(), panel.getByLabel(/^Password/).nth(1), add],
+      arrows: [
+        // The box is empty, so the arrow points to its name.
+        { line: 3, to: panel.getByText('Password (optional)').first(), from: 'above' },
+        { line: 5, to: add, from: 'right' },
+      ],
+    }
+  },
+
+  'sign-in-sheet.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    await removeSamplePeople([SAMPLE_PEOPLE.withCode])
+    const panel = await openManage(page, 'Add people')
+    const [first, last] = SAMPLE_PEOPLE.withCode.split(' ')
+    await panel.getByLabel('First name').first().fill(first)
+    await panel.getByLabel('Last name').first().fill(last)
+    await panel.getByLabel('Email').first().fill(emailOf(SAMPLE_PEOPLE.withCode))
+    await panel.getByRole('button', { name: 'Add people', exact: true }).click()
+    const sheet = page.getByRole('dialog')
+    const print = sheet.getByRole('button', { name: 'Print sign-in sheet' })
+    await expect(print).toBeVisible()
+    return {
+      area: [sheet.getByRole('heading', { name: 'Teacher sign-in sheet' }), print],
+      arrows: [{ line: 2, to: print, from: 'below' }],
+      margin: 4,
+    }
+  },
+
+  'approve-accounts.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'Waiting for you')
+    const tick = panel.getByRole('checkbox', { name: new RegExp(SAMPLE_PEOPLE.newAccount) })
+    await tick.check()
+    await showSampleEmails(page)
+    const approve = panel.getByRole('button', { name: 'Approve selected' })
+    return {
+      area: [panelTrigger(page, 'Waiting for you'), panel],
+      arrows: [
+        { line: 2, to: tick, from: 'left' },
+        { line: 3, to: approve, from: 'left' },
+      ],
+    }
+  },
+}
+
+/** The Roles & Access details for the fixture's subject and grade. */
+async function openRolesBox(page: Page) {
+  const panel = await openManage(page, 'Roles & Access')
+  await panel.getByRole('button', { name: /Biology, Grade 12/ }).click()
+  return panel
+}
+
+const MANAGE_COLLEAGUES: Record<string, (page: Page) => Promise<Shot>> = {
+  'editing-access.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openRolesBox(page)
+    await showSampleEmails(page)
+    const give = panel.getByLabel('Give editing access to')
+    const remove = panel.getByRole('button', {
+      name: new RegExp(`Remove editing access for ${NAMES.editor}`),
+    })
+    return {
+      area: [panel.getByRole('list', { name: 'Can edit' }), give],
+      arrows: [
+        { line: 6, to: give, from: 'right' },
+        { line: 7, to: remove, from: 'right' },
+      ],
+    }
+  },
+
+  'hand-over.png': async (page) => {
+    await signInAs(page, 'subjectAdmin')
+    const panel = await openRolesBox(page)
+    await panel.getByRole('button', { name: 'Change administrator' }).click()
+    const pick = panel.getByLabel(/^New administrator of/)
+    await pick.selectOption({ label: new RegExp(NAMES.editor) as never }).catch(async () => {
+      await pick.selectOption({ index: 1 })
+    })
+    await showSampleEmails(page)
+    const handOver = panel.getByRole('button', { name: 'Hand over' })
+    return {
+      area: [pick.locator('xpath=ancestor::form[1]')],
+      arrows: [
+        { line: 4, to: pick, from: 'left' },
+        { line: 5, to: handOver, from: 'above' },
+      ],
+    }
+  },
+
+  'password-reset.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const row = await openPersonRow(page)
+    await row.getByRole('button', { name: 'Make a password reset' }).click()
+    const reset = row.locator('.lp-users__reset')
+    await expect(reset).toBeVisible()
+    await showSampleEmails(page)
+    return {
+      area: [reset],
+      arrows: [
+        { line: 4, to: reset.getByRole('img').first(), from: 'right' },
+        { line: 5, to: reset.getByLabel('Reset code'), from: 'right' },
+        { line: 6, to: reset.getByRole('button', { name: 'Copy link' }), from: 'right' },
+      ],
+    }
+  },
+
+  'save-access.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const row = await openPersonRow(page)
+    await showSampleEmails(page)
+    const site = row.getByRole('checkbox', { name: /Site administrator/ })
+    const choice = row.getByRole('combobox').first()
+    const save = row.getByRole('button', { name: 'Save access' })
+    return {
+      area: [site.locator('xpath=ancestor::form[1]')],
+      arrows: [
+        { line: 3, to: site, from: 'left' },
+        { line: 4, to: choice, from: 'right' },
+        { line: 5, to: save, from: 'right' },
+      ],
+    }
+  },
+}
+
+const MANAGE_SERVER: Record<string, (page: Page) => Promise<Shot>> = {
+  'upload.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const name = 'Upload lesson plans, presentations and documents'
+    const panel = await openManage(page, name)
+    return {
+      area: [panelTrigger(page, name), panel],
+      arrows: [{ line: 1, to: panelTrigger(page, name), from: 'right' }],
+    }
+  },
+
+  'make-official.png': async (page) => {
+    await signInAs(page, 'subjectAdmin')
+    await openLesson(page, sample.mine)
+    const make = page.getByRole('button', { name: 'Make Official' })
+    await expect(make).toBeVisible()
+    return {
+      area: [page.getByRole('heading', { level: 1 }), make],
+      arrows: [{ line: 3, to: make, from: 'right' }],
+    }
+  },
+
+  'recently-deleted.png': async (page) => {
+    // Named first, so the list says who deleted it by name.
+    await adminCast()
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Forces and motion`, subjectGrade: fx.subjectGrade.id },
+      overrideAccess: true,
+    })
+    const req = await createLocalReq(
+      { user: { ...fx.users.siteAdmin, collection: 'users' } },
+      fx.payload,
+    )
+    await fx.payload.delete({
+      collection: 'lesson-plans',
+      id: plan.id,
+      req: { ...req, user: { ...req.user!, name: ADMIN_NAMES.siteAdmin } } as typeof req,
+    })
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'Recently deleted')
+    await panel.getByRole('searchbox').fill('Forces and motion')
+    const tick = panel.getByLabel(/Select deleted .*Forces and motion/)
+    await tick.check()
+    await showSampleEmails(page)
+    const restore = panel.getByRole('button', { name: /Restore selected/ })
+    return {
+      area: [panelTrigger(page, 'Recently deleted'), panel],
+      arrows: [
+        { line: 2, to: tick, from: 'left' },
+        { line: 3, to: restore, from: 'right' },
+      ],
+    }
+  },
+
+  'backups.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'Backups')
+    return {
+      area: [
+        panelTrigger(page, 'Backups'),
+        panel.getByText('School recovery key', { exact: true }),
+      ],
+      arrows: [
+        { line: 1, to: panelTrigger(page, 'Backups'), from: 'right' },
+        { line: 2, to: panel.getByText('Disk backup', { exact: true }), from: 'left' },
+      ],
+    }
+  },
+
+  'features.png': async (page) => {
+    await signInAs(page, 'siteAdmin')
+    const panel = await openManage(page, 'School name and features')
+    const forum = panel.getByRole('checkbox', { name: 'Discussions enabled' })
+    return {
+      area: [
+        panel.getByText('Features', { exact: true }),
+        panel.getByRole('button', { name: 'Save changes' }),
+      ],
+      arrows: [{ line: 2, to: forum, from: 'left' }],
+    }
+  },
+}
+
+const CLASSROOM_NAVIGATOR: Record<string, (page: Page) => Promise<Shot>> = {
+  'go-to-navigator.png': async (page) => {
+    const was = await setClassroomManager(fx.payload, true)
+    try {
+      await signInAs(page, 'editor')
+      await page.goto(`${BASE}/lessons`)
+      const avatar = page.getByRole('button', { name: /^Account menu/ })
+      await avatar.click()
+      const go = page.getByRole('link', { name: 'Go to Classroom Navigator' })
+      await expect(go).toBeVisible()
+      await page
+        .locator('.user-menu__name')
+        .evaluate((el) => (el.textContent = 'grace.wanjiru@example.com'))
+      return {
+        area: [avatar, page.locator('.user-menu__dropdown')],
+        arrows: [
+          { line: 1, to: avatar, from: 'left' },
+          { line: 2, to: go, from: 'left' },
+        ],
+      }
+    } finally {
+      await setClassroomManager(fx.payload, was)
+    }
+  },
+}
+
+const SCROLLED = new Set([addTeachers, manageColleagues, manageServer, classroomNavigator])
 const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
   [editLessonPlan, EDIT_LESSON_PLAN],
   [editPresentation, EDIT_PRESENTATION],
   [discuss, DISCUSS],
+  [addTeachers, ADD_TEACHERS],
+  [manageColleagues, MANAGE_COLLEAGUES],
+  [manageServer, MANAGE_SERVER],
+  [classroomNavigator, CLASSROOM_NAVIGATOR],
 ]
 for (const [guide, shots] of PAGES) {
   for (const file of pictureFiles(guide)) {
     test(`${guide.title}: ${file}`, async ({ page }, testInfo) => {
       const shot = await shots[file](page)
+      await showSampleEmails(page)
+      // The pages made before these scroll for themselves.
+      if (SCROLLED.has(guide)) await toTop(shot.area[0])
       await takeCommittedPicture(
         page,
         {

@@ -2031,7 +2031,7 @@ Deleted lesson plans, presentations and versions are kept for 30 days.
 A backup lets the technician bring back your school’s lessons if the server breaks.
 
 1. Open *Manage*, then *Backups*.
-2. Read the date of the newest backup. It should be no more than a day old.
+2. Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. It should be no more than a day old.
 3. If a line is red, or the newest backup is old, tell your technician.
 
 [![The Backups section in Manage.](app/public/guide/steps/manage-server/backups.png)](app/public/guide/steps/manage-server/backups.png)
@@ -2051,7 +2051,7 @@ Your school decides whether teachers can use Discussions.
 
 1. Open *Manage*, then *School name and features*.
 2. Tick or untick *Discussions enabled*.
-3. Choose *Save*.
+3. Choose *Save changes*.
 
 [![School name and features, with the Discussions enabled checkbox.](app/public/guide/steps/manage-server/features.png)](app/public/guide/steps/manage-server/features.png)
 

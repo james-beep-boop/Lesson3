@@ -82,10 +82,10 @@ export const manageServer: StepGuide = {
         {
           do: [
             'Open *Manage*, then *Backups*.',
-            'Read the date of the newest backup. It should be no more than a day old.',
+            'Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. It should be no more than a day old.',
             'If a line is red, or the newest backup is old, tell your technician.',
           ],
-          // Arrow 2 points to the backup status.
+          // Arrows 1 and 2 point to the section and the Disk backup line.
           picture: {
             file: 'backups.png',
             alt: 'The Backups section in Manage.',
@@ -107,7 +107,7 @@ export const manageServer: StepGuide = {
           do: [
             'Open *Manage*, then *School name and features*.',
             'Tick or untick *Discussions enabled*.',
-            'Choose *Save*.',
+            'Choose *Save changes*.',
           ],
           // Arrow 2 points to Discussions enabled.
           picture: {
