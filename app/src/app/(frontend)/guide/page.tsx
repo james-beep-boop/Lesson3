@@ -18,6 +18,7 @@ import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '@/components/Guide/steps/editPresentation'
+import { manageColleagues } from '@/components/Guide/steps/manageColleagues'
 import { stepGuidePath, type StepGuide } from '@/components/Guide/steps/stepGuide'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import {
@@ -1731,6 +1732,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Grant or remove editing access"
                   who={ADMINS}
                 >
+                  <StepGuideLink guide={manageColleagues} />
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <p>
                     The number by <em>Manage</em> shows how many editing requests for your subjects
@@ -1775,6 +1777,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Hand administration to another person"
                   who={['sga']}
                 >
+                  <StepGuideLink guide={manageColleagues} />
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
@@ -1890,6 +1893,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.accounts') && (
                 <GuideAccordionPanel id="manage.accounts" title="Approve an account" who={['site']}>
+                  <StepGuideLink guide={manageColleagues} />
                   <OpenInManage panel="users" />
                   <p>
                     New accounts need Site Administrator approval by default. The number by{' '}
@@ -1921,6 +1925,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.import-teachers') && (
                 <GuideAccordionPanel id="manage.import-teachers" title="Add people" who={['site']}>
+                  <StepGuideLink guide={manageColleagues} />
                   <OpenInManage panel="users.import-teachers" />
                   <ol className="guide-steps">
                     <li>
@@ -1977,6 +1982,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Reset a password when email is unavailable"
                   who={['site']}
                 >
+                  <StepGuideLink guide={manageColleagues} />
                   <OpenInManage panel="users.accounts" />
                   <p>
                     If email is not available, make a password reset and give one of its three parts
@@ -2007,6 +2013,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.roles') && (
                 <GuideAccordionPanel id="manage.roles" title="Manage user roles" who={['site']}>
+                  <StepGuideLink guide={manageColleagues} />
                   <OpenInManage panel="users.accounts" />
                   <ol className="guide-steps">
                     <li>

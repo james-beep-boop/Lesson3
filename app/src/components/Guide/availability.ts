@@ -5,6 +5,12 @@ import { canEditSomewhere } from '@/lib/editingTour'
 
 import { withAncestors, type GuidePanelId } from './panelState'
 
+/** The audience for the Manage colleagues tasks. Site administrators use the full access controls. */
+export function manageColleaguesAudience(user: User): 'site' | 'sga' | undefined {
+  if (isSiteAdmin(user)) return 'site'
+  if (isSubjectAdminForAny(user)) return 'sga'
+}
+
 /**
  * The guide's detailed tasks follow the same capabilities as the app. The role explanations are
  * for people who can edit somewhere. A task section appears when at least one of its tasks is available
@@ -14,9 +20,9 @@ export function computeGuideAvailablePanels(
   user: User,
   { forumEnabled }: { forumEnabled: boolean },
 ): GuidePanelId[] {
-  const siteAdmin = isSiteAdmin(user)
-  const subjectAdmin = isSubjectAdminForAny(user)
-  const subjectOrSiteAdmin = siteAdmin || subjectAdmin
+  const adminAudience = manageColleaguesAudience(user)
+  const siteAdmin = adminAudience === 'site'
+  const subjectOrSiteAdmin = adminAudience !== undefined
   const canEdit = canEditSomewhere(user)
   const canUpload = canImportDecks(user)
 
@@ -49,7 +55,7 @@ export function computeGuideAvailablePanels(
     subjectOrSiteAdmin && 'manage.structure',
     subjectOrSiteAdmin && 'manage.access',
     // Site Admins use the full appoint/replace/remove controls, not the self-demotion handover flow.
-    subjectAdmin && !siteAdmin && 'manage.handover',
+    adminAudience === 'sga' && 'manage.handover',
     subjectOrSiteAdmin && 'manage.candidates',
     siteAdmin && 'manage.setup',
     siteAdmin && 'manage.accounts',

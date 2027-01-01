@@ -42,6 +42,7 @@ for (const [width, height] of [
         /^Edit a lesson plan/,
         /^Edit a presentation/,
         /^Discuss with colleagues/,
+        /^Manage colleagues/,
         /^Technician guide/,
         ...(surface === 'frontend' ? ['Take the guided tour again'] : []),
       ])
