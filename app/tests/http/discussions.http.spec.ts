@@ -12,6 +12,8 @@
  *   scripts/in-deps.sh --network lesson3_default --env-file .env \
  *     -e NODE_ENV=production -e E2E_BASE_URL=http://app:3000 -- npm run test:http
  */
+import { request } from 'node:http'
+
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 
 import { sql } from '@payloadcms/db-postgres'
@@ -133,25 +135,56 @@ const someoneElse = (role: RoleKey) =>
   role === 'siteAdmin' ? fx.users.teacher.id : fx.users.siteAdmin.id
 
 describe("the body limit on Payload's own routes (issue 1182)", () => {
-  /** A post padded past 4 MB, sent with its length or, as a stream, chunked and without it. */
-  const postOversized = (chunked: boolean) => {
+  const headers = () => ({
+    'Content-Type': 'application/json',
+    Authorization: `JWT ${token.teacher}`,
+  })
+
+  /**
+   * Says it is over 4 MB and sends only the first byte. The server answers from the length, without
+   * reading the body, and closes the connection. Sending the whole body raced with that close, and
+   * the test sometimes failed with `write EPIPE` before it had read the answer.
+   */
+  const postDeclaredOversized = () =>
+    new Promise<{ status?: number; text: string }>((resolve, reject) => {
+      const req = request(url('/api/discussion-topics'), {
+        method: 'POST',
+        headers: { ...headers(), 'Content-Length': 4_000_001 },
+      })
+      req.on('error', reject)
+      req.on('response', (res) => {
+        let text = ''
+        res.setEncoding('utf8')
+        res.on('data', (chunk: string) => (text += chunk))
+        res.on('error', reject)
+        res.on('end', () => {
+          resolve({ status: res.statusCode, text })
+          req.destroy()
+        })
+      })
+      req.write('{')
+    })
+
+  /** A post padded past 4 MB, sent as a stream: chunked, and without its length. */
+  const postChunkedOversized = async () => {
     const text = JSON.stringify(topicBody({ padding: 'x'.repeat(4_000_000) }))
     const init = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `JWT ${token.teacher}` },
-      body: chunked ? new Response(text).body : text,
+      headers: headers(),
+      body: new Response(text).body,
       duplex: 'half',
     }
-    return fetch(url('/api/discussion-topics'), init)
+    const res = await fetch(url('/api/discussion-topics'), init)
+    return { status: res.status, text: await res.text() }
   }
 
   it.each([
-    ['with Content-Length', false],
-    ['chunked, without Content-Length', true],
-  ])('refuses an oversized post %s, and a normal one still saves', async (_label, chunked) => {
-    const refused = await postOversized(chunked)
+    ['with Content-Length', postDeclaredOversized],
+    ['chunked, without Content-Length', postChunkedOversized],
+  ])('refuses an oversized post %s, and a normal one still saves', async (_label, post) => {
+    const refused = await post()
     expect(refused.status).toBe(413)
-    expect(await refused.json()).toEqual({ errors: [{ message: 'Request body too large' }] })
+    expect(JSON.parse(refused.text)).toEqual({ errors: [{ message: 'Request body too large' }] })
     await postTopic('teacher')
   })
 })
