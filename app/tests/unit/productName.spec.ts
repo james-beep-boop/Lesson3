@@ -171,6 +171,7 @@ describe('the names live in one place', () => {
       'app/siteUnavailable.ts',
       'components/AuthPageFrame.tsx',
       'components/Brand/Wordmark.tsx',
+      'components/Guide/steps/classroomNavigator.ts',
       'payload.config.ts',
     ])
     expect(readFileSync(resolve(srcRoot, 'payload.config.ts'), 'utf8')).toContain(

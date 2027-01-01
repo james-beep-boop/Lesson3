@@ -1,5 +1,6 @@
 import type { User } from '@/payload-types'
 import { adminAudience } from '@/components/Guide/availability'
+import { CLASSROOM_APP_NAME } from '@/lib/productName'
 
 /**
  * The step-by-step Guide pages in the Guide menu, in menu order (issue 1448). Add a page with one line:
@@ -31,7 +32,7 @@ export const STEP_PAGES: {
     visibleTo: (user) => adminAudience(user) !== undefined,
   },
   {
-    label: 'Classroom Navigator',
+    label: CLASSROOM_APP_NAME,
     href: '/guide/classroom-navigator',
     visibleTo: (_user, { classroomManager }) => classroomManager,
   },

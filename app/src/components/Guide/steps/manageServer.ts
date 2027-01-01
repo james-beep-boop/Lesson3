@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../../lib/productName'
 import type { StepGuide } from './stepGuide'
 
 export const manageServer: StepGuide = {
@@ -94,8 +95,8 @@ export const manageServer: StepGuide = {
         },
       ],
       more: [
-        '*Installation status* shows the version of Content Manager and whether the server is healthy.',
-        'When a newer version is ready, *Update Content Manager* appears under *Server*. Your technician can also update the server. See the *Technician guide*.',
+        `*Installation status* shows the version of ${PRODUCT_NAME} and whether the server is healthy.`,
+        `When a newer version is ready, *Update ${PRODUCT_NAME}* appears under *Server*. Your technician can also update the server. See the *Technician guide*.`,
       ],
     },
     {
