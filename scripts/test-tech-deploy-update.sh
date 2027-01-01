@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# The technician's USB update script, with real files and the installed backup rules. The updater
+# itself is a stand-in here: its own tests cover the signature, the backup and going back.
+# shellcheck disable=SC2016
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+export TEST_ROOT="$tmp" PATH="$tmp/bin:$PATH"
+export LESSON3_UPDATE_STATE_DIR="$tmp/state" LESSON3_TECH_UPDATE_LOG="$tmp/update.log"
+export ARES_READY_MADE_DIR="$tmp/seal" ARES_READY_MADE_STATE="$tmp/first"
+install="$tmp/install"
+stick="$tmp/media/ARES stick"
+saved="$tmp/state/usb-script"
+case "$(uname -m)" in
+  x86_64) arch=amd64 other=arm64 ;;
+  aarch64) arch=arm64 other=amd64 ;;
+  *) exit 1 ;;
+esac
+
+mkdir -p "$tmp/bin"
+stub() { printf '#!/usr/bin/env bash\n%s\n' "$(cat)" >"$tmp/bin/$1" && chmod +x "$tmp/bin/$1"; }
+stub id <<<'if [[ "$*" != -u ]]; then exec /usr/bin/id "$@"; elif [[ -e "$TEST_ROOT/not-root" ]]; then echo 1000; else echo 0; fi'
+stub sleep <<<'exec /bin/sleep 0.05'
+stub curl <<<'[[ ! -e "$TEST_ROOT/app-off" ]]'
+stub docker <<<'printf "Example \033Secondary School\n"'
+stub df <<<'printf "x\nx 1 1 %s000000 1%% /\n" "$(cat "$TEST_ROOT/free-gb")"'
+stub nft <<<'[[ -e "$TEST_ROOT/lockdown-on" ]]'
+stub ares-school-setup <<<'exit 9'
+
+# A new stand-in server and stick for each case.
+fresh() {
+  rm -rf "$install" "${tmp:?}/media" "$tmp/state" "$tmp/seal" "$tmp/first" "$tmp/calls" "$tmp/app-off" "$tmp/not-root" \
+    "$tmp/lockdown-on" "$tmp/hold" "$tmp/update.log"
+  mkdir -p "$install/scripts/lib" "$install/out/ops/update" "$stick"
+  cp "$here/lib.sh" "$install/scripts/"
+  cp "$here/lib/"*.sh "$install/scripts/lib/"
+  cp "$here/school/tech-deploy-update.sh" "$stick/"
+  printf 'v1.33\n' >"$install/VERSION"
+  printf 'BACKUP_AGE_RECIPIENT=age1example\n' >"$install/.env"
+  printf 'x\n' | tee "$install/compose.yaml" >"$install/update-signers"
+  printf '100\n' >"$tmp/free-gb"
+  printf 'good\n' >"$tmp/mode"
+  cat >"$install/update.sh" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == --from && "$HOME" == /root && -z "${ALLOW_UNSIGNED_UPDATE:-}${ALLOW_UNBACKED_UPDATE:-}" ]]
+file="$2" target="$3"
+printf '%s\n' "$file" >>"$TEST_ROOT/calls"
+[[ "$file" =~ (v[0-9.]+)-[a-z0-9]+\.tar$ ]]
+version="${BASH_REMATCH[1]}"
+status() { printf '{"started":"%s","result":"%s","message":"%s"}\n' "$$" "$1" "$2" >"$target/out/ops/update/status.json"; }
+status running 'Making a backup.'
+/bin/sleep 0.3
+while [[ -e "$TEST_ROOT/hold" ]]; do /bin/sleep 0.05; done
+case "$(cat "$TEST_ROOT/mode")" in
+  good) rm -rf "$target/.update-pending"; printf '%s\n' "$version" >"$target/VERSION"
+    for phase in "$target/releases/"*/phase; do [[ ! -e "$phase" ]] || echo completed >"$phase"; done ;;
+  back) echo 'update: ERROR: The new version did not start.' >&2; exit 3 ;;
+  refused) echo 'update: ERROR: The signature is not from ARES.' >&2; exit 1 ;;
+  cut) mkdir -p "$target/.update-pending"; printf 'file %s\n' "$(cut -d' ' -f1 "$file.sha256")" >"$target/.update-pending/update-file"
+    echo 'update: ERROR: Docker stopped.' >&2; exit 1 ;;
+esac
+STUB
+}
+put() { # version, folder, processor
+  local file="${2:-$stick}/lesson3-offline-update-$1-${3:-$arch}.tar"
+  mkdir -p "${file%/*}"
+  printf 'update %s\n' "$1" >"$file"
+  (cd "${file%/*}" && sha256sum "${file##*/}" >"$file.sha256")
+  printf 'signature\n' >"$file.sig"
+}
+case_name=''
+bad() { printf 'FAIL [%s] %s\n' "$case_name" "$1" >&2; cat "$tmp/out" >&2; exit 1; }
+run() { # expected status, typed answer
+  local want="$1" got=0
+  printf '%s\n' "${2:-}" | bash "$stick/tech-deploy-update.sh" "$install" >"$tmp/out" 2>&1 || got=$?
+  [[ "$got" == "$want" ]] || bad "exit $got, expected $want"
+}
+shows() { grep -qF -- "$1" "$tmp/out" || bad "did not show: $1"; }
+hides() { ! grep -qF -- "$1" "$tmp/out" || bad "showed: $1"; }
+calls() { local n=0; [[ ! -e "$tmp/calls" ]] || n="$(wc -l <"$tmp/calls")"; ((n == $1)) || bad "$n updater calls, expected $1"; }
+version() { [[ "$(<"$install/VERSION")" == "$1" ]] || bad "VERSION is not $1"; }
+untouched() { calls 0; version v1.33; [[ ! -e "$saved" ]] || bad 'left a copy on the server'; }
+
+case_name='normal run'
+fresh; put v1.34; put v1.35 "$stick/ARES/lesson3-updates"; put v1.36 "$stick" "$other"
+ALLOW_UNBACKED_UPDATE=1 run 0 yes
+shows 'Example Secondary School'; shows 'Making a backup.'; shows 'DONE. Content Manager is now v1.35.'
+shows "set up the school's backups"; shows 'After that, run  sudo ares-school-setup'
+calls 1; version v1.35
+grep -qx "$saved/lesson3-offline-update-v1.35-$arch.tar" "$tmp/calls" || bad 'did not run from the copy on the server'
+[[ ! -e "$saved" ]] || bad 'left the copy on the server'
+[[ "$(stat -c %a "$tmp/state") $(stat -c %a "$tmp/update.log")" == '755 600' ]] || bad 'wrong permissions'
+
+case_name='second run'
+run 0; shows 'already has v1.35'; calls 1
+
+case_name='finished school'
+touch "$tmp/lockdown-on"; printf '{}\n' >"$install/out/ops/backup-setup.json"
+run 0; hides NEXT
+
+case_name='no YES'
+fresh; put v1.34; run 1 no; shows 'Not started.'; untouched
+case_name='no answer'
+run 1 ''; untouched
+
+case_name='without sudo'
+fresh; put v1.34; touch "$tmp/not-root"; run 1 YES; shows 'sudo bash'; untouched
+
+case_name='damaged file'
+fresh; put v1.34; printf 'x' >>"$stick/lesson3-offline-update-v1.34-$arch.tar"
+run 1 YES; shows 'incomplete or damaged'; untouched
+case_name='missing small file'
+fresh; put v1.34; rm "$stick"/*.sig; run 1 YES; shows 'Two small files'; untouched
+case_name='no file'
+fresh; put v1.34 "$stick" "$other"; run 1 YES; shows 'No update for this server'; untouched
+
+case_name='older file'
+fresh; put v1.32; run 0; shows 'Nothing to do'; untouched
+case_name='too old before school backups'
+fresh; printf 'v1.32\n' >"$install/VERSION"; put v1.33; run 1 YES; shows 'v1.34 or newer'; calls 0
+printf '{}\n' >"$install/out/ops/backup-setup.json"; run 0 YES; version v1.33
+case_name='version order'
+fresh; printf 'v1.9\n' >"$install/VERSION"; put v1.34; run 0 YES; version v1.34
+
+case_name='no backup key'
+fresh; put v1.34; : >"$install/.env"; printf '#\n' >"$install/.env"; run 1 YES; shows 'cannot make a backup yet'; untouched
+case_name='no backup place'
+fresh; put v1.34; printf 'BACKUP_DISK_DIR=\n' >>"$install/.env"; run 1 YES; shows 'cannot make a backup yet'; untouched
+case_name='full disk'
+fresh; put v1.34; printf '9\n' >"$tmp/free-gb"; run 1 YES; shows '9 GB free'; untouched
+case_name='app not running'
+fresh; put v1.34; touch "$tmp/app-off"; run 1 YES; shows 'not running yet'; untouched
+case_name='image before its first start'
+fresh; put v1.34; mkdir "$tmp/seal" "$tmp/first"; touch "$tmp/seal/master"; run 1 YES; shows 'not running yet'; untouched
+touch "$tmp/first/done"; run 0 YES; version v1.34
+
+case_name='went back'
+fresh; put v1.34; printf 'back\n' >"$tmp/mode"; run 3 YES; shows 'went back to v1.33'
+case_name='refused by the updater'
+fresh; put v1.34; printf 'refused\n' >"$tmp/mode"; run 1 YES; shows 'The signature is not from ARES.'; shows 'still v1.33'
+
+case_name='power cut, then the stick is gone'
+fresh; put v1.34; printf 'cut\n' >"$tmp/mode"; run 1 YES; shows 'NOT FINISHED'; shows 'Docker stopped.'
+rm "$stick"/*.tar*; touch "$tmp/app-off"; printf 'good\n' >"$tmp/mode"
+(/bin/sleep 1; rm "$tmp/app-off") &
+run 0; shows 'carries on now'; shows 'DONE.'; version v1.34
+case_name='power cut, other files on the stick'
+fresh; put v1.35; mkdir "$install/.update-pending"; printf 'file %064d\n' 1 >"$install/.update-pending/update-file"
+run 1 YES; shows 'not on this stick'; untouched
+case_name='power cut at the last notes'
+fresh; put v1.34; printf 'v1.34\n' >"$install/VERSION"; mkdir -p "$install/releases/v1.33-to-v1.34/bundle"
+printf 'activated\n' >"$install/releases/v1.33-to-v1.34/phase"
+run 0; shows 'nearly finished'; calls 1; run 0; shows 'Nothing to do'; calls 1
+case_name='going back not finished'
+fresh; put v1.34; mkdir "$install/.go-back-pending"; run 1 YES; shows '--confirm GO-BACK'; untouched
+
+case_name='two windows, and the first one closed'
+fresh; put v1.34; touch "$tmp/hold"
+printf 'YES\n' | setsid bash "$stick/tech-deploy-update.sh" "$install" >"$tmp/first-window" 2>&1 &
+first=$!
+for _ in {1..100}; do [[ ! -e "$tmp/calls" ]] || break; /bin/sleep 0.1; done
+for link in "/proc/$first/fd/"*; do
+  [[ "$(readlink "$link")" != "$stick"* ]] || { echo >"$tmp/out"; bad 'the stick is held open, so it cannot be ejected'; }
+done
+rm "$stick"/*.tar*
+run 1 YES; shows 'already running'; calls 1
+kill -HUP -- "-$first"; kill -INT -- "-$first"
+/bin/sleep 0.3
+rm "$tmp/hold"
+wait "$first" || bad 'the closed window stopped the update'
+grep -qF 'DONE.' "$tmp/first-window" || bad 'the first window did not finish'
+version v1.34
+
+echo 'test-tech-deploy-update: PASS'

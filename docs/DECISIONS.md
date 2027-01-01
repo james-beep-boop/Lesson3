@@ -11,6 +11,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2027-01-01 (David) — Technicians update from USB with a separate script, before the school's backups
+
+- **A separate script**, `scripts/school/tech-deploy-update.sh`, run from the technician's stick. The
+  setup program of the server image (`ares-school-setup`) is not changed and does not call it.
+- **Order at a new school:** the setup program up to Lockdown, this script, the school's own backups in
+  the browser, then Lockdown. The server image already holds the ARES backup key, so the update makes
+  its own backup. Until the school's backups are set up, the script refuses a release before v1.34,
+  because those could not set backups up after an update had made the first one (#1447).
+- **It only wraps the installed `update.sh`**, which keeps every check, the backup and going back.
+
 ## 2027-01-01 — Dependency round: rclone 1.76.1, PostgreSQL image rebuild, lint tools
 
 - **rclone 1.76.1** (2026-12-09; backup store image, now pinned by digest too): Go 1.27.5 and many
