@@ -63,7 +63,12 @@ async function openMenu(user: User, frontend = true) {
 }
 /** Every row of the open menu, top to bottom, with its arrow. */
 const rows = () => Array.from(dropdown()!.children, (el) => el.textContent!.replace(/\s+/g, ' '))
-const STEPS = ['Step by step', 'Edit a lesson plan ↗', 'Edit a presentation ↗']
+const STEPS = [
+  'Step by step',
+  'Edit a lesson plan ↗',
+  'Edit a presentation ↗',
+  'Discuss with colleagues ↗',
+]
 const NOTE = '↗ Opens in a new tab, so you can keep working here.'
 
 beforeEach(() => {
@@ -98,6 +103,7 @@ describe('Guide menu items', () => {
       ['Overview, opens in a new tab', '/guide'],
       ['Edit a lesson plan, opens in a new tab', '/guide/edit-lesson-plan'],
       ['Edit a presentation, opens in a new tab', '/guide/edit-presentation'],
+      ['Discuss with colleagues, opens in a new tab', '/guide/discuss'],
       ['Technician guide, opens in a new tab', '/guide/technician'],
     ])
     for (const link of links) {

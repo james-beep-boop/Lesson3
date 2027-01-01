@@ -16,6 +16,7 @@ import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { discuss } from '../../src/components/Guide/steps/discuss'
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '../../src/components/Guide/steps/editPresentation'
 import {
@@ -34,7 +35,14 @@ import {
   OVERVIEW,
   typeProse,
 } from '../helpers/editRecoveryUi'
-import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { createTopicAs, testSubmissionKey } from '../helpers/discussions'
+import {
+  MARK,
+  minimalBundleContent,
+  setForumEnabled,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { takeCommittedPicture, type takeGuidePicture } from '../helpers/guidePictures'
 import { openPanel, panelRegion, panelTrigger } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -192,6 +200,7 @@ async function samplePresentation() {
 }
 
 test.afterAll(async () => {
+  if (fx) await restoreNames()
   await fx?.teardown()
 })
 
@@ -581,9 +590,266 @@ const EDIT_PRESENTATION: typeof EDIT_LESSON_PLAN = {
   },
 }
 
+/**
+ * Made-up names for the two colleagues in the Discuss pictures. The fixture's own names carry the
+ * test tag, which would show as odd initials, so they are changed for these pictures only and put
+ * back before the fixture is cleared away (it finds its users by the tag).
+ */
+const NAMES = { editor: 'Grace Wanjiru', teacher: 'Peter Otieno' } as const
+
+async function useNames() {
+  for (const key of ['editor', 'teacher'] as const) {
+    await fx.payload.update({
+      collection: 'users',
+      id: fx.users[key].id,
+      data: { name: NAMES[key] },
+      overrideAccess: true,
+    })
+  }
+}
+
+async function restoreNames() {
+  for (const key of ['editor', 'teacher'] as const) {
+    await fx.payload.update({
+      collection: 'users',
+      id: fx.users[key].id,
+      data: { name: fx.users[key].name },
+      overrideAccess: true,
+    })
+  }
+}
+
+const MESSAGE = 'Could you lend me your onion cell drawing sheet for Lesson 1?'
+const TOPIC = 'Sharing microscopes in Lesson 1'
+const NOTE = 'Learners needed more time to focus the microscope.'
+
+/** The messages, discussion, note and saved changes the Discuss pictures show, made once. */
+let discussData: Promise<{ topicId: number }> | undefined
+function discussFixture() {
+  discussData ??= (async () => {
+    const { payload, users } = fx
+    await useNames()
+    await setForumEnabled(payload, true)
+    const topic = await createTopicAs(payload, users.editor, {
+      title: TOPIC,
+      body: 'We have four microscopes for 40 learners.\nHow do you share them so every pair has a turn?',
+      refVersion: sample.official,
+    })
+    await payload.create({
+      collection: 'feedback-notes',
+      data: {
+        owner: users.editor.id,
+        clientNoteId: `guide-pictures-${testSubmissionKey()}`,
+        refPlan: sample.planId,
+        refVersion: sample.official,
+        refLesson: 1,
+        // What the note's endpoint keeps beside the link (lib/discussions.ts `refLabel`).
+        refLabel: `${TITLE} · v1.0.0`,
+        text: NOTE,
+        writtenAt: new Date().toISOString(),
+        source: 'maandalio',
+      } as never,
+      overrideAccess: true,
+    })
+    // Saved versions with a reason, as *Save as new version* writes them, so Most edited has rows.
+    await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...sampleContent(NEW_OVERVIEW),
+        lessonPlan: sample.planId,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.9',
+        author: users.teacher.id,
+        sourceVersion: sample.official,
+        releaseBase: sample.official,
+        changeTags: ['unclear'],
+        changedParts: [{ lessonKey: null, lessonNumber: 1, part: 'overview' }],
+      } as never,
+      overrideAccess: true,
+    })
+    await payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: (
+          await payload.findByID({ collection: 'deck-versions', id: slides.official, depth: 0 })
+        ).deck as number,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.9',
+        spec: storeDeckSpec({
+          ...pilotDeckSpec(),
+          slides: pilotDeckSpec().slides.map((slide, i) =>
+            i === SLIDE - 1 ? { ...slide, title: NEW_SLIDE_TITLE } : slide,
+          ),
+        }) as DeckVersion['spec'],
+        author: users.teacher.id,
+        sourceVersion: slides.official,
+        releaseBase: slides.official,
+        changeTags: ['idea'],
+        changedSlides: [SLIDE],
+      } as never,
+      overrideAccess: true,
+    })
+    return { topicId: topic.id }
+  })()
+  return discussData
+}
+
+const composer = (page: Page) => page.locator('.msg-compose')
+
+/** One unread message from the colleague, as if it had just arrived. */
+async function freshMessage() {
+  const { payload, users } = fx
+  await payload.delete({
+    collection: 'messages',
+    where: { recipient: { equals: users.editor.id } },
+    overrideAccess: true,
+  })
+  await payload.create({
+    collection: 'messages',
+    data: { sender: users.teacher.id, recipient: users.editor.id, body: MESSAGE },
+    overrideAccess: true,
+  })
+}
+
+const DISCUSS: Record<string, (page: Page) => Promise<Shot>> = {
+  'send-message.png': async (page) => {
+    await discussFixture()
+    await page.goto(`${BASE}/messages`)
+    await page.getByRole('button', { name: 'New message' }).click()
+    const to = page.getByRole('combobox', { name: 'To', exact: true })
+    await to.selectOption(String(fx.users.teacher.id))
+    await page
+      .getByRole('textbox', { name: 'Message', exact: true })
+      .fill('Thank you. I will bring it to the staff room at break.')
+    const send = page.getByRole('button', { name: 'Send', exact: true })
+    return {
+      area: [composer(page)],
+      arrows: [
+        { line: 2, to, from: 'right' },
+        { line: 2, to: send, from: 'below' },
+      ],
+    }
+  },
+
+  'reply-message.png': async (page) => {
+    await discussFixture()
+    await freshMessage()
+    // Any page but Messages itself, which marks the messages it shows as read.
+    await page.goto(`${BASE}/discuss`)
+    const avatar = page.getByRole('button', { name: 'Account menu, 1 unread messages' })
+    await avatar.click()
+    const messages = page.locator('.user-menu').getByRole('link', { name: /Messages/ })
+    await expect(messages).toBeVisible()
+    // The menu shows the sign-in address, which the fixture makes from the test tag. Show a made-up one.
+    await page
+      .locator('.user-menu__name')
+      .evaluate((el) => (el.textContent = 'grace.wanjiru@example.com'))
+    return {
+      area: [avatar, page.locator('.user-menu__dropdown')],
+      arrows: [
+        { line: 1, to: messages, from: 'left' },
+        { line: 3, to: avatar, from: 'left' },
+      ],
+    }
+  },
+
+  'start-discussion.png': async (page) => {
+    await discussFixture()
+    await page.goto(`${BASE}/discuss/new`)
+    await page.getByLabel('Title').fill('Good questions for the start of Lesson 2')
+    await page
+      .getByLabel('Post', { exact: true })
+      .fill('What question do you ask first, to find out what learners already know about cells?')
+    const title = page.getByLabel('Title')
+    const post = page.getByRole('button', { name: 'Post', exact: true })
+    return {
+      area: [page.locator('form').filter({ has: post })],
+      arrows: [
+        { line: 3, to: title, from: 'right' },
+        { line: 3, to: post, from: 'right' },
+      ],
+    }
+  },
+
+  'reply-discussion.png': async (page) => {
+    const { topicId } = await discussFixture()
+    await page.goto(`${BASE}/discuss/${topicId}`)
+    const box = page.getByLabel('Reply', { exact: true })
+    await box.fill('We put the microscopes on one table and pairs take turns of five minutes.')
+    const post = page.getByRole('button', { name: 'Post reply' })
+    const edit = page.getByRole('button', { name: 'Edit your post' })
+    // The post and the reply box fit in the window together once the post is near its top.
+    await page
+      .locator('.disc-post')
+      .first()
+      .evaluate((el) =>
+        window.scrollBy({ top: el.getBoundingClientRect().top - 90, behavior: 'instant' }),
+      )
+    return {
+      area: [page.locator('.disc-post').first(), box, post],
+      arrows: [
+        { line: 2, to: box, from: 'right' },
+        { line: 2, to: post, from: 'right' },
+        { line: 3, to: edit, from: 'below' },
+      ],
+    }
+  },
+
+  'add-reference.png': async (page) => {
+    await discussFixture()
+    await page.goto(`${BASE}/discuss/new`)
+    await page.getByRole('button', { name: 'Add lesson reference' }).click()
+    const group = page.getByRole('group', { name: 'Add lesson reference' })
+    await group.getByLabel('Find a lesson by its title').fill(TITLE)
+    await group.getByRole('button', { name: new RegExp(TITLE, 'i') }).click()
+    const add = group.getByRole('button', { name: 'Add reference: v1.0.0', exact: true })
+    await add.click()
+    const which = page.getByText('Which lesson?')
+    const reference = page.getByText('Lesson reference:', { exact: false }).first()
+    const tags = page.getByText('Tags (optional, up to 3):').locator('..')
+    return {
+      area: [reference, which, tags],
+      // The hint above and the Post button below stand close.
+      margin: 6,
+      arrows: [
+        { line: 2, to: reference, from: 'left' },
+        { line: 3, to: which, from: 'left' },
+        { line: 3, to: tags.getByRole('button', { name: 'Idea' }), from: 'right' },
+      ],
+    }
+  },
+
+  'note-for-later.png': async (page) => {
+    await discussFixture()
+    await page.goto(`${BASE}/discuss`)
+    const notes = page.locator('#notes-for-later')
+    const note = notes.locator('.disc-note', { hasText: NOTE })
+    const post = note.getByRole('link', { name: 'Post to forum' })
+    return {
+      area: [notes.locator('summary'), note],
+      arrows: [{ line: 4, to: post, from: 'left' }],
+    }
+  },
+
+  'most-edited.png': async (page) => {
+    await discussFixture()
+    await page.goto(`${BASE}/discuss/most-edited`)
+    const show = page.getByRole('button', { name: 'Show', exact: true })
+    const tab = page.getByRole('link', { name: 'Most edited' })
+    return {
+      area: [tab, show, page.locator('table').first()],
+      arrows: [
+        { line: 2, to: tab, from: 'below' },
+        { line: 3, to: show, from: 'right' },
+      ],
+    }
+  },
+}
+
 const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
   [editLessonPlan, EDIT_LESSON_PLAN],
   [editPresentation, EDIT_PRESENTATION],
+  [discuss, DISCUSS],
 ]
 for (const [guide, shots] of PAGES) {
   for (const file of pictureFiles(guide)) {

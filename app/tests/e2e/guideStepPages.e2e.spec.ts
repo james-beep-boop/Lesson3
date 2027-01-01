@@ -12,6 +12,12 @@ import { pictureFiles, stepGuidePath } from '../../src/components/Guide/steps/st
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
+/**
+ * The pages whose steps everyone can do, so they never tell a Teacher how to ask for editing access.
+ * Every other page must. Add a page here only when its route passes `canEdit` for everyone.
+ */
+const FOR_EVERYONE = new Set(['discuss', 'classroom-navigator'])
+
 let fx: RoleFixture
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -76,7 +82,13 @@ for (const [width, height] of [
           contentType: 'image/png',
         })
 
-        await guide.getByRole('link', { name: 'See how to ask for editing access' }).click()
+        const ask = guide.getByRole('link', { name: 'See how to ask for editing access' })
+        if (FOR_EVERYONE.has(step.slug)) {
+          // Everyone can do these steps, so there is nothing to ask for.
+          await expect(ask).toHaveCount(0)
+          return
+        }
+        await ask.click()
         await expect(guide.getByRole('button', { name: 'Ask for editing access' })).toHaveAttribute(
           'aria-expanded',
           'true',
