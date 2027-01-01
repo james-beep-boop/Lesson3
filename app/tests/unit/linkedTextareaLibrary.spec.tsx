@@ -57,7 +57,7 @@ describe('PDF picker request lifetime', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     mount(false)
-    expect(screen.queryByRole('region', { name: 'PDFs on the Rock' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'PDFs on the school server' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     act(() => openActiveLinkTarget())
     expect(fetch).not.toHaveBeenCalled()
@@ -73,7 +73,7 @@ describe('PDF picker request lifetime', () => {
       vi.fn(() => pending.promise),
     )
     mount(true)
-    const region = screen.getByRole('region', { name: 'PDFs on the Rock' })
+    const region = screen.getByRole('region', { name: 'PDFs on the school server' })
     expect(region.getAttribute('aria-busy')).toBe('true')
     expect(screen.queryByText('No PDF files are available.')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Insert address' }))
@@ -86,7 +86,7 @@ describe('PDF picker request lifetime', () => {
     expect(screen.getAllByRole('alert').map((el) => el.textContent)).toEqual(
       expect.arrayContaining([
         'Enter a complete web address starting with http:// or https://.',
-        'Could not load PDFs from the Rock. You can still paste a web address.',
+        'Could not load PDFs from the school server. You can still paste a web address.',
       ]),
     )
   })

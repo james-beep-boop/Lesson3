@@ -278,7 +278,7 @@ backups** button then becomes available.
    cancelled print. The sheet's restore steps first link the backup folder to
    `/tmp/lesson3-backups`, so a drive name with spaces still works.
 7. On a school server, backups are then made automatically while the server is on. Where the backup
-   time comes from this login's crontab (the Rock), the page offers **Backup time**. Weekly and
+   time comes from this login's crontab (the ARES test server), the page offers **Backup time**. Weekly and
    monthly copies are made 10 and 20 minutes after it.
 
 **If setup stops** (a power cut, or the phone was closed): open setup again. Type the **same**
@@ -410,7 +410,8 @@ one used). It never rewrites the secrets already in the file.
 
 The school timer checks five minutes after the server starts and once an hour while it is on.
 It makes a daily backup if one is due today, a weekly copy after seven days, and a monthly copy
-as soon as a new month starts. The Rock still runs its scheduled backups from cron.
+as soon as a new month starts. The ARES test server still runs its
+scheduled backups from cron.
 
 To take today's work away on a USB drive, plug in the school's drive. On the school network, sign
 in as a Site Administrator and open **Manage → Backups**. Choose **Back up to USB**.
@@ -519,8 +520,8 @@ Do not delete the `.lesson3-installation` file. It is what keeps the old folder'
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
 step 2. A long folder name is shortened in the middle in the message; `.env` has the full name.
 
-**To change the backup time on a server that uses this login's crontab** (the Rock), use **Backup
-time** in browser setup, or `crontab -e`. **On a server that uses the root cron file**, open the
+**To change the backup time on a server that uses this login's crontab** (the ARES test server), use
+**Backup time** in browser setup, or `crontab -e`. **On a server that uses the root cron file**, open the
 schedule with `sudo nano /etc/cron.d/lesson3-backups`. Each backup line starts with two numbers, the
 minute and the hour (`0 2` means 02:00). Change them to a time when the server is on, keeping the
 weekly and monthly lines a few minutes later than the daily one. Save and close; the schedule notices
@@ -593,7 +594,7 @@ show the newest app or teaching materials yet. Check again another time.
 2. Open the newest release. Download the update file for your server type. Each release has two
    update files:
    - `lesson3-offline-update-vX.Y-amd64.tar` for most school servers, which have an Intel or AMD processor.
-   - `lesson3-offline-update-vX.Y-arm64.tar` for an ARM board, such as the Rock 5B.
+   - `lesson3-offline-update-vX.Y-arm64.tar` for a server with an ARM processor.
 
    `X.Y` is the version number, such as `1.21`.
 3. The app does not show the server type. To find it, open a terminal on the server and run
@@ -1770,7 +1771,7 @@ One-time setup after pulling the feature:
 3. Run the normal `scripts/deploy.sh`; no database migration is involved. The app container must be
    recreated to receive the new read-only mount and environment value.
 4. Sign in through the standard public HTTPS app address, open a lesson version for editing, and use
-   *Insert link*. Selecting a Rock PDF inserts an absolute URL using that browser origin.
+   *Insert link*. Selecting a PDF under *PDFs on the school server* inserts an absolute URL using that browser origin.
 
 Opening a configured PDF requires an account unless `PDF_LIBRARY_PUBLIC=1`; listing filenames
 always requires sign-in. Filename tokens are not secrets. Disabling Explore does not revoke an

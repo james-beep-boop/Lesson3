@@ -14,7 +14,7 @@ fix it, send the exact error message to ARES.
   (this is not the same as a Content Manager sign-in).
 - **Installation folder** — the folder on the server that holds the program's settings and scripts.
   The examples use `/srv/content-manager`, the suggested folder. If yours is in another safe folder,
-  use that instead. The existing Rock installation uses `/srv/lesson3`.
+  use that instead. The ARES test server uses `/srv/lesson3`.
 - **`.env` file** — the settings file in the installation folder. It holds secret passwords that the
   program uses internally. Never share it, and never copy it to another school.
 - **Docker** — the software that runs the program's parts (the program itself, its database, and the
@@ -379,7 +379,7 @@ sudo /srv/content-manager/update.sh --bundle "$workdir/lesson3-online-deploy.tar
 
 1. On a device with internet, open the release from ARES. Download
    `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` and `.tar.sig`
-   files. Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m`
+   files. Use the `arm64` files for an ARM64 server. On the server, `uname -m`
    prints `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
    [Content Manager releases](https://github.com/james-beep-boop/Lesson3/releases)
 2. Put all three files in the same folder on the USB key or server. Do not rename them.
@@ -455,7 +455,7 @@ need them.
 
 This release-bundle path is the only supported way to install a school server. Do not clone the
 repository or run `scripts/deploy.sh` on a new school server; that script exists for the
-developer-managed Rock source checkout and builds a different Compose topology locally. The
+developer-managed ARES test server and builds a different Compose topology locally. The
 installation runs prebuilt, multi-architecture containers from GitHub Container Registry, so the server
 needs Docker but not Git, Node.js, npm or the source tree. Installing from this bundle on a new
 server requires outbound internet. Each release also offers an update file that supplies all

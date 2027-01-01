@@ -130,7 +130,7 @@ test('an unavailable PDF folder never blocks a pasted address', async ({ page })
     route.fulfill({ json: { configured: false, files: [] } }),
   )
   await openLink(page)
-  await expect(page.getByRole('dialog')).not.toContainText('PDFs on the Rock')
+  await expect(page.getByRole('dialog')).not.toContainText('PDFs on the school server')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.route('**/api/resource-library', (route) =>
     route.fulfill({ status: 503, json: { error: 'The PDF library is unavailable.' } }),
@@ -139,7 +139,7 @@ test('an unavailable PDF folder never blocks a pasted address', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Insert link' }).getByRole('alert')).toContainText(
     'You can still paste a web address.',
   )
-  await expect(page.getByRole('region', { name: 'PDFs on the Rock' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'PDFs on the school server' })).toBeVisible()
   await page.getByLabel('Web address').fill('http://ares.local/modules/a.pdf')
   await page.getByRole('button', { name: 'Insert address', exact: true }).click()
   await expect(column(page)).toHaveValue(/\(http:\/\/ares.local\/modules\/a.pdf\)/)
@@ -162,7 +162,7 @@ test('a pending PDF request is cancelled when a web address is inserted', async 
   })
   await openLink(page)
   await requested
-  await expect(page.getByRole('region', { name: 'PDFs on the Rock' })).toHaveAttribute(
+  await expect(page.getByRole('region', { name: 'PDFs on the school server' })).toHaveAttribute(
     'aria-busy',
     'true',
   )
@@ -203,7 +203,7 @@ test('closing and reopening ignores a late PDF error and makes a fresh request',
   release()
   await oldFinished
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'PDFs on the Rock' })).toHaveAttribute(
+  await expect(page.getByRole('region', { name: 'PDFs on the school server' })).toHaveAttribute(
     'aria-busy',
     'false',
   )
@@ -225,7 +225,7 @@ test('a configured PDF picker inserts the optional label and an absolute documen
     }),
   )
   await openLink(page)
-  await expect(page.getByRole('dialog')).toContainText('PDFs on the Rock')
+  await expect(page.getByRole('dialog')).toContainText('PDFs on the school server')
   await page.getByLabel('Label (optional)').fill('Plants reading')
   await page.getByRole('button', { name: /Plants.pdf/ }).click()
   await expect(column(page)).toHaveValue(
