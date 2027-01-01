@@ -1,0 +1,1 @@
+- **Security and system updates.** rclone 1.76.1 in the off-site backup store (many security fixes), a newer build of the same PostgreSQL 16.16 image (Alpine 3.25, OpenSSL 3.5.10), and newer code-checking tools that clear the `minimatch` and `semver` alerts. Nothing is meant to look or work differently. Updating restarts the database.
