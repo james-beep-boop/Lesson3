@@ -33,6 +33,7 @@ import { STEP_GUIDES } from '@/components/Guide/steps'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '@/components/Guide/steps/editPresentation'
 import { discuss, discussGuideForForumState } from '@/components/Guide/steps/discuss'
+import { manageColleagues } from '@/components/Guide/steps/manageColleagues'
 import { pictureFiles, pictureSrc, stepGuidePath } from '@/components/Guide/steps/stepGuide'
 import { withStepGuides } from '@/components/Guide/steps/userGuide'
 
@@ -357,6 +358,17 @@ describe('/guide/manage-colleagues', () => {
     expect(html).toContain('<h1 class="title-accent">Manage colleagues</h1>')
     expect([...html.matchAll(/<h2>\d+\. (.*?)<\/h2>/g)].map((match) => match[1])).toEqual(titles)
     expect(html).not.toContain('You need editing access')
+  })
+
+  it.each([
+    [editingAccess, /Site administrator.*\*New account\*.*\*Approve\* also approves their account/],
+    [siteSteps[3], /\*Copy link\*.*select the link in the box and copy it/],
+    [siteSteps[3], /\*Has not signed in\*.*\*New sign-in code\* under \*Access\*/],
+    [siteSteps[3], /\*Sign-in disabled\*.*reset button is hidden/],
+    [siteSteps[4], /\*Save access\*.*changed \*Site administrator\*.*check the person.*confirm/],
+  ])('explains the extra instructions for %s (%s)', (title, instruction) => {
+    const step = manageColleagues.steps.find((candidate) => candidate.title === title)
+    expect(step?.parts.flatMap((part) => part.do).join('\n')).toMatch(instruction)
   })
 
   it('lists all six steps and their audiences in the manual', () => {

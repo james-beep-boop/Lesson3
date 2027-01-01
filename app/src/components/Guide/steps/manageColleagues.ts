@@ -63,7 +63,7 @@ export const manageColleagues: StepGuide = {
           do: [
             'In *Manage*, open *Waiting for you* if requests are waiting. Subject-grade administrators see requests for the subjects and grades they manage.',
             'Choose *Review requests* by the teacher’s name.',
-            'Tick the subjects and grades you want to approve. Choose *Approve* with the number of ticked requests, or choose *Refuse all* to refuse every request shown for that teacher.',
+            'Tick the subjects and grades you want to approve. Choose *Approve* with the number of ticked requests, or choose *Refuse all* to refuse every request shown for that teacher. If you are a Site administrator and the person is marked *New account*, choosing *Approve* also approves their account.',
             'To give or take away access directly, use a computer. Open *Roles & Access* in *Manage*.',
             'Choose the box for the subject and grade. Its details open below the table.',
             'Under *Give editing access to*, type the person’s name or email. Check their email, choose the person and select *Add*.',
@@ -110,10 +110,10 @@ export const manageColleagues: StepGuide = {
           do: [
             'Open *Manage* at the address teachers use on the school Wi-Fi.',
             'Open *People* and choose the person’s row. Check their email address.',
-            'Under *Account*, choose *Make a password reset*.',
+            'Under *Account*, choose *Make a password reset*. If the row says *Has not signed in*, look for *New sign-in code* under *Access* to replace a lost code. If the row says *Sign-in disabled*, the reset button is hidden.',
             'On a phone connected to the school Wi-Fi, the person can scan the QR code with their camera. The QR code works for 60 minutes.',
             'To use the short code, the person opens *Forgot password?* on the sign-in page. They enter their email and the *Code from your administrator*, then choose *Continue*. The code works for 15 minutes and stops working after five wrong tries.',
-            'You can also choose *Copy link* and give the link to the person privately. The link works for 60 minutes.',
+            'You can also choose *Copy link*. If the link does not copy, select the link in the box and copy it. Give the link to the person privately. It works for 60 minutes.',
             'After using any one of these, the person enters a new password and chooses *Set new password*.',
           ],
           // Arrows 4, 5 and 6 point to the QR code, the short code and Copy link.
@@ -137,7 +137,7 @@ export const manageColleagues: StepGuide = {
             'Choose the person’s row and check their email address. If they were given a sign-in code, wait for them to sign in before changing access.',
             'Under *Access*, tick *Site administrator* to let the person manage the whole site. Leave it unticked to set access for individual subjects and grades.',
             'For each subject and grade, choose *Can edit* or *Administers*. Choose *—* to remove their access there. If you appoint a new administrator, the previous administrator keeps editing access there.',
-            'Choose *Save access*.',
+            'Choose *Save access*. If you changed *Site administrator*, check the person’s name and confirm.',
           ],
           // Arrows 3, 4 and 5 point to Site administrator, an access choice and Save access.
           picture: {
