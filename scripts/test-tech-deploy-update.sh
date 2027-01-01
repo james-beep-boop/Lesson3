@@ -22,7 +22,14 @@ mkdir -p "$tmp/bin"
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$(cat)" >"$tmp/bin/$1" && chmod +x "$tmp/bin/$1"; }
 stub id <<<'if [[ "$*" != -u ]]; then exec /usr/bin/id "$@"; elif [[ -e "$TEST_ROOT/not-root" ]]; then echo 1000; else echo 0; fi'
 stub sleep <<<'exec /bin/sleep 0.05'
-stub curl <<<'[[ ! -e "$TEST_ROOT/app-off" ]]'
+# The app is off while app-off exists. With a number in it, the app answers after that many tries.
+stub curl <<'STUB'
+off="$TEST_ROOT/app-off"
+[[ -e "$off" ]] || exit 0
+left="$(<"$off")"
+[[ -z "$left" ]] || if ((left > 1)); then echo "$((left - 1))" >"$off"; else rm "$off"; fi
+exit 1
+STUB
 stub docker <<<'printf "Example \033Secondary School\n"'
 stub df <<<'printf "x\nx 1 1 %s000000 1%% /\n" "$(cat "$TEST_ROOT/free-gb")"'
 stub nft <<<'[[ -e "$TEST_ROOT/lockdown-on" ]]'
@@ -143,8 +150,7 @@ fresh; put v1.34; printf 'refused\n' >"$tmp/mode"; run 1 YES; shows 'The signatu
 
 case_name='power cut, then the stick is gone'
 fresh; put v1.34; printf 'cut\n' >"$tmp/mode"; run 1 YES; shows 'NOT FINISHED'; shows 'Docker stopped.'
-rm "$stick"/*.tar*; touch "$tmp/app-off"; printf 'good\n' >"$tmp/mode"
-(/bin/sleep 1; rm "$tmp/app-off") &
+rm "$stick"/*.tar*; printf '3\n' >"$tmp/app-off"; printf 'good\n' >"$tmp/mode"
 run 0; shows 'carries on now'; shows 'DONE.'; version v1.34
 case_name='power cut, other files on the stick'
 fresh; put v1.35; mkdir "$install/.update-pending"; printf 'file %064d\n' 1 >"$install/.update-pending/update-file"
