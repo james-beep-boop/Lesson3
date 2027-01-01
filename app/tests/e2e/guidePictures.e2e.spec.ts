@@ -1194,14 +1194,16 @@ const MANAGE_SERVER: Record<string, (page: Page) => Promise<Shot>> = {
   'backups.png': async (page) => {
     await signInAs(page, 'siteAdmin')
     const panel = await openManage(page, 'Backups')
+    // The list loads after the panel opens. Wait for it, so nothing moves after the page is scrolled.
+    const disk = panel.getByText('Disk backup', { exact: true })
+    await expect(panel.getByText('School recovery key', { exact: true })).toBeVisible()
+    await page.waitForLoadState('networkidle')
     return {
-      area: [
-        panelTrigger(page, 'Backups'),
-        panel.getByText('School recovery key', { exact: true }),
-      ],
+      // Only the top of the list: a server with backups set up shows a longer one.
+      area: [panelTrigger(page, 'Backups'), disk],
       arrows: [
         { line: 1, to: panelTrigger(page, 'Backups'), from: 'right' },
-        { line: 2, to: panel.getByText('Disk backup', { exact: true }), from: 'left' },
+        { line: 2, to: disk, from: 'left' },
       ],
     }
   },

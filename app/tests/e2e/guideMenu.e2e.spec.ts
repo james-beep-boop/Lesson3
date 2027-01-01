@@ -27,6 +27,9 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height })
+    // Classroom Navigator's page is in the menu only where it is switched on.
+    const settings = await fx.payload.findGlobal({ slug: 'system-settings', overrideAccess: true })
+    const navigator = settings.features?.classroomManager === true
     await loginAs(page, fx, 'siteAdmin')
     for (const [surface, path] of [
       ['frontend', '/'],
@@ -42,7 +45,10 @@ for (const [width, height] of [
         /^Edit a lesson plan/,
         /^Edit a presentation/,
         /^Discuss with colleagues/,
+        /^Add teachers/,
         /^Manage colleagues/,
+        /^Manage lessons and the school server/,
+        ...(navigator ? [/^Classroom Navigator/] : []),
         /^Technician guide/,
         ...(surface === 'frontend' ? ['Take the guided tour again'] : []),
       ])
