@@ -108,7 +108,7 @@ image() { # image <tag> <log name> <docker build args…>
   docker build -t "$tag" "$@" >"$log" 2>&1 || { tail -n 30 "$log" >&2; die "docker build of $tag failed"; }
 }
 
-PG_IMAGE=postgres:16.16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+PG_IMAGE=postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
 if ! docker image inspect "$PG_IMAGE" >/dev/null 2>&1; then
   IMAGES+=("$PG_IMAGE") # pulled for this run only, so removed with the rest
 fi

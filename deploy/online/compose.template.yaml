@@ -66,7 +66,7 @@ services:
     cpus: 2.0
 
   postgres:
-    image: postgres:16.16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     # ⚑ jit=off (issue 1325): see docker-compose.yml. Without it a full-grade import takes about an hour.
     command: ['postgres', '-c', 'jit=off']
     restart: unless-stopped

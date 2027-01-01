@@ -11,6 +11,22 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2027-01-01 — Dependency round: rclone 1.76.1, PostgreSQL image rebuild, lint tools
+
+- **rclone 1.76.1** (2026-12-09; backup store image, now pinned by digest too): Go 1.27.5 and many
+  advisories, mostly in features the store does not use. It serves WebDAV on a socket, without `rc`.
+- **PostgreSQL 16.16, rebuilt image** (`16.16-alpine@sha256:e7642ac3…`, 2026-12-16): same server
+  version on Alpine 3.25 instead of 3.24, with OpenSSL 3.5.10 and other newer system packages.
+  Checked with the two amd64 images: a migrated database made by the old image opens in the new one,
+  all 774 B-tree indexes pass `amcheck`, dumps are identical, and the old image opens it again after.
+- **Lockfile only:** `npm audit fix` moved typescript-eslint to 8.79.0, with its `minimatch` and
+  `semver`, and Vite's `esbuild` to 0.28.2. Development tools, never in the runtime image. Five moderate `esbuild` alerts stay: they
+  come through Payload's `drizzle-kit`, have no fix, and concern a development server.
+- **Skipped on purpose:** DOMPurify 3.5.3 (a day old, large rewrite; its hardening is for
+  `IN_PLACE` and `SAFE_FOR_TEMPLATES`, which `lib/sanitizeHtml.ts` does not use), js-yaml 5.7.0
+  (released the same day; the app itself loads only its own config files with it), Gotenberg 9.19.1
+  (no advisory found; its font changes could alter PDFs) and Next.js 16.5.3 (docs, tests, packaging).
+
 ## 2026-12-28 (David) — What agentd may approve and merge by itself
 
 This corrects the 2026-12-26 plan note that agentd may approve its own repairs to broken tests.
