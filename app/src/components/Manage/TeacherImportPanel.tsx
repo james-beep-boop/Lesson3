@@ -95,15 +95,11 @@ export function TeacherCsvImport({
       })
     }
     if (!file) {
-      setError('Type at least one person or choose a CSV file.')
-      return
-    }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Choose a CSV file.')
+      setError('Type at least one person or choose a file.')
       return
     }
     if (file.size > MAX_TEACHER_CSV_BYTES) {
-      setError('Use a CSV file smaller than 1 MB.')
+      setError('Use a file smaller than 1 MB.')
       return
     }
     const data = new FormData()
@@ -200,11 +196,12 @@ export function TeacherCsvImport({
           </fieldset>
           <label className={styles.fileLabel}>
             Or choose a file
-            <input type="file" name="file" accept=".csv,text/csv" disabled={busy} />
+            <input type="file" name="file" accept=".csv,.txt,.tsv,.xlsx,.xls" disabled={busy} />
           </label>
           <p className="lp-manage__desc">
-            A CSV file with the headings First name, Last name, Email and, if you like, Password. Up
-            to 500 people at a time. Use at least 8 characters for each password.
+            A CSV or Excel file with the columns First name, Last name, Email and, if you like,
+            Password. A heading row is optional. Up to 500 people at a time. Use at least 8
+            characters for each password.
           </p>
           <label className={styles.mustChange}>
             <input type="checkbox" name="mustChangePassword" value="1" disabled={busy} />

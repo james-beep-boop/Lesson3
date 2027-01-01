@@ -1107,7 +1107,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | --- | --- | --- |
 | People → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The box appears, already open, when there is something to review. | Both |
 | People → People | Find a person and change their details or access. | Site admin |
-| People → Add people | Type people in or choose a CSV file. Print the sheet if anyone needs a code. | Site admin |
+| People → Add people | Type people in or choose a CSV or Excel file. Print the sheet if anyone needs a code. | Site admin |
 | People → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
 | Lesson Materials → Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
 | Lesson Materials → Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
@@ -1226,7 +1226,7 @@ server, the sign-in page shows **Set up this school**.
    and choose **Use these**. The list names any older copies that will move to Recently deleted.
    Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
-4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
+4. **Teachers.** Type people in or choose a CSV or Excel file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Wait for any teaching materials install
    or upload to finish before setting up the school’s USB backup. Choose **Finish setup** when
@@ -1479,8 +1479,9 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
    **Manage → School name and features**. If that is empty, the sheet shows the address you opened
    Manage at.
 2. Open **Manage → Add people**. Type each person’s first name, last name and email.
-   You can also choose a CSV file with the headings _First name_, _Last name_, _Email_ and,
-   if you like, _Password_. You can add up to 500 people at a time.
+   You can also choose a CSV or Excel file. Put First name, Last name, Email and, if you like,
+   Password in that order. A heading row is optional.
+   You can add up to 500 people at a time.
 3. Leave the password blank for anyone who needs a sign-in code. If you enter a password, use
    at least 8 characters. Give the password to that person privately.
 4. To make people with passwords choose their own at first sign-in, tick

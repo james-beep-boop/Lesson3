@@ -12,6 +12,7 @@ import {
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
+import { inlineCell, teacherWorkbook } from '../helpers/teacherWorkbook'
 
 let fx: RoleFixture
 const tokens = new Map<RoleKey, string>()
@@ -25,13 +26,26 @@ function upload(
   fileName = 'teachers.csv',
   options?: { passwords: true; mustChangePassword?: boolean },
 ) {
-  const form = new FormData()
   const header = 'First name,Last name,Email' + (options?.passwords ? ',Password' : '')
-  form.set('file', new File([[header, ...lines].join('\n')], fileName))
-  if (options?.mustChangePassword) form.set('mustChangePassword', '1')
+  return uploadFile(new File([[header, ...lines].join('\n')], fileName), role, options)
+}
+
+function uploadFile(
+  file: File,
+  role?: RoleKey,
+  {
+    mustChangePassword,
+    requestedWith = true,
+  }: { mustChangePassword?: boolean; requestedWith?: boolean } = {},
+) {
+  const form = new FormData()
+  form.set('file', file)
+  if (mustChangePassword) form.set('mustChangePassword', '1')
+  const headers = new Headers(auth(role))
+  if (requestedWith) headers.set('X-Requested-With', 'XMLHttpRequest')
   return fetch(url('/api/users/import-teachers'), {
     method: 'POST',
-    headers: { ...auth(role), 'X-Requested-With': 'XMLHttpRequest' },
+    headers,
     body: form,
   })
 }
@@ -99,6 +113,76 @@ describe('teacher-account endpoints over HTTP', () => {
     ).toBe(status)
     expect((await renew([2_000_000_000], role)).status).toBe(status)
     expect((await renew([2_000_000_000], role, true)).status).toBe(status)
+  })
+
+  it('refuses a Site Administrator upload without X-Requested-With', async () => {
+    const file = new File(
+      [`${MARK}No header,Teacher,${address('missing-request-header')}`],
+      'teachers.csv',
+    )
+    expect((await uploadFile(file, 'siteAdmin', { requestedWith: false })).status).toBe(403)
+  })
+
+  it('explains how to save an old Excel file', async () => {
+    const file = new File(
+      [new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])],
+      'teachers.xls',
+    )
+    const response = await uploadFile(file, 'siteAdmin')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      errors: [
+        {
+          message:
+            'This is an old Excel file (.xls). Open it in Excel and choose Save As → Excel Workbook (.xlsx), then choose that file.',
+        },
+      ],
+    })
+  })
+
+  it('adds both people in an Excel workbook', async () => {
+    const emails = [address('excel-first'), address('excel-second')]
+    const rows = emails.map((email, index) => {
+      const line = index + 1
+      return `<row r="${line}">${inlineCell(`A${line}`, `${MARK}Excel`)}${inlineCell(`B${line}`, 'Teacher')}${inlineCell(`C${line}`, email)}</row>`
+    })
+    const bytes = await teacherWorkbook(rows.join('')).generateAsync({ type: 'arraybuffer' })
+    const response = await uploadFile(new File([bytes], 'teachers.xlsx'), 'siteAdmin')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      added: 2,
+      withCodes: 2,
+      notAdded: 0,
+      codes: emails.map((email) => ({ email })),
+    })
+    const { docs } = await fx.payload.find({
+      collection: 'users',
+      where: { email: { in: emails } },
+    })
+    expect(docs).toHaveLength(2)
+  })
+
+  it('imports line 1 from a CSV without headings and reports an extra column by line', async () => {
+    const email = address('csv-no-headings')
+    const file = new File(
+      [
+        `${MARK}First,Teacher,${email}\n\n${MARK}Extra,Teacher,${address('csv-extra-column')},,Extra`,
+      ],
+      'teachers.csv',
+    )
+    const response = await uploadFile(file, 'siteAdmin')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      added: 1,
+      notAdded: 1,
+      codes: [{ email }],
+      rejected: [
+        {
+          line: 3,
+          reason: 'This row has more columns than First name, Last name, Email and Password.',
+        },
+      ],
+    })
   })
 
   it('imports ready accounts alongside code accounts without echoing passwords', async () => {
@@ -255,13 +339,24 @@ describe('teacher-account endpoints over HTTP', () => {
     await expect(login(email, initial)).rejects.toThrow('login failed (401)')
   })
 
-  it('requires a CSV and leaves a whole replacement request untouched for an unknown id', async () => {
+  it('reports that a damaged Excel file is unreadable', async () => {
     const invalid = await upload(
       [`${MARK}Denied,Teacher,${address('denied')}`],
       'siteAdmin',
       'teachers.xlsx',
     )
     expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({
+      errors: [
+        {
+          message:
+            'Could not read this Excel file. Save it as an Excel Workbook (.xlsx) or CSV and try again.',
+        },
+      ],
+    })
+  })
+
+  it('leaves a whole replacement request untouched for an unknown id', async () => {
     const original = await importOne('missing-id')
     expect((await renew([2_000_000_000], 'siteAdmin')).status).toBe(404)
     expect((await renew([original.id, 2_000_000_000], 'siteAdmin')).status).toBe(404)

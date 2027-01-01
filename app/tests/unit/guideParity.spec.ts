@@ -501,6 +501,11 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   { what: 'the update has its own box', claim: 'Manage → Update Content Manager' },
   {
+    what: 'Add people accepts CSV or Excel with an optional heading row',
+    claim:
+      'You can also choose a CSV or Excel file. Put First name, Last name, Email and, if you like, Password in that order. A heading row is optional.',
+  },
+  {
     what: 'the five headings on Manage (issue 1142)',
     claim: 'Manage has up to five headings: People, Lesson Materials, School, Reports and Server.',
   },
