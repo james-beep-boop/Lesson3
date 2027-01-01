@@ -107,10 +107,12 @@ export async function AppNav({
       )}
       {/* eslint-enable @next/next/no-html-link-for-pages */}
       <GuideMenu
-        steps={STEP_PAGES.filter(({ visibleTo }) => visibleTo(user)).map(({ label, href }) => ({
-          label,
-          href,
-        }))}
+        steps={STEP_PAGES.filter(({ visibleTo }) => visibleTo(user, flags)).map(
+          ({ label, href }) => ({
+            label,
+            href,
+          }),
+        )}
         showTechnicianGuide={isSiteAdmin(user)}
         tour={
           frontend

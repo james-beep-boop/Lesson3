@@ -87,6 +87,32 @@ Sign in, search the library, open a lesson, save favourites.
   - If Content Manager asks _What do you teach?_ when you first sign in, answer it or choose _Skip
     for now_. Your chosen app opens after that.
 
+<!-- START classroom-navigator: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Classroom Navigator
+
+Classroom Navigator helps you teach a class, take attendance, give tests and see what your learners have learned.
+
+Content Manager and Classroom Navigator together make Boresha Learning. You use the same account for both.
+
+#### 1. Open Classroom Navigator
+
+Go from Content Manager to Classroom Navigator to teach the lesson.
+
+1. Choose your initials at the top right.
+2. Choose *Go to Classroom Navigator*. It opens in a new tab.
+3. In Classroom Navigator, find your lesson. It has links back to its teaching materials here.
+
+[![The menu under the initials, with Go to Classroom Navigator.](app/public/guide/steps/classroom-navigator/go-to-navigator.png)](app/public/guide/steps/classroom-navigator/go-to-navigator.png)
+
+**When it worked:** Classroom Navigator opens in a new tab. You do not need to sign in again.
+
+More detail:
+
+- If *Go to Classroom Navigator* is grey, hold the pointer over it to read why. Usually you first need to finish setting up your account, for example by choosing your own password.
+
+<!-- END classroom-navigator -->
+
 ### Find and read a lesson
 
 *Who: Everyone*
@@ -1261,6 +1287,174 @@ removes it for all Site administrators. **Review setup** beside the Manage headi
 For setup details, see **Set up a new school** in the
 [Technician guide](docs/OPS.md#set-up-a-new-school).
 
+<!-- START add-teachers: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Add teachers
+
+Every teacher needs an account to sign in. There are three ways to give one. Choose the way that suits each teacher. You can mix them.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Choose how each teacher gets their first password
+
+*Who: Site admin*
+
+Pick the way that is easiest for your teachers before you start.
+
+1. Open *Manage*, then *School name and features*.
+2. Check *School address for teachers*. It must be the address teachers can open on the school Wi-Fi. The sign-in sheet and its QR code use it. If it is blank, they use the address you opened *Manage* at.
+3. Use the table under *More detail* to choose a way for each teacher.
+
+[![School name and features, with the School address for teachers box.](app/public/guide/steps/add-teachers/school-address.png)](app/public/guide/steps/add-teachers/school-address.png)
+
+**When it worked:** The address is the one teachers type, or scan, on the school Wi-Fi.
+
+More detail:
+
+- A sign-in code is eight letters and numbers, such as `K7MP3QXR`. It works once, for 14 days. The teacher uses it as their password the first time, then chooses their own password.
+- The QR code on the sign-in sheet only opens the school address. It does not sign anyone in.
+- After a teacher has signed in, a forgotten password is fixed with *Make a password reset*. See *Manage colleagues* in the Guide menu.
+
+| Way | Good for | What the teacher does |
+| --- | --- | --- |
+| Sign-in code on a printed sheet | Many teachers at once, for example in a staff meeting | Scans the QR code or types the address, signs in with their email and the code, then chooses a password |
+| A password you type | One or two teachers you can tell in private | Signs in with their email and that password |
+| The teacher creates their own account | Teachers who join later | Chooses *Create an account* on the sign-in page, then waits for you to approve it |
+
+#### 2. Add teachers and print a sign-in sheet
+
+*Who: Site admin*
+
+Make accounts for your teachers yourself, and give each one a way to sign in.
+
+**Type in the teachers**
+
+1. Open *Manage*, then *Add people*.
+2. Under *Type them in*, enter each teacher’s first name, last name and email. Choose *+ Add another person* for the next teacher.
+3. For a sign-in code, leave *Password* blank. For a password you choose, type at least eight characters, and tell the teacher in private.
+4. If you typed passwords and want each teacher to change theirs, tick *Ask them to choose their own password when they first sign in*.
+5. Choose *Add people*.
+
+[![Add people with two sample teachers typed in, one password left blank.](app/public/guide/steps/add-teachers/add-people.png)](app/public/guide/steps/add-teachers/add-people.png)
+
+**When it worked:** A report says how many accounts are ready to use and how many have sign-in codes. It lists any rows to fix.
+
+**Print the sign-in sheet**
+
+1. When some teachers get codes, the *Teacher sign-in sheet* opens.
+2. Choose *Print sign-in sheet*, or *Download as CSV*, before you close it. The codes cannot be shown again.
+3. Give each teacher the sheet, or their line of it. The steps for the teacher are at the top.
+
+[![A teacher sign-in sheet with sample names, codes, the QR code and Print sign-in sheet.](app/public/guide/steps/add-teachers/sign-in-sheet.png)](app/public/guide/steps/add-teachers/sign-in-sheet.png)
+
+**When it worked:** Each teacher can sign in with their email and code, and then chooses their own password.
+
+More detail:
+
+- You can also add up to 500 people from a file with *Or choose a file*.
+- Everyone you add starts as a Teacher. To give editing access, see *Manage colleagues* in the Guide menu.
+- If a teacher loses their code, open *People*, choose their row and choose *New sign-in code*.
+
+#### 3. Approve teachers who created their own account
+
+*Who: Site admin*
+
+A teacher who creates their own account cannot sign in until you approve it.
+
+1. Open *Manage*. *Waiting for you* shows a number when someone is waiting.
+2. Check the name and email. Tick each person marked *New account* that you know.
+3. Choose *Approve selected*.
+
+[![Waiting for you, with a sample new account ticked and Approve selected.](app/public/guide/steps/add-teachers/approve-accounts.png)](app/public/guide/steps/add-teachers/approve-accounts.png)
+
+**When it worked:** The account leaves *Waiting for you*. That teacher can now sign in.
+
+More detail:
+
+- If your school has email, you can let teachers confirm their own account with a link instead. In *School name and features*, change *New accounts are confirmed by*.
+
+<!-- END add-teachers -->
+
+<!-- START manage-colleagues: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Manage colleagues
+
+Use *Manage* to give colleagues the access they need, and to help them when they forget a password.
+
+To add new teachers, or to approve teachers who created their own account, see *Add teachers* in the Guide menu.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Review editing requests and change editing access
+
+*Who: Subject-grade admin, Site admin*
+
+Give teachers permission to edit lesson materials for a subject and grade, or take that permission away.
+
+1. In *Manage*, open *Waiting for you* if requests are waiting. Subject-grade administrators see requests for the subjects and grades they manage.
+2. Choose *Review requests* by the teacher’s name.
+3. Tick the subjects and grades you want to approve. Choose *Approve* with the number of ticked requests, or choose *Refuse all* to refuse every request shown for that teacher. If you are a Site administrator and the person is marked *New account*, choosing *Approve* also approves their account.
+4. To give or take away access directly, use a computer. Open *Roles & Access* in *Manage*.
+5. Choose the box for the subject and grade. Its details open below the table.
+6. Under *Give editing access to*, type the person’s name or email. Check their email, choose the person and select *Add*.
+7. To take away editing access, choose *Remove* beside the person under *Can edit*. Check the person and confirm.
+
+[![Roles & Access for one subject and grade, with Give editing access to and Remove under Can edit.](app/public/guide/steps/manage-colleagues/editing-access.png)](app/public/guide/steps/manage-colleagues/editing-access.png)
+
+**When it worked:** Requests you approved or refused leave *Waiting for you*. The *Can edit* list for the subject and grade shows who has editing access after your changes.
+
+#### 2. Hand administration to another person
+
+*Who: Subject-grade admin*
+
+Hand over your subject and grade when someone else is ready to manage it.
+
+1. On a computer, open *Manage*, then *Roles & Access*.
+2. Choose the box for your subject and grade.
+3. Choose *Change administrator*. If the button is missing, first give someone editing access for that subject and grade.
+4. Choose someone from the list of people who already have editing access there.
+5. Choose *Hand over*. Check the person and confirm. You will keep editing access there. Only a Site administrator can give you administration access again.
+
+[![The person list and Hand over button for one subject and grade in Roles & Access.](app/public/guide/steps/manage-colleagues/hand-over.png)](app/public/guide/steps/manage-colleagues/hand-over.png)
+
+**When it worked:** A message names the new administrator and says you have editing access there.
+
+#### 3. Make a password reset without email
+
+*Who: Site admin*
+
+Help someone choose a new password when they cannot get a reset email.
+
+1. Open *Manage* at the address teachers use on the school Wi-Fi.
+2. Open *People* and choose the person’s row. Check their email address.
+3. Under *Account*, choose *Make a password reset*. If the row says *Has not signed in*, look for *New sign-in code* under *Access* to replace a lost code. If the row says *Sign-in disabled*, the reset button is hidden.
+4. On a phone connected to the school Wi-Fi, the person can scan the QR code with their camera. The QR code works for 60 minutes.
+5. To use the short code, the person opens *Forgot password?* on the sign-in page. They enter their email and the *Code from your administrator*, then choose *Continue*. The code works for 15 minutes and stops working after five wrong tries.
+6. You can also choose *Copy link*. If the link does not copy, select the link in the box and copy it. Give the link to the person privately. It works for 60 minutes.
+7. After using any one of these, the person enters a new password and chooses *Set new password*.
+
+[![A password reset for a sample person with a QR code, short code and Copy link.](app/public/guide/steps/manage-colleagues/password-reset.png)](app/public/guide/steps/manage-colleagues/password-reset.png)
+
+**When it worked:** You see *Password reset for* followed by the person’s name. After they set a new password, they can sign in with it.
+
+#### 4. Change a person’s access
+
+*Who: Site admin*
+
+Give a colleague access to edit or manage specific subjects and grades, or to manage the whole site.
+
+1. On a computer, open *Manage*, then *People*.
+2. Choose the person’s row and check their email address. If they were given a sign-in code, wait for them to sign in before changing access.
+3. Under *Access*, tick *Site administrator* to let the person manage the whole site. Leave it unticked to set access for individual subjects and grades.
+4. For each subject and grade, choose *Can edit* or *Administers*. Choose *—* to remove their access there. If you appoint a new administrator, the previous administrator keeps editing access there.
+5. Choose *Save access*. If you changed *Site administrator*, check the person’s name and confirm.
+
+[![Access choices by subject and grade, the Site administrator checkbox and Save access.](app/public/guide/steps/manage-colleagues/save-access.png)](app/public/guide/steps/manage-colleagues/save-access.png)
+
+**When it worked:** A message says *Saved access for* followed by the person’s name.
+
+<!-- END manage-colleagues -->
+
 ### Approve an account
 
 *Who: Site admin*
@@ -1772,6 +1966,98 @@ your web server never publishes. Follow the
   delete. This view has no search, posting, pinning or unread tracking, and no Handled button.
 
 <a id="role-notes"></a>
+
+<!-- START manage-server: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Manage lessons and the school server
+
+Use *Manage* to add lesson materials, choose which version teachers see, get back something deleted by mistake, and look after the school server.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Upload lesson plans, presentations and documents
+
+*Who: Subject-grade admin, Site admin*
+
+Add new ARES materials, or newer copies of materials you already have.
+
+1. On a computer, open *Manage*, then *Upload lesson plans, presentations and documents*.
+2. Choose the ZIP file or files you were given.
+3. Choose *Upload and review*. Nothing is saved yet.
+4. Read the list. Each row says what the file is and which lesson it belongs to. Untick any row you do not want.
+5. Choose the button at the end to save the ticked rows.
+
+[![The Upload lesson plans, presentations and documents section in Manage.](app/public/guide/steps/manage-server/upload.png)](app/public/guide/steps/manage-server/upload.png)
+
+**When it worked:** A report lists what was added and anything that needs fixing.
+
+#### 2. Review a saved version and make it Official
+
+*Who: Subject-grade admin, Site admin*
+
+The Official version is the one teachers see first. You decide when an edited version is ready.
+
+1. Open the lesson plan. The *N versions* box lists every saved version.
+2. Open the version you want to review. Use *Compare* to see what changed.
+3. When it is ready, choose *Make Official* and confirm.
+
+[![A saved version of a sample lesson plan with the Make Official button.](app/public/guide/steps/manage-server/make-official.png)](app/public/guide/steps/manage-server/make-official.png)
+
+**When it worked:** The version is marked *Official*. The version it replaced is kept.
+
+More detail:
+
+- To make a saved presentation version Official, open it from *Manage*, then *Presentations*, and choose *Make Official*.
+- Teachers can mark a version they like with a star. It does not change which version is Official.
+
+#### 3. Get back something deleted by mistake
+
+*Who: Subject-grade admin, Site admin*
+
+Deleted lesson plans, presentations and versions are kept for 30 days.
+
+1. Open *Manage*, then *Recently deleted*.
+2. Tick what you want back.
+3. Choose *Restore selected*.
+
+[![Recently deleted with a sample deleted version ticked and Restore selected.](app/public/guide/steps/manage-server/recently-deleted.png)](app/public/guide/steps/manage-server/recently-deleted.png)
+
+**When it worked:** The item leaves the list and is back where it was.
+
+#### 4. Check that backups are working
+
+*Who: Site admin*
+
+A backup lets the technician bring back your school’s lessons if the server breaks.
+
+1. Open *Manage*, then *Backups*.
+2. Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. It should be no more than a day old.
+3. If a line is red, or the newest backup is old, tell your technician.
+
+[![The Backups section in Manage.](app/public/guide/steps/manage-server/backups.png)](app/public/guide/steps/manage-server/backups.png)
+
+**When it worked:** The newest backup is from today or yesterday.
+
+More detail:
+
+- *Installation status* shows the version of Content Manager and whether the server is healthy.
+- When a newer version is ready, *Update Content Manager* appears under *Server*. Your technician can also update the server. See the *Technician guide*.
+
+#### 5. Turn Discussions on or off
+
+*Who: Site admin*
+
+Your school decides whether teachers can use Discussions.
+
+1. Open *Manage*, then *School name and features*.
+2. Tick or untick *Discussions enabled*.
+3. Choose *Save changes*.
+
+[![School name and features, with the Discussions enabled checkbox.](app/public/guide/steps/manage-server/features.png)](app/public/guide/steps/manage-server/features.png)
+
+**When it worked:** A message says the change is saved.
+
+<!-- END manage-server -->
 
 ## How teachers and administrators work together
 

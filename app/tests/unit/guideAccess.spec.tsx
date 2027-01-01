@@ -327,6 +327,21 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(link.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it.each([
+    [...roles[0], []],
+    [...roles[1], []],
+    [...roles[2], ['manage.access', 'manage.handover']],
+    [...roles[3], ['manage.access', 'manage.passwords', 'manage.roles']],
+  ] as const)('links the matching Overview panels for a %s', async (_label, who, panels) => {
+    const { container } = await renderGuide(who)
+    const links = [...container.querySelectorAll('a[href="/guide/manage-colleagues"]')]
+    expect(links.map((link) => link.closest('section')?.id)).toEqual(panels)
+    for (const link of links) {
+      expect(link.textContent).toBe('Step by step: Manage colleagues')
+      expect(link.parentElement?.previousElementSibling?.className).toBe('guide-who')
+    }
+  })
+
   it('shows Site Admin workflows without the Subject Admin self-demotion handover', async () => {
     await renderGuide(user({ roles: ['siteAdmin'] }))
 

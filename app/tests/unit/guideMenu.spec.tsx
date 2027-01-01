@@ -83,8 +83,21 @@ describe('Guide menu items', () => {
   it.each([
     ['Teacher', teacher, []],
     ['Teacher with editing access', editing, []],
-    ['Subject administrator', assigned('subjectAdmin'), []],
-    ['Site administrator', siteAdmin, ['Technician guide ↗']],
+    [
+      'Subject-grade administrator',
+      assigned('subjectAdmin'),
+      ['Manage colleagues ↗', 'Manage lessons and the school server ↗'],
+    ],
+    [
+      'Site administrator',
+      siteAdmin,
+      [
+        'Add teachers ↗',
+        'Manage colleagues ↗',
+        'Manage lessons and the school server ↗',
+        'Technician guide ↗',
+      ],
+    ],
   ])('for a %s, with the tour on frontend pages only', async (_label, user, extra) => {
     await openMenu(user)
     expect(rows()).toEqual(['Overview ↗', ...STEPS, ...extra, TOUR, NOTE])
@@ -104,6 +117,9 @@ describe('Guide menu items', () => {
       ['Edit a lesson plan, opens in a new tab', '/guide/edit-lesson-plan'],
       ['Edit a presentation, opens in a new tab', '/guide/edit-presentation'],
       ['Discuss with colleagues, opens in a new tab', '/guide/discuss'],
+      ['Add teachers, opens in a new tab', '/guide/add-teachers'],
+      ['Manage colleagues, opens in a new tab', '/guide/manage-colleagues'],
+      ['Manage lessons and the school server, opens in a new tab', '/guide/manage-server'],
       ['Technician guide, opens in a new tab', '/guide/technician'],
     ])
     for (const link of links) {

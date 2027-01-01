@@ -1,4 +1,5 @@
 /** Writes a step-by-step page as its section of `USER_GUIDE.md` (see `stepGuide.ts`). */
+import { ROLE_CHIPS } from '../RoleChips'
 import { pictureSrc, type StepGuide } from './stepGuide'
 
 const START = ({ slug }: StepGuide) =>
@@ -13,7 +14,9 @@ function sectionOf(guide: StepGuide): string {
     return `[![${alt}](${src})](${src})`
   }
   guide.steps.forEach((step, i) => {
-    blocks.push(`#### ${i + 1}. ${step.title}`, step.why)
+    blocks.push(`#### ${i + 1}. ${step.title}`)
+    if (step.who) blocks.push(`*Who: ${step.who.map((kind) => ROLE_CHIPS[kind]).join(', ')}*`)
+    blocks.push(step.why)
     for (const part of step.parts) {
       if (part.title) blocks.push(`**${part.title}**`)
       blocks.push(

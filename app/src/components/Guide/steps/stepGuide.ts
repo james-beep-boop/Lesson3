@@ -12,6 +12,8 @@
  * Text is plain, with two marks that mean the same in Markdown: `*Edit*` for a name on the screen and
  * a pair of backticks for something to type.
  */
+import type { RoleChipKind } from '../RoleChips'
+
 interface StepPart {
   /** Names the choice, when a step offers more than one. */
   title?: string
@@ -24,6 +26,7 @@ interface StepPart {
 
 interface Step {
   title: string
+  who?: readonly RoleChipKind[]
   /** One sentence: what this step is for. */
   why: string
   parts: StepPart[]
