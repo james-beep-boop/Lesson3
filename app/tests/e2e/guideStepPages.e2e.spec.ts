@@ -9,35 +9,50 @@ import { expect, test } from '@playwright/test'
 
 import { STEP_GUIDES } from '../../src/components/Guide/steps'
 import { manageColleagues } from '../../src/components/Guide/steps/manageColleagues'
-import { pictureFiles, stepGuidePath } from '../../src/components/Guide/steps/stepGuide'
+import {
+  pictureFiles,
+  stepGuidePath,
+  type StepGuide,
+} from '../../src/components/Guide/steps/stepGuide'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { setClassroomManager, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 /**
  * The pages whose steps everyone can do, so they never tell a Teacher how to ask for editing access.
  * Every other page must. Add a page here only when its route passes `canEdit` for everyone.
  */
 const FOR_EVERYONE = new Set(['discuss', 'classroom-navigator'])
-const teacherPages = STEP_GUIDES.filter((guide) => guide !== manageColleagues)
+/** Administrators' pages name who each step is for, and show each administrator only their own. */
+const forAdmins = (guide: StepGuide) => guide.steps.every(({ who }) => who !== undefined)
+const teacherPages = STEP_GUIDES.filter((guide) => !forAdmins(guide))
+const adminPages = STEP_GUIDES.filter(forAdmins)
 const menuVisits = [
   ...teacherPages.map((guide) => ({ guide, role: 'teacher' as const, label: 'Teacher' })),
   ...(
     [
-      ['siteAdmin', 'Site administrator', [0, 1, 2, 4, 5]],
-      ['subjectAdmin', 'Subject-grade administrator', [2, 3]],
+      ['siteAdmin', 'Site administrator', 'site'],
+      ['subjectAdmin', 'Subject-grade administrator', 'sga'],
     ] as const
-  ).map(([role, label, indices]) => ({
-    guide: { ...manageColleagues, steps: indices.map((index) => manageColleagues.steps[index]) },
-    role,
-    label,
-  })),
+  ).flatMap(([role, label, audience]) =>
+    adminPages
+      .map((guide) => ({
+        guide: { ...guide, steps: guide.steps.filter(({ who }) => who!.includes(audience)) },
+        role,
+        label,
+      }))
+      .filter(({ guide }) => guide.steps.length > 0),
+  ),
 ]
 
 let fx: RoleFixture
+let classroomManagerWas = false
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
+  // The Classroom Navigator page and its menu item exist only where it is switched on.
+  classroomManagerWas = await setClassroomManager(fx.payload, true)
 })
 test.afterAll(async () => {
+  if (fx) await setClassroomManager(fx.payload, classroomManagerWas)
   await fx?.teardown()
 })
 
@@ -93,7 +108,7 @@ for (const [width, height] of [
         await expect(guide).toHaveURL(`${BASE}${stepGuidePath(step)}`)
         await expect(guide.getByRole('heading', { level: 1, name: step.title })).toBeVisible()
         await expect(guide.locator('.guide-step h2')).toHaveCount(step.steps.length)
-        if (step.slug === manageColleagues.slug) {
+        if (adminPages.some(({ slug }) => slug === step.slug)) {
           await expect(guide.locator('.guide-step h2')).toHaveText(
             step.steps.map(({ title }, index) => `${index + 1}. ${title}`),
           )

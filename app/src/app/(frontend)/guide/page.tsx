@@ -18,7 +18,9 @@ import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
 import { editLessonPlan } from '@/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '@/components/Guide/steps/editPresentation'
+import { addTeachers } from '@/components/Guide/steps/addTeachers'
 import { manageColleagues } from '@/components/Guide/steps/manageColleagues'
+import { manageServer } from '@/components/Guide/steps/manageServer'
 import { stepGuidePath, type StepGuide } from '@/components/Guide/steps/stepGuide'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import {
@@ -1694,6 +1696,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={ADMINS}
                 >
                   <OpenInManage panel="plans.versions" />
+                  <StepGuideLink guide={manageServer} />
                   <p>
                     <em>Manage → Lesson plans → Delete individual versions</em> lists saved versions
                     that are not Official for your subjects and grades. Open one to review it, or
@@ -1893,7 +1896,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.accounts') && (
                 <GuideAccordionPanel id="manage.accounts" title="Approve an account" who={['site']}>
-                  <StepGuideLink guide={manageColleagues} />
+                  <StepGuideLink guide={addTeachers} />
                   <OpenInManage panel="users" />
                   <p>
                     New accounts need Site Administrator approval by default. The number by{' '}
@@ -1925,7 +1928,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.import-teachers') && (
                 <GuideAccordionPanel id="manage.import-teachers" title="Add people" who={['site']}>
-                  <StepGuideLink guide={manageColleagues} />
+                  <StepGuideLink guide={addTeachers} />
                   <OpenInManage panel="users.import-teachers" />
                   <ol className="guide-steps">
                     <li>
@@ -2097,6 +2100,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={ADMINS}
                 >
                   <OpenInManage panel="upload" />
+                  <StepGuideLink guide={manageServer} />
                   <p>The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
@@ -2323,6 +2327,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={ADMINS}
                 >
                   <OpenInManage panel="recently-deleted" />
+                  <StepGuideLink guide={manageServer} />
                   <ol className="guide-steps">
                     <li>
                       Open <em>Manage → Recently deleted</em>. To find an item, type part of its
@@ -2509,6 +2514,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={['site']}
                 >
                   <OpenInManage panel="system.backups" />
+                  <StepGuideLink guide={manageServer} />
                   <p>
                     Being a Site administrator in {PRODUCT_NAME} does not give you a server login or
                     a recovery key. On the school Wi-Fi, open <strong>Manage → Backups</strong>. If

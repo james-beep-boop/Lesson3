@@ -151,7 +151,12 @@ describe.each(STEP_GUIDES)('$title', (guide) => {
 
   // David, 2026-12-31.
   it('does not describe asking for a version to be made Official', () => {
-    expect(JSON.stringify(guide)).not.toMatch(/(ask|request|make|mark)[^.]*\bOfficial/i)
+    // Manage lessons and the school server is for administrators, who make a version Official themselves.
+    const words =
+      guide.slug === 'manage-server'
+        ? /(ask|request)[^.]*\bOfficial/i
+        : /(ask|request|make|mark)[^.]*\bOfficial/i
+    expect(JSON.stringify(guide)).not.toMatch(words)
   })
 })
 
@@ -337,8 +342,6 @@ describe('/guide/manage-colleagues', () => {
   const editingAccess = 'Review editing requests and change editing access'
   const handover = 'Hand administration to another person'
   const siteSteps = [
-    'Approve new accounts',
-    'Add people and print a sign-in sheet',
     editingAccess,
     'Make a password reset without email',
     'Change a person’s access',
@@ -362,28 +365,26 @@ describe('/guide/manage-colleagues', () => {
 
   it.each([
     [editingAccess, /Site administrator.*\*New account\*.*\*Approve\* also approves their account/],
-    [siteSteps[3], /\*Copy link\*.*select the link in the box and copy it/],
-    [siteSteps[3], /\*Has not signed in\*.*\*New sign-in code\* under \*Access\*/],
-    [siteSteps[3], /\*Sign-in disabled\*.*reset button is hidden/],
-    [siteSteps[4], /\*Save access\*.*changed \*Site administrator\*.*check the person.*confirm/],
+    [siteSteps[1], /\*Copy link\*.*select the link in the box and copy it/],
+    [siteSteps[1], /\*Has not signed in\*.*\*New sign-in code\* under \*Access\*/],
+    [siteSteps[1], /\*Sign-in disabled\*.*reset button is hidden/],
+    [siteSteps[2], /\*Save access\*.*changed \*Site administrator\*.*check the person.*confirm/],
   ])('explains the extra instructions for %s (%s)', (title, instruction) => {
     const step = manageColleagues.steps.find((candidate) => candidate.title === title)
     expect(step?.parts.flatMap((part) => part.do).join('\n')).toMatch(instruction)
   })
 
-  it('lists all six steps and their audiences in the manual', () => {
+  it('lists all four steps and their audiences in the manual', () => {
     const section = userGuide.match(
       /<!-- START manage-colleagues:.*?-->([\s\S]*?)<!-- END manage-colleagues -->/,
     )?.[1]
     expect(
       [...section!.matchAll(/#### \d+\. (.*?)\n\n\*Who: (.*?)\*/g)].map((match) => match.slice(1)),
     ).toEqual([
-      [siteSteps[0], 'Site admin'],
-      [siteSteps[1], 'Site admin'],
       [editingAccess, 'Subject-grade admin, Site admin'],
       [handover, 'Subject-grade admin'],
-      [siteSteps[3], 'Site admin'],
-      [siteSteps[4], 'Site admin'],
+      [siteSteps[1], 'Site admin'],
+      [siteSteps[2], 'Site admin'],
     ])
   })
 })

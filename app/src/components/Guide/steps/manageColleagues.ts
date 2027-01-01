@@ -4,56 +4,11 @@ export const manageColleagues: StepGuide = {
   slug: 'manage-colleagues',
   title: 'Manage colleagues',
   intro: [
-    'Use *Manage* to help colleagues sign in and give them the access they need.',
+    'Use *Manage* to give colleagues the access they need, and to help them when they forget a password.',
+    'To add new teachers, or to approve teachers who created their own account, see *Add teachers* in the Guide menu.',
     'A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.',
   ],
   steps: [
-    {
-      title: 'Approve new accounts',
-      who: ['site'],
-      why: 'Approving a new account lets the person sign in.',
-      parts: [
-        {
-          do: [
-            'Open *Manage*, then *Waiting for you*. This box appears when there is something to review.',
-            'Tick the people marked *New account* whose accounts you want to approve.',
-            'Choose *Approve selected*. This also approves any editing requests shown for the people you ticked.',
-            'Use *Approve all* only if you want to approve every account and editing request shown.',
-          ],
-          // Arrows 2 and 3 point to a new account checkbox and Approve selected.
-          picture: {
-            file: 'approve-accounts.png',
-            alt: 'Waiting for you, with a new account ticked and Approve selected below the list.',
-          },
-          worked: 'The approved accounts leave *Waiting for you*. Those people can now sign in.',
-        },
-      ],
-    },
-    {
-      title: 'Add people and print a sign-in sheet',
-      who: ['site'],
-      why: 'You can create accounts for colleagues and give them codes to use at first sign-in.',
-      parts: [
-        {
-          do: [
-            'Open *Manage*, then *School name and features*. Check that *School address for teachers* is the address teachers can open on the school Wi-Fi. If it is blank, the sheet uses the address you opened *Manage* at.',
-            'Open *Add people* in *Manage*.',
-            'Under *Type them in*, enter each person’s first name, last name and email. Use *+ Add another person* for another row.',
-            'If you have a list in a spreadsheet, save it as a CSV file and use *Or choose a file*. The file can hold up to 500 people and needs the headings *First name*, *Last name* and *Email*. You can also include *Password*.',
-            'Leave the password blank for each person who needs a sign-in code. If you enter a password, use at least eight characters and give it to that person privately.',
-            'Choose *Add people* to save the accounts.',
-            'On the *Teacher sign-in sheet*, choose *Print sign-in sheet* or *Download as CSV* before you close it. Give each person their code and the sign-in instructions on the sheet.',
-          ],
-          // Arrow 7 points to Print sign-in sheet on the open sheet.
-          picture: {
-            file: 'sign-in-sheet.png',
-            alt: 'A teacher sign-in sheet with sample names and the Print sign-in sheet and Download as CSV buttons.',
-          },
-          worked:
-            'The report counts the accounts ready to use and the accounts with codes. It lists any rows to fix. The sheet lists the people who need codes.',
-        },
-      ],
-    },
     {
       title: 'Review editing requests and change editing access',
       who: ['sga', 'site'],

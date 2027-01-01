@@ -331,16 +331,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     [...roles[0], []],
     [...roles[1], []],
     [...roles[2], ['manage.access', 'manage.handover']],
-    [
-      ...roles[3],
-      [
-        'manage.access',
-        'manage.accounts',
-        'manage.import-teachers',
-        'manage.passwords',
-        'manage.roles',
-      ],
-    ],
+    [...roles[3], ['manage.access', 'manage.passwords', 'manage.roles']],
   ] as const)('links the matching Overview panels for a %s', async (_label, who, panels) => {
     const { container } = await renderGuide(who)
     const links = [...container.querySelectorAll('a[href="/guide/manage-colleagues"]')]

@@ -1,5 +1,5 @@
 import type { User } from '@/payload-types'
-import { manageColleaguesAudience } from '@/components/Guide/availability'
+import { adminAudience } from '@/components/Guide/availability'
 
 /**
  * The step-by-step Guide pages in the Guide menu, in menu order (issue 1448). Add a page with one line:
@@ -7,13 +7,32 @@ import { manageColleaguesAudience } from '@/components/Guide/availability'
  * Written out here, not read from `Guide/steps`, because every page loads this menu and not the steps.
  * `tests/unit/stepGuides.spec.tsx` checks that they match.
  */
-export const STEP_PAGES: { label: string; href: string; visibleTo: (user: User) => boolean }[] = [
+export const STEP_PAGES: {
+  label: string
+  href: string
+  visibleTo: (user: User, flags: { classroomManager: boolean }) => boolean
+}[] = [
   { label: 'Edit a lesson plan', href: '/guide/edit-lesson-plan', visibleTo: () => true },
   { label: 'Edit a presentation', href: '/guide/edit-presentation', visibleTo: () => true },
   { label: 'Discuss with colleagues', href: '/guide/discuss', visibleTo: () => true },
   {
+    label: 'Add teachers',
+    href: '/guide/add-teachers',
+    visibleTo: (user) => adminAudience(user) === 'site',
+  },
+  {
     label: 'Manage colleagues',
     href: '/guide/manage-colleagues',
-    visibleTo: (user) => manageColleaguesAudience(user) !== undefined,
+    visibleTo: (user) => adminAudience(user) !== undefined,
+  },
+  {
+    label: 'Manage lessons and the school server',
+    href: '/guide/manage-server',
+    visibleTo: (user) => adminAudience(user) !== undefined,
+  },
+  {
+    label: 'Classroom Navigator',
+    href: '/guide/classroom-navigator',
+    visibleTo: (_user, { classroomManager }) => classroomManager,
   },
 ]
