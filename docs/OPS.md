@@ -96,8 +96,8 @@ have them turned on, contact ARES at MarkK@AresEducation.org.
 
 Bring the school's **ARES school code** and the newest teaching materials ZIP on a USB stick or
 phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If you have a list of
-teachers to add, bring their names and email addresses, typed out or as a CSV file. You can also add
-teachers later.
+teachers to add, bring their names and email addresses, typed out or as a CSV or Excel file. You can
+also add teachers later.
 
 Connect to the school Wi-Fi and open Content Manager at the address teachers will use, for example
 http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
