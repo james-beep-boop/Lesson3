@@ -16,6 +16,7 @@ import { join } from 'node:path'
 
 import { expect, test, type Page } from '@playwright/test'
 
+import { discuss } from '../../src/components/Guide/steps/discuss'
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '../../src/components/Guide/steps/editPresentation'
 import {
@@ -35,6 +36,7 @@ import {
   typeProse,
 } from '../helpers/editRecoveryUi'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { createTopicAs } from '../helpers/discussions'
 import { takeCommittedPicture, type takeGuidePicture } from '../helpers/guidePictures'
 import { openPanel, panelRegion, panelTrigger } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -581,9 +583,128 @@ const EDIT_PRESENTATION: typeof EDIT_LESSON_PLAN = {
   },
 }
 
+/** The screens used by the page for messages, forum posts and saved notes. */
+const DISCUSS: typeof EDIT_LESSON_PLAN = {
+  'send-message.png': async (page) => {
+    await page.goto(`${BASE}/messages`)
+    await page.getByRole('button', { name: 'New message' }).click()
+    const form = page.locator('.msg-compose')
+    const recipient = form.getByRole('combobox', { name: 'To' })
+    await recipient.selectOption(String(fx.users.teacher.id))
+    const message = form.getByRole('textbox', { name: 'Message' })
+    await message.fill('A note about the lesson plan.')
+    const send = form.getByRole('button', { name: 'Send', exact: true })
+    return {
+      area: [form],
+      arrows: [
+        { line: 2, to: recipient, from: 'right' },
+        { line: 3, to: send, from: 'below' },
+      ],
+    }
+  },
+
+  'reply-message.png': async (page) => {
+    await fx.payload.create({
+      collection: 'messages',
+      data: {
+        sender: fx.users.teacher.id,
+        recipient: fx.users.editor.id,
+        body: 'Could you check lesson one?',
+      },
+      overrideAccess: true,
+    })
+    await page.goto(`${BASE}/messages`)
+    const card = page.locator('.msg').filter({ hasText: 'Could you check lesson one?' })
+    const reply = card.getByRole('button', { name: 'Reply', exact: true })
+    await reply.click()
+    const field = card.getByRole('textbox')
+    await field.fill('Yes, I will check it.')
+    return { area: [card], arrows: [{ line: 2, to: field, from: 'right' }] }
+  },
+
+  'start-discussion.png': async (page) => {
+    await page.goto(`${BASE}/discuss/new`)
+    const title = page.getByLabel('Title')
+    const post = page.getByLabel('Post', { exact: true })
+    await title.fill('Question about the lesson')
+    await post.fill('How can we make this activity clearer?')
+    const button = page.getByRole('button', { name: 'Post', exact: true })
+    return {
+      area: [page.locator('.disc-compose').first()],
+      arrows: [{ line: 3, to: button, from: 'below' }],
+    }
+  },
+
+  'reply-discussion.png': async (page) => {
+    const topic = await createTopicAs(fx.payload, fx.users.editor, {
+      title: 'Question about the lesson',
+      body: 'How can we make this activity clearer?',
+    })
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    const add = page.getByRole('button', { name: 'Add a reply' })
+    await add.click()
+    const field = page.getByLabel('Reply', { exact: true })
+    await field.fill('Try giving one example first.')
+    const opening = page.getByRole('region', { name: 'Opening post' })
+    const edit = opening.getByRole('button', { name: 'Edit', exact: true })
+    return {
+      area: [opening, page.locator('.disc-compose').first()],
+      arrows: [
+        { line: 2, to: field, from: 'right' },
+        { line: 3, to: edit, from: 'below' },
+      ],
+    }
+  },
+
+  'add-reference.png': async (page) => {
+    await page.goto(`${BASE}/discuss/new`)
+    await page.getByLabel('Title').fill('Question about the lesson')
+    await page.getByLabel('Post', { exact: true }).fill('I have a question about this lesson.')
+    await page.getByRole('button', { name: 'Add lesson reference' }).click()
+    const picker = page.getByRole('group', { name: 'Add lesson reference' })
+    const search = picker.getByLabel('Find a lesson by its title')
+    await search.fill(TITLE)
+    await page
+      .getByRole('button', { name: new RegExp(TITLE, 'i') })
+      .first()
+      .click()
+    const add = picker.getByRole('button', { name: /Add reference: v1\.0\.0/ })
+    await expect(add).toBeVisible()
+    await add.click()
+    return { area: [picker], arrows: [{ line: 1, to: search, from: 'below' }] }
+  },
+
+  'note-for-later.png': async (page) => {
+    await openLesson(page)
+    const note = page.getByRole('button', { name: 'Note for later' })
+    await note.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Note', { exact: true }).fill('Give an example before the activity.')
+    const save = dialog.getByRole('button', { name: 'Save' })
+    await save.click()
+    await expect(page.getByRole('status')).toContainText('Note saved.')
+    await page.goto(`${BASE}/discuss`)
+    const notes = page.locator('#notes-for-later')
+    const post = notes.getByRole('link', { name: 'Post to forum' })
+    await expect(post).toBeVisible()
+    return { area: [notes], arrows: [{ line: 4, to: post, from: 'right' }] }
+  },
+
+  'most-edited.png': async (page) => {
+    await page.goto(`${BASE}/discuss/most-edited`)
+    const filters = page.locator('.disc-filters')
+    const show = filters.getByRole('button', { name: 'Show' })
+    return {
+      area: [page.locator('.disc-tabs'), filters],
+      arrows: [{ line: 3, to: show, from: 'right' }],
+    }
+  },
+}
+
 const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
   [editLessonPlan, EDIT_LESSON_PLAN],
   [editPresentation, EDIT_PRESENTATION],
+  [discuss, DISCUSS],
 ]
 for (const [guide, shots] of PAGES) {
   for (const file of pictureFiles(guide)) {

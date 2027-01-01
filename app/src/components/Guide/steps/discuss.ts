@@ -132,7 +132,7 @@ export const discuss: StepGuide = {
           ],
           picture: {
             file: 'most-edited.png',
-            alt: 'The Most edited page with its filters and lesson plan and presentation lists.',
+            alt: 'The Most edited page with its filters and lesson plan and presentation sections.',
           },
           worked:
             'The list shows lesson plans and presentations that teachers changed in the most saved versions.',

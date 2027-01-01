@@ -809,6 +809,8 @@ saved version includes its author in the discussion’s unread-dot notifications
 
 ## Talk to colleagues
 
+[Step by step: Discuss with colleagues](#step-by-step-discuss-with-colleagues)
+
 *Who: Everyone*
 
 Messages to one person, group discussions, and lesson references.
@@ -1047,7 +1049,7 @@ These lists help you see the lesson topics and changes teachers share most often
 2. Choose *Most edited* to see what teachers change most.
 3. Choose a subject, grade, period or reason to make the Most edited list shorter, then choose *Show*.
 
-[![The Most edited page with its filters and lesson plan and presentation lists.](app/public/guide/steps/discuss/most-edited.png)](app/public/guide/steps/discuss/most-edited.png)
+[![The Most edited page with its filters and lesson plan and presentation sections.](app/public/guide/steps/discuss/most-edited.png)](app/public/guide/steps/discuss/most-edited.png)
 
 **When it worked:** The list shows lesson plans and presentations that teachers changed in the most saved versions.
 
