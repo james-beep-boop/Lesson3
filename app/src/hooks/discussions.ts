@@ -28,7 +28,11 @@ import {
   requireSubmissionKey,
 } from '../lib/discussions'
 import { consumeRateLimit } from '../lib/rateLimit'
-import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
+import {
+  chooseReference,
+  findReferenceTarget,
+  samePresentationLesson,
+} from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
 import { countUsageOnCommit, type UsageTarget } from '../lib/usageCounts'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
@@ -202,8 +206,8 @@ function trustedCreate(data: Data): Data {
 
 /**
  * Where the note a topic is posted from was first written (issue 1478), or nulls. Copied only while the
- * topic is about what the note is about: the same version, and the same lesson or slide. A presentation's
- * lesson is the server's own and can be renumbered, so there only the version and the slide are compared.
+ * topic is about what the note is about: the same version and lesson, and for a presentation the same
+ * slide. The new discussion page shows the line by the same rule.
  * `markNotePosted` refuses a note that is not the author's, is deleted or was already posted.
  */
 async function originalOfNote(
@@ -225,10 +229,12 @@ async function originalOfNote(
     overrideAccess: true,
     req,
   })
-  const part = kind === 'refDeckVersion' ? 'refSlide' : 'refLesson'
-  if (!note || relId(note[kind]) !== topic[kind] || (note[part] ?? null) !== topic[part]) {
-    return none
-  }
+  if (!note || relId(note[kind]) !== topic[kind]) return none
+  const same =
+    kind === 'refVersion'
+      ? (note.refLesson ?? null) === topic.refLesson
+      : (note.refSlide ?? null) === topic.refSlide && samePresentationLesson(note, topic)
+  if (!same) return none
   return {
     originalSlide: note.originalSlide ?? null,
     originalVersionLabel: note.originalVersionLabel ?? null,

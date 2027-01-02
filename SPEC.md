@@ -2613,7 +2613,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     - **The slide it was written for** (issue 1478). In the same transaction the server copies the note's
       `originalSlide` and `originalVersionLabel` to the topic, so its reference says "Lesson plan ·
       Version 1.0.0 · Written for slide 8". It copies them only when the topic names the note's own
-      version and lesson; for a presentation, its own version and slide. The form shows "Written for
+      version and lesson; for a presentation, also its own slide. A presentation's lesson is compared by
+      its permanent key: a new number for the lesson keeps the slide, and attaching the presentation to
+      another lesson drops it. The form shows "Written for
       slide 8" with **Remove**, which sends the virtual field `withoutOriginalSlide` so that nothing is
       copied. The two fields are ignored when a browser sends them, and cannot be changed after posting.
       They are never written to `refSlide`, and Most discussed does not read them: the post counts for

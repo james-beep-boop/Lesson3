@@ -971,4 +971,59 @@ describe('in Notes for later', () => {
     expect((await saved(slideNote({ slide: FIRST }))).refSlide).toBe(1)
     expect((await saved(slideNote({ slide: SUMMARY - 1 }))).refSlide).toBe(own)
   })
+
+  describe('a note on an added slide, posted after its presentation’s lesson changed (issue 1478)', () => {
+    const LINE = 'Written for slide 1 of version 1.0.0'
+    /** Whether the form offers the slide, and what the server keeps when the note is posted unchanged. */
+    const openAndPost = async (note: FeedbackNote) => {
+      const offered = (await page(`/discuss/new?note=${note.id}`)).includes(LINE)
+      const topic = await post(note)
+      expect(topic.status, await topic.clone().text()).toBe(201)
+      const { doc } = await topic.json()
+      const shown = (await page(`/discuss/${doc.id}`)).includes(LINE)
+      return { offered, shown, slide: doc.originalSlide ?? null, lesson: doc.refLesson }
+    }
+
+    it('keeps the slide while it is the same lesson, also under another number', async () => {
+      const db = drizzleOf(fx.payload)
+      const official = (id: number) =>
+        db.execute(
+          sql`UPDATE lesson_plans SET official_version_id = ${id} WHERE id = ${fx.plan.id}`,
+        )
+      const kept = { offered: true, shown: true, slide: 1 }
+      expect(await openAndPost(await saved(slideNote({ slide: 1 })))).toEqual({
+        ...kept,
+        lesson: 1,
+      })
+      const note = await saved(slideNote({ slide: 1 }))
+      // In the older plan version this lesson is the second.
+      await official(plan.older)
+      try {
+        expect(await openAndPost(note)).toEqual({ ...kept, lesson: 2 })
+      } finally {
+        await official(plan.newer)
+      }
+    })
+
+    it('leaves the slide out when the presentation is attached to another lesson', async () => {
+      const db = drizzleOf(fx.payload)
+      // In SQL, as Manage writes it (lib/derivedDocumentSave.ts): a presentation refuses other updates.
+      const attach = (number: number, lesson: string) =>
+        db.execute(
+          sql`UPDATE decks SET lesson_number = ${number}, lesson_key = ${`ares:${lesson}`} WHERE id = ${deckId}`,
+        )
+      const note = await saved(slideNote({ slide: 1 }))
+      await attach(2, withoutDeck)
+      try {
+        expect(await openAndPost(note)).toEqual({
+          offered: false,
+          shown: false,
+          slide: null,
+          lesson: 2,
+        })
+      } finally {
+        await attach(1, lessonId)
+      }
+    })
+  })
 })

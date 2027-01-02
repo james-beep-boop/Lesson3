@@ -164,13 +164,45 @@ describe('the slide of the note a topic is posted from (issue 1478)', () => {
       where: { and: [{ id: { equals: 9 } }, { owner: { equals: 7 } }] },
     })
     expect(await stamp(same, { ...note, originalVersionLabel: '1.0.4' })).toEqual([8, '1.0.4'])
-    // A presentation's lesson is the server's own: a later renumbering is not the teacher's change.
-    const onDeck = { ...note, refVersion: null, refDeckVersion: 40, refLesson: 2, refSlide: null }
-    expect(await stamp({ noteId: 9, refDeckVersion: 40 }, onDeck)).toEqual([8, null])
-    expect(await stamp({ noteId: 9, refDeckVersion: 40, refSlide: 2 }, onDeck)).toEqual([
-      null,
-      null,
-    ])
+  })
+
+  describe('on a presentation', () => {
+    const original = documents['decks:4'] as Record<string, unknown>
+    afterEach(() => {
+      documents['decks:4'] = original
+    })
+    const onDeck = {
+      ...note,
+      refVersion: null,
+      refDeckVersion: 40,
+      refLessonKey: 'ares:bio-10-1-1',
+    }
+    const post40 = { noteId: 9, refDeckVersion: 40 }
+
+    it('is copied until the teacher chooses one of its slides', async () => {
+      expect(await stamp(post40, onDeck)).toEqual([8, null])
+      expect(await stamp({ ...post40, refSlide: 2 }, onDeck)).toEqual([null, null])
+    })
+
+    it('is copied when the same lesson only has another number now', async () => {
+      expect(await stamp(post40, { ...onDeck, refLesson: 2 })).toEqual([8, null])
+    })
+
+    it.each([
+      ['another lesson', { lessonNumber: 2, lessonKey: 'legacy:[2,"Tissues"]' }],
+      ['another lesson that took its number', { lessonKey: 'ares:another' }],
+      ['another lesson, by number only', { lessonNumber: 9, lessonKey: null }],
+    ])('is left out when the presentation is now attached to %s', async (_name, attachment) => {
+      documents['decks:4'] = { ...original, ...attachment }
+      expect(await stamp(post40, onDeck)).toEqual([null, null])
+    })
+
+    it('compares the numbers when neither has a key', async () => {
+      documents['decks:4'] = { ...original, lessonNumber: 9 }
+      const unkeyed = { ...onDeck, refLessonKey: null }
+      expect(await stamp(post40, { ...unkeyed, refLesson: 9 })).toEqual([8, null])
+      expect(await stamp(post40, { ...unkeyed, refLesson: 1 })).toEqual([null, null])
+    })
   })
 
   it.each([

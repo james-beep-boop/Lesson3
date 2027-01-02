@@ -494,14 +494,16 @@ describe('the slide a note was written for (issue 1478)', () => {
   })
 
   it('stays with a post about a presentation, until the teacher chooses one of its slides', async () => {
-    const about = { refVersion: null, refDeckVersion: deckVersionId }
-    const first = await posted({
-      noteId: (await slideNote(about)).id,
-      refDeckVersion: deckVersionId,
-    })
+    /** On the presentation as a whole, saved through the address so that the server writes its lesson. */
+    const onDeck = async () => {
+      const { id } = await madeNote({ refSlide: undefined }, 'editor')
+      await fx.payload.update({ collection: 'feedback-notes', id, data: { originalSlide: 8 } })
+      return id
+    }
+    const first = await posted({ noteId: await onDeck(), refDeckVersion: deckVersionId })
     expect(first).toMatchObject({ originalSlide: 8, refSlide: null })
     const second = await posted({
-      noteId: (await slideNote(about)).id,
+      noteId: await onDeck(),
       refDeckVersion: deckVersionId,
       refSlide: 2,
     })
