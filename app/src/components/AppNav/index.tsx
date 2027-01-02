@@ -16,7 +16,11 @@ import GuideMenu from '../GuideMenu'
 import { STEP_PAGES } from '../GuideMenu/stepPages'
 import SchoolName from '../SchoolName'
 import { UserMenu } from '../UserMenu'
-import NavigationFreshness, { DiscussBadges, type NavState } from './NavigationFreshness'
+import NavigationFreshness, {
+  DiscussBadges,
+  LiveDiscussBadges,
+  type NavState,
+} from './NavigationFreshness'
 import type { User } from '../../payload-types'
 
 /**
@@ -90,7 +94,7 @@ export async function AppNav({
             <NavigationFreshness rendered={forum} />
           </React.Suspense>
         ) : (
-          <DiscussBadges {...forum} />
+          <LiveDiscussBadges rendered={forum} />
         )}
       </a>
       {canUseAdminPanel(user) && (

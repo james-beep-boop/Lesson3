@@ -365,7 +365,12 @@ test.describe('Discussions', () => {
     const topic = await createTopicAs(payload, owner, { title: `${MARK}Notes and dot` })
     await payload.create({
       collection: 'discussion-replies',
-      data: { topic: topic.id, body: 'A reply.', submissionKey: testSubmissionKey() } as never,
+      data: {
+        topic: topic.id,
+        body: 'A reply.',
+        joinedAtSeq: 0,
+        submissionKey: testSubmissionKey(),
+      } as never,
       user: fx.users.teacher,
       overrideAccess: false,
     })

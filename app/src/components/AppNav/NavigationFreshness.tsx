@@ -75,24 +75,12 @@ export function DiscussBadges({ unread, waitingNotes }: Omit<NavState, 'forumEna
   )
 }
 
-export default function NavigationFreshness({
-  rendered,
-  timeoutMs = NAV_CHECK_TIMEOUT_MS,
-}: {
-  rendered: NavState
-  timeoutMs?: number
-}) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const route = `${pathname}?${useSearchParams().toString()}`
-  const previous = useRef({ route, pathname })
-  // What the CURRENT layout render shows. A refresh re-renders the layout and updates it.
-  const shown = useRef(rendered)
+/**
+ * What the badges show now: what the server rendered, until a discussion is read or a note is saved on
+ * this page. Then it asks again and updates in place.
+ */
+function useNavState(rendered: NavState): NavState {
   const [afterRead, setAfterRead] = useState<{ rendered: NavState; now: NavState }>()
-  useEffect(() => {
-    shown.current = rendered
-  }, [rendered])
-
   useEffect(() => {
     let controller: AbortController | undefined
     const updateBadge = () => {
@@ -108,8 +96,7 @@ export default function NavigationFreshness({
             typeof now.waitingNotes === 'number'
           ) {
             const { unread, waitingNotes } = now
-            shown.current = { ...rendered, unread, waitingNotes }
-            setAfterRead({ rendered, now: shown.current })
+            setAfterRead({ rendered, now: { ...rendered, unread, waitingNotes } })
           }
         })
         .catch(() => {})
@@ -120,6 +107,34 @@ export default function NavigationFreshness({
       controller?.abort()
     }
   }, [rendered])
+  return afterRead?.rendered === rendered ? afterRead.now : rendered
+}
+
+/**
+ * The badges in the admin header, where a note is saved from the presentation editor. Only the badges
+ * update: a route refresh there could disturb the open editor.
+ */
+export function LiveDiscussBadges({ rendered }: { rendered: NavState }) {
+  return <DiscussBadges {...useNavState(rendered)} />
+}
+
+export default function NavigationFreshness({
+  rendered,
+  timeoutMs = NAV_CHECK_TIMEOUT_MS,
+}: {
+  rendered: NavState
+  timeoutMs?: number
+}) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const route = `${pathname}?${useSearchParams().toString()}`
+  const previous = useRef({ route, pathname })
+  // What the badges show now. A refresh re-renders the layout and updates it, as does an update in place.
+  const now = useNavState(rendered)
+  const shown = useRef(now)
+  useEffect(() => {
+    shown.current = now
+  }, [now])
 
   // Set by the browser's history traversal, read by the route change it causes.
   // ⚑ HEARD BEFORE THE RENDER, NOT ON `popstate` (e2e, 2026-10-11). Observed in Chromium with Next 16:
@@ -193,5 +208,5 @@ export default function NavigationFreshness({
     }
   }, [route, pathname, router, timeoutMs])
 
-  return <DiscussBadges {...(afterRead?.rendered === rendered ? afterRead.now : rendered)} />
+  return <DiscussBadges {...now} />
 }

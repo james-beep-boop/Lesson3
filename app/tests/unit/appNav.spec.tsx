@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 /**
  * The Discuss menu item (issue 1295): it opens the forum, and Most edited while the forum is off. Beside
  * it, the number of the signed-in person's own notes waiting (issue 1477).
  */
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const forum = vi.hoisted(() => ({ on: true }))
 const count = vi.hoisted(() => vi.fn())
@@ -26,6 +28,7 @@ vi.mock('../../src/lib/awaitingApproval', () => ({ countWaitingForApproval: asyn
 vi.mock('../../src/components/UserMenu', () => ({ UserMenu: () => null }))
 
 import { AppNav } from '../../src/components/AppNav'
+import NoteForLater from '../../src/components/Discussions/NoteForLater'
 import { waitingNotes } from '../../src/lib/feedbackNotes'
 
 const teacher = { id: 7, collection: 'users', email: 'pat@example.com', roles: [] } as never
@@ -35,6 +38,10 @@ const notesWaiting = async ({ collection }: { collection: string }) => ({
 })
 beforeEach(() => {
   count.mockReset().mockImplementation(notesWaiting)
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
 })
 
 /** The Discuss item's address and text, in the frontend header or the admin one. */
@@ -65,6 +72,33 @@ describe.each([
         where: { and: [{ owner: { equals: 7 } }, waitingNotes] },
       }),
     )
+  })
+
+  // The admin header is the one above the presentation editor, where a slide's note is saved.
+  it.each([
+    ['a lesson', { refVersion: 20, refLesson: 3 }],
+    ['a slide', { refDeckVersion: 40, refSlide: 5 }],
+  ])('counts a note saved on %s at once', async (about, target) => {
+    forum.on = true
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === '/api/feedback-notes'
+        ? Response.json({ doc: { id: 11 } }, { status: 201 })
+        : Response.json({ forumEnabled: true, unread: true, waitingNotes: 4 }),
+    )
+    render(
+      <>
+        {await AppNav({ user: teacher, frontend })}
+        <NoteForLater target={target} about={about} />
+      </>,
+    )
+    expect(screen.getByText('(3 notes to review)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Note for later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Idea' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    })
+    expect(await screen.findByText('(4 notes to review)')).toBeTruthy()
+    expect(screen.getByText('(unread discussions)')).toBeTruthy()
   })
 
   it('shows no number when the notes cannot be counted', async () => {
