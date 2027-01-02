@@ -851,7 +851,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # This backup predates ARES identity and the migrations that followed it.
 PLAN_SAVED_CHANGES_MIGRATION='20261226_213021_plan_saved_changes'
 CURATION_APPROVAL_MIGRATION='20261227_145626_curation_approval'
-LATEST_MIGRATION='20261230_130000_backup_setup_recovery_choices'
+BACKUP_SETUP_RECOVERY_CHOICES_MIGRATION='20261230_130000_backup_setup_recovery_choices'
+LATEST_MIGRATION='20270102_085648_discussion_original_slide'
 SAVED_VERSION_CHANGES_MIGRATION='20261226_163702_saved_version_changes'
 DECK_HANDOUT_DRAWINGS_MIGRATION='20261226_053025_deck_handout_drawings'
 DECK_SLIDE_FIELDS_MIGRATION='20261225_224829_deck_slide_fields'
@@ -919,7 +920,7 @@ PENDING_MIGRATIONS=(
   "$SUPPORTING_DOCUMENT_IDS_MIGRATION" "$DISCUSSION_AUTHOR_MIGRATION"
   "$FORUM_POST_USAGE_KEYS_MIGRATION" "$DECK_SLIDE_FIELDS_MIGRATION"
   "$DECK_HANDOUT_DRAWINGS_MIGRATION" "$SAVED_VERSION_CHANGES_MIGRATION" "$PLAN_SAVED_CHANGES_MIGRATION"
-  "$CURATION_APPROVAL_MIGRATION" "$LATEST_MIGRATION"
+  "$CURATION_APPROVAL_MIGRATION" "$BACKUP_SETUP_RECOVERY_CHOICES_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -930,7 +931,9 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE backup_jobs ALTER COLUMN result TYPE text;
+ONE_MIGRATION_BEHIND="ALTER TABLE discussion_topics DROP COLUMN original_version_label,
+  DROP COLUMN original_slide;
+ALTER TABLE backup_jobs ALTER COLUMN result TYPE text;
     UPDATE backup_jobs SET result = 'setup-failed' WHERE result IN (
       'usb-earlier-key', 'usb-key-missing', 'usb-no-recovery-key', 'usb-keys-unverified', 'usb-ares-key-changed',
       'usb-keys-conflict', 'disk-keys-conflict', 'remote-keys-conflict', 'earlier-key-mismatch',

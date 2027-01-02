@@ -32,7 +32,7 @@ import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
 import { countUsageOnCommit, type UsageTarget } from '../lib/usageCounts'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
-import type { User } from '../payload-types'
+import type { FeedbackNote, User } from '../payload-types'
 
 type Data = Record<string, unknown>
 type PostCollection = 'discussion-topics' | 'discussion-replies'
@@ -200,9 +200,46 @@ function trustedCreate(data: Data): Data {
   return data
 }
 
+/**
+ * Where the note a topic is posted from was first written (issue 1478), or nulls. Copied only while the
+ * topic is about what the note is about: the same version, and the same lesson or slide. A presentation's
+ * lesson is the server's own and can be renumbered, so there only the version and the slide are compared.
+ * `markNotePosted` refuses a note that is not the author's, is deleted or was already posted.
+ */
+async function originalOfNote(
+  req: PayloadRequest,
+  topic: Data,
+): Promise<Required<Pick<FeedbackNote, 'originalSlide' | 'originalVersionLabel'>>> {
+  const none = { originalSlide: null, originalVersionLabel: null }
+  const noteId = relId(topic.noteId)
+  const kind = topic.refDeckVersion != null ? 'refDeckVersion' : 'refVersion'
+  if (noteId == null || topic.withoutOriginalSlide || topic[kind] == null) return none
+  const {
+    docs: [note],
+  } = await req.payload.find({
+    collection: 'feedback-notes',
+    where: { and: [{ id: { equals: noteId } }, { owner: { equals: topic.author } }] },
+    limit: 1,
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  const part = kind === 'refDeckVersion' ? 'refSlide' : 'refLesson'
+  if (!note || relId(note[kind]) !== topic[kind] || (note[part] ?? null) !== topic[part]) {
+    return none
+  }
+  return {
+    originalSlide: note.originalSlide ?? null,
+    originalVersionLabel: note.originalVersionLabel ?? null,
+  }
+}
+
 export const stampTopicCreate: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
   if (operation !== 'create' || !data) return data
-  return req.user ? stampAuthenticatedCreate('discussion-topics', data, req) : trustedCreate(data)
+  if (!req.user) return trustedCreate(data)
+  const topic = await stampAuthenticatedCreate('discussion-topics', data, req)
+  return { ...topic, ...(await originalOfNote(req, topic)) }
 }
 
 /**
@@ -460,7 +497,7 @@ export const rejectContentEdits =
 const POST_SCALARS = ['body', 'submissionKey', 'refLabel', 'refLesson', 'refSlide', 'refLessonKey']
 const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan', 'refDeck']
 export const TOPIC_CONTENT_FIELDS = {
-  scalar: ['title', ...POST_SCALARS],
+  scalar: ['title', 'originalSlide', 'originalVersionLabel', ...POST_SCALARS],
   relationships: POST_RELATIONSHIPS,
 }
 export const REPLY_CONTENT_FIELDS = {

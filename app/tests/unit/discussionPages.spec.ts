@@ -326,4 +326,21 @@ describe('what a post is about', () => {
     })
     expect(replies[0].tags).toEqual(['Mistake', 'Unclear'])
   })
+
+  it('says which slide a topic was written for, beside its version', async () => {
+    const detail = async (original: Record<string, unknown>) => {
+      const payload = {
+        findByID: async () => ({ ...topics[0], refVersion: 7, lastSeq: 0, ...original }),
+        find: async () => ({ docs: [] }),
+      } as unknown as Payload
+      return (await loadThread(payload, user, 1, undefined)).opening.reference?.detail
+    }
+    expect(await detail({ originalSlide: 8 })).toBe(
+      'Lesson plan · Version 1.0.1 · Written for slide 8',
+    )
+    expect(await detail({ originalSlide: 8, originalVersionLabel: '1.0.4' })).toBe(
+      'Lesson plan · Version 1.0.1 · Written for slide 8 of version 1.0.4',
+    )
+    expect(await detail({ originalSlide: null })).toBe('Lesson plan · Version 1.0.1')
+  })
 })

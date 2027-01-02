@@ -142,6 +142,55 @@ describe.each([
   })
 })
 
+describe('the slide of the note a topic is posted from (issue 1478)', () => {
+  const note = { id: 9, refVersion: 20, refLesson: 1, originalSlide: 8, originalVersionLabel: null }
+  const find = vi.fn()
+  const stamp = async (data: Record<string, unknown>, saved: unknown = note) => {
+    find.mockReset().mockResolvedValue({ docs: saved ? [saved] : [] })
+    const topic = (await stampTopicCreate({
+      data: { submissionKey: crypto.randomUUID(), ...data },
+      operation: 'create',
+      req: { ...req, payload: { ...req.payload, find } },
+    } as never)) as Record<string, unknown>
+    return [topic.originalSlide, topic.originalVersionLabel]
+  }
+  const same = { noteId: 9, refVersion: 20, refLesson: 1 }
+  const forged = { originalSlide: 3, originalVersionLabel: '9.9.9' }
+
+  it('is copied from the author’s own note while the topic is about the same thing', async () => {
+    expect(await stamp(same)).toEqual([8, null])
+    expect(find.mock.calls[0]![0]).toMatchObject({
+      collection: 'feedback-notes',
+      where: { and: [{ id: { equals: 9 } }, { owner: { equals: 7 } }] },
+    })
+    expect(await stamp(same, { ...note, originalVersionLabel: '1.0.4' })).toEqual([8, '1.0.4'])
+    // A presentation's lesson is the server's own: a later renumbering is not the teacher's change.
+    const onDeck = { ...note, refVersion: null, refDeckVersion: 40, refLesson: 2, refSlide: null }
+    expect(await stamp({ noteId: 9, refDeckVersion: 40 }, onDeck)).toEqual([8, null])
+    expect(await stamp({ noteId: 9, refDeckVersion: 40, refSlide: 2 }, onDeck)).toEqual([
+      null,
+      null,
+    ])
+  })
+
+  it.each([
+    ['Remove was pressed', { ...same, withoutOriginalSlide: true }, note],
+    ['another lesson was chosen', { ...same, refLesson: 2 }, note],
+    ['the whole lesson plan was chosen', { noteId: 9, refVersion: 20 }, note],
+    ['the note is about another version', same, { ...note, refVersion: 19 }],
+    ['a presentation was chosen', { noteId: 9, refDeckVersion: 40 }, note],
+    ['the reference was removed', { noteId: 9 }, { ...note, refVersion: null, refLesson: null }],
+    ['the note is not the author’s', same, null],
+    ['there is no note', { refVersion: 20, refLesson: 1 }, note],
+  ])('is left out when %s, whatever the browser sends', async (_name, data, saved) => {
+    expect(await stamp({ ...data, ...forged }, saved)).toEqual([null, null])
+  })
+
+  it('ignores what the browser sends with a note too', async () => {
+    expect(await stamp({ ...same, ...forged })).toEqual([8, null])
+  })
+})
+
 describe('a lesson or slide that was not sent as a number', () => {
   const create = (data: unknown) =>
     requireNumberedReference({ args: { data }, operation: 'create' } as never)
@@ -244,6 +293,8 @@ it('a published post keeps its lesson, slide and tags; an unchanged copy of them
     refLessonKey: 'ares:a',
     tags: ['idea'],
     refDeck: 4,
+    originalSlide: 8,
+    originalVersionLabel: '1.0.4',
   }
   const update = (data: Record<string, unknown>) =>
     guard({ data, operation: 'update', originalDoc })
@@ -253,6 +304,9 @@ it('a published post keeps its lesson, slide and tags; an unchanged copy of them
     { refSlide: 6 },
     { refLessonKey: 'ares:b' },
     { refDeck: 5 },
+    { originalSlide: 9 },
+    { originalSlide: null },
+    { originalVersionLabel: '1.0.5' },
     { tags: [] },
     { tags: ['idea', 'mistake'] },
   ]) {

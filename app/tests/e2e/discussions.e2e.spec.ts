@@ -356,6 +356,8 @@ test.describe('Discussions', () => {
           owner: owner.id,
           clientNoteId: testSubmissionKey(),
           refVersion: fx.version.id,
+          originalSlide: 8,
+          originalVersionLabel: '1.0.4',
           text,
           writtenAt: new Date().toISOString(),
           source: 'classroom-manager',
@@ -409,7 +411,15 @@ test.describe('Discussions', () => {
     await expect(discuss('2 notes')).toBeVisible()
     await row('Second note').getByRole('link', { name: 'Post to forum' }).click()
     await page.waitForURL(/\/discuss\/new\?note=\d+$/)
+    // The form fits at 390px with the slide the note was written for (issue 1478).
+    await expect(page.getByText('This is your note. Say what happened in class')).toBeVisible()
+    await expect(page.getByText('Written for slide 8 of version 1.0.4')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Remove: Written for slide 8/ })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await startDiscussion(page, `${MARK}From a note`, 'Second note, finished')
+    await expect(page.locator('.disc-frame__detail')).toContainText(
+      'Written for slide 8 of version 1.0.4',
+    )
     await expect(discuss('1 note')).toBeVisible()
   })
 

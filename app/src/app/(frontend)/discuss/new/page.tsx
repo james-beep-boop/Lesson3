@@ -98,7 +98,17 @@ export default async function NewDiscussionPage({
       <TopicComposer
         authorId={user.id}
         initialReference={initialReference}
-        note={note ? { id: note.id, text: note.text ?? '', tags } : undefined}
+        note={
+          note
+            ? {
+                id: note.id,
+                text: note.text ?? '',
+                tags,
+                originalSlide: note.originalSlide,
+                originalVersionLabel: note.originalVersionLabel,
+              }
+            : undefined
+        }
       />
     </article>
   )

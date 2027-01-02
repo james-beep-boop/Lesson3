@@ -2,7 +2,7 @@
 /** The note box, the list's rows and the composer it fills in (issue 1194). */
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
@@ -12,6 +12,8 @@ import DeleteNote from '../../src/components/Discussions/DeleteNote'
 import NoteForLater from '../../src/components/Discussions/NoteForLater'
 import NotesForLater from '../../src/components/Discussions/NotesForLater'
 import TopicComposer from '../../src/components/Discussions/TopicComposer'
+import { POST_HINT } from '../../src/components/Discussions/ComposerParts'
+import { writtenForLine, type WrittenFor } from '../../src/lib/discussionText'
 import type { NoteView } from '../../src/lib/feedbackNotePages'
 
 afterEach(() => {
@@ -220,6 +222,84 @@ it('posting a note starts from its text and sends its id with the topic', async 
     refSlide: 2,
     tags: ['unclear'],
   })
+})
+
+describe('the form opened from a note written for a slide (issue 1478)', () => {
+  const HINT = 'This is your note. Say what happened in class and what would make it better.'
+  const LINE = 'Written for slide 8 of version 1.0.4'
+  const open = (original: WrittenFor = { originalSlide: 8, originalVersionLabel: '1.0.4' }) => {
+    const { sent } = stubFetch(async () => Response.json({ doc: { id: 12 } }, { status: 201 }))
+    render(
+      <TopicComposer
+        authorId={7}
+        initialReference={{
+          versionId: 20,
+          label: 'Cells · v1.0.0',
+          lessons: [
+            { number: 1, title: 'Cells' },
+            { number: 2, title: 'Tissues' },
+          ],
+          lesson: 1,
+        }}
+        note={{ id: 9, text: 'Too much text', tags: [], ...original }}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A busy slide' } })
+    return sent
+  }
+
+  it('asks for more above the usual hint, for every note and only for a note', () => {
+    open({})
+    const describedBy = screen.getByLabelText('Post').getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)!.textContent).toBe(HINT + POST_HINT)
+    expect(screen.queryByText(/^Written for/)).toBeNull()
+    cleanup()
+    render(<TopicComposer authorId={7} initialReference={null} />)
+    expect(screen.getByText(POST_HINT)).toBeTruthy()
+    expect(screen.queryByText(HINT, { exact: false })).toBeNull()
+  })
+
+  it('shows the slide as the note does, and sends neither the slide nor a removal', async () => {
+    const sent = open()
+    expect(screen.getByText(LINE)).toBeTruthy()
+    expect(screen.getByText('The slide you were on when you wrote the note.')).toBeTruthy()
+    await press('Post')
+    expect(sent(0)).toMatchObject({ noteId: 9, refVersion: 20, refLesson: 1 })
+    for (const field of ['withoutOriginalSlide', 'originalSlide', 'originalVersionLabel']) {
+      expect(sent(0)).not.toHaveProperty(field)
+    }
+  })
+
+  it('Remove takes the line away and tells the server', async () => {
+    const sent = open({ originalSlide: 8 })
+    await press('Remove: Written for slide 8')
+    expect(screen.queryByText(/^Written for/)).toBeNull()
+    await press('Post')
+    expect(sent(0)).toMatchObject({ noteId: 9, refLesson: 1, withoutOriginalSlide: true })
+  })
+
+  it('goes away when the teacher changes the lesson', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Which lesson?'), { target: { value: '2' } })
+    expect(screen.queryByText(LINE)).toBeNull()
+  })
+
+  it('goes away when the teacher removes the reference, but not for a tag', async () => {
+    open()
+    await press('Idea')
+    expect(screen.getByText(LINE)).toBeTruthy()
+    await press('Remove')
+    expect(screen.queryByText(LINE)).toBeNull()
+  })
+})
+
+it('the note, the form and the discussion share one wording', () => {
+  expect(writtenForLine({ originalSlide: 8 })).toBe('Written for slide 8')
+  expect(writtenForLine({ originalSlide: 8, originalVersionLabel: '1.0.4' })).toBe(
+    'Written for slide 8 of version 1.0.4',
+  )
+  expect(writtenForLine({ originalVersionLabel: '1.0.4' })).toBe('Written for version 1.0.4')
+  expect(writtenForLine({ originalSlide: null, originalVersionLabel: null })).toBeNull()
 })
 
 it.each([

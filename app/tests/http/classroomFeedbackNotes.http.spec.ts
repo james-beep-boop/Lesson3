@@ -945,7 +945,17 @@ describe('in Notes for later', () => {
 
     const topic = await post(note)
     expect(topic.status, await topic.clone().text()).toBe(201)
-    expect((await topic.json()).doc).toMatchObject({ refVersion: plan.newer, refLesson: 1 })
+    const { doc } = await topic.json()
+    expect(doc).toMatchObject({
+      refVersion: plan.newer,
+      refLesson: 1,
+      refSlide: null,
+      originalVersionLabel: '1.0.4',
+      originalSlide: 5,
+    })
+    expect(await page(`/discuss/${doc.id}`, 'siteAdmin')).toContain(
+      'Lesson plan · Version 2.0.0 · Written for slide 5 of version 1.0.4',
+    )
   })
 
   it('a note on a slide the builder adds is about the presentation, and says which slide', async () => {
