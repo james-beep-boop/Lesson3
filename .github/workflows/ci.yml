@@ -196,6 +196,11 @@ jobs:
           shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
           ./scripts/test-backup-jobs.sh
 
+      - name: Move old backups inside the backup service (real systemd)
+        run: |
+          shellcheck scripts/test-backup-move-service.sh
+          ./scripts/test-backup-move-service.sh
+
       - name: Browser update socket commands and signatures (stubbed)
         run: |
           shellcheck -x scripts/school/update-job.sh scripts/test-update-jobs.sh

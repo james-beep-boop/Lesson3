@@ -8,6 +8,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export TEST_ROOT="$tmp" PATH="$tmp/bin:$PATH"
 export LESSON3_UPDATE_STATE_DIR="$tmp/state" LESSON3_TECH_UPDATE_LOG="$tmp/update.log"
+export LESSON3_TECH_UPDATE_UNITS="$tmp/units" LESSON3_TECH_UPDATE_OLD_BACKUPS="$tmp/old-backups"
 export ARES_READY_MADE_DIR="$tmp/seal" ARES_READY_MADE_STATE="$tmp/first"
 install="$tmp/install"
 stick="$tmp/media/ARES stick"
@@ -45,11 +46,13 @@ STUB
 stub df <<<'printf "x\nx 1 1 %s000000 1%% /\n" "$(cat "$TEST_ROOT/free-gb")"'
 stub nft <<<'[[ -e "$TEST_ROOT/lockdown-on" ]]'
 stub ares-school-setup <<<'exit 9'
+
+stub systemctl <<<'[[ "$*" == daemon-reload && ! -e "$TEST_ROOT/reload-broken" ]]'
 # sync-broken: the command for a power cut cannot be written to the disk.
 stub sync <<<'[[ ! -e "$TEST_ROOT/sync-broken" ]] || [[ "$*" != *finish-update* ]] || exit 1; exec /bin/sync "$@"'
 # A new stand-in server and stick for each case.
 fresh() {
-  rm -rf "$install" "${tmp:?}/media" "$tmp/state" "$tmp/seal" "$tmp/first" "$tmp/calls" "$tmp/app-off" "$tmp/not-root" \
+  rm -rf "$install" "${tmp:?}/media" "$tmp/units" "$tmp/old-backups" "$tmp/state" "$tmp/seal" "$tmp/first" "$tmp/calls" "$tmp/app-off" "$tmp/not-root" \
     "$tmp/lockdown-on" "$tmp/hold" "$tmp/docker-off" "$tmp/update.log" "$tmp/sync-broken"
   mkdir -p "$install/scripts/lib" "$install/out/ops/update" "$stick"
   cp "$here/lib.sh" "$install/scripts/"
@@ -57,6 +60,7 @@ fresh() {
   cp "$here/school/tech-deploy-update.sh" "$stick/"
   printf 'v1.33\n' >"$install/VERSION"
   printf 'BACKUP_AGE_RECIPIENT=age1example\n' >"$install/.env"
+  chmod 600 "$install/.env"
   printf 'x\n' | tee "$install/compose.yaml" >"$install/update-signers"
   printf '100\n' >"$tmp/free-gb"
   printf 'good\n' >"$tmp/mode"
@@ -72,6 +76,8 @@ status() { printf '{"started":"%s","result":"%s","message":"%s"}\n' "$$" "$1" "$
 status running 'Making a backup.'
 /bin/sleep 0.3
 while [[ -e "$TEST_ROOT/hold" ]]; do /bin/sleep 0.05; done
+# As the real one installs it: a new file, with the umask it was started with.
+rm "$target/compose.yaml"; printf 'x\n' >"$target/compose.yaml"
 case "$(cat "$TEST_ROOT/mode")" in
   good) rm -rf "$target/.update-pending"; printf '%s\n' "$version" >"$target/VERSION"
     for phase in "$target/releases/"*/phase; do [[ ! -e "$phase" ]] || echo completed >"$phase"; done ;;
@@ -114,8 +120,44 @@ grep -qx "$saved/lesson3-offline-update-v1.35-$arch.tar" "$tmp/calls" || bad 'di
 [[ ! -e "$saved" && ! -e "$finish" ]] || bad 'left a copy on the server'
 [[ "$(stat -c %a "$tmp/state") $(stat -c %a "$tmp/update.log")" == '755 600' ]] || bad 'wrong permissions'
 
+readable() { [[ "$(stat -c %a "$install/compose.yaml") $(stat -c %a "$install/scripts/lib") $(stat -c %a "$install/.env")" == '644 755 600' ]] || bad 'wrong permissions in the installation'; }
+readable; hides REPAIRED
+
 case_name='second run'
 run 0; shows 'already has v1.35'; calls 1
+
+case_name='repair after an earlier update'
+chmod 600 "$install/compose.yaml"; chmod 700 "$install/scripts/lib"
+run 0; shows 'already has v1.35'; shows REPAIRED; readable; calls 1
+run 0; hides REPAIRED
+
+# The backup service as the real updater installs it, from a release with the fault or without.
+backup_unit() {
+  mkdir -p "$tmp/units/lesson3-backup-jobs@.service.d"
+  printf '[Service]\nUser=%s\n' "$(/usr/bin/id -un)" >"$tmp/units/lesson3-backup-jobs@.service.d/backup-login.conf"
+  printf '# Written by %s/scripts/school/install-services.sh. Change that, not this.\n[Service]\nPrivateTmp=yes\n%sUMask=0077\n' \
+    "$install" "$1" >"$tmp/units/lesson3-backup-jobs@.service"
+}
+fault=$'StateDirectory=lesson3-backups-old\nStateDirectoryMode=0700\n'
+unit_good() {
+  [[ "$(sed 1d "$tmp/units/lesson3-backup-jobs@.service")" == $'[Service]\nPrivateTmp=yes\nUMask=0077' ]] || bad 'the backup service still has the fault'
+  [[ "$(stat -c %a "$tmp/units/lesson3-backup-jobs@.service")" == 644 && "$(find "$tmp/units" -mindepth 1 -maxdepth 1 | wc -l)" == 2 ]] || bad 'the unit file is wrong'
+}
+case_name='backup service of v1.34, already installed'
+backup_unit "$fault"; run 0; shows 'already has v1.35'; shows 'REPAIRED: a fault'; unit_good
+[[ "$(stat -c '%a %U' "$tmp/old-backups")" == "700 $(/usr/bin/id -un)" ]] || bad 'no private folder for old backups'
+run 0; hides REPAIRED
+case_name='backup service: existing old backups stay'
+touch "$tmp/old-backups/kept"; backup_unit "$fault"; run 0; unit_good; [[ -e "$tmp/old-backups/kept" ]] || bad 'lost old backups'
+case_name='backup service: cannot be repaired, the rest goes on'
+touch "$tmp/reload-broken"; backup_unit "$fault"; run 0; shows 'WARNING: setting up'; rm "$tmp/reload-broken"
+backup_unit "$fault"; rm -r "$tmp/units/"*.d; run 0; shows 'WARNING: setting up'
+case_name='backup service: brought by this update'
+fresh; put v1.34; backup_unit "$fault"; mv "$tmp/units" "$tmp/new-units"
+sed -i 's|^case "$(cat|mv "$TEST_ROOT/new-units" "$TEST_ROOT/units"\n&|' "$install/update.sh"
+run 0 YES; shows 'DONE.'; shows 'REPAIRED: a fault'; unit_good
+case_name='backup service without the fault'
+fresh; put v1.34; backup_unit ''; run 0 YES; hides REPAIRED; unit_good; [[ ! -e "$tmp/old-backups" ]] || bad 'changed something'
 
 case_name='finished school'
 touch "$tmp/lockdown-on"; printf '{}\n' >"$install/out/ops/backup-setup.json"

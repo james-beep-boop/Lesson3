@@ -34,8 +34,8 @@ if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
 fi
 
 # Shown on the screen, so an old copy on a stick is easy to spot. The file name never changes: technicians
-# type it. Put today's date here with every change.
-SCRIPT_DATE='2 January 2027'
+# type it. Put today's date here with every change, and "second version" for another one on the same day.
+SCRIPT_DATE='2 January 2027, second version'
 # The first release whose backup setup still works after an update made the server's first backup
 # (#1447). Before the school has set up its own backups, an older release is not offered.
 FIRST_BEFORE_BACKUPS=v1.34
@@ -169,6 +169,45 @@ keep_command() {
     mv -- "$finish_script.new" "$finish_script" && sync "$state"
 }
 
+# ⚑ REPAIRS AN EARLIER UPDATE. The first copies of this script, and an update from a file on the update
+# page up to v1.34, left compose.yaml readable by root only: the school's backups failed, and with them
+# the next update. The file holds no secrets; .env does, and is not touched. Folders of scripts are
+# repaired the same way.
+repair_permissions() {
+  local wrong
+  wrong="$(find "$target/compose.yaml" "$target/scripts" \( -type f ! -perm -044 -o -type d ! -perm -055 \) -print 2>>"$log")"
+  [[ -n "$wrong" ]] || return 0
+  printf 'repaired permissions:\n%s\n' "$wrong" >>"$log"
+  if find "$target/compose.yaml" "$target/scripts" \( -type f ! -perm -044 -exec chmod go+r {} + \) -o \( -type d ! -perm -055 -exec chmod go+rx {} + \) 2>>"$log"; then
+    say_all "" "REPAIRED: an earlier update had stopped the school's backups from working. They can work again now."
+  else
+    stop "The school's backups cannot read Content Manager's files." "$photo"
+  fi
+}
+
+# ⚑ REPAIRS THE BACKUP SERVICE OF v1.34. Its StateDirectory= line makes systemd mount the folder for old
+# backups separately, and the service then cannot move the update's own backup there: "Set up backups"
+# stops with a message about other recovery keys. Later releases have no such line, and make the folder
+# when they are installed, as is done here. A server that needs nothing is left as it is. This never
+# stops an update: Content Manager itself works.
+repair_backup_service() {
+  local units="${LESSON3_TECH_UPDATE_UNITS:-/etc/systemd/system}" old="${LESSON3_TECH_UPDATE_OLD_BACKUPS:-/var/lib/lesson3-backups-old}"
+  local unit="$units/lesson3-backup-jobs@.service" login made
+  [[ -f "$unit" && ! -L "$unit" ]] && grep -q '^StateDirectory=lesson3-backups-old$' "$unit" &&
+    grep -qF "# Written by $target/scripts/school/install-services.sh." "$unit" || return 0
+  login="$(sed -n 's/^User=//p' "$unit.d/backup-login.conf" 2>>"$log")"
+  if [[ -n "$login" ]] && id -u -- "$login" >/dev/null 2>&1 && {
+    [[ -d "$old" && ! -L "$old" ]] ||
+      { made="$(mktemp -d -- "$old.XXXXXX")" && chown -- "$login" "$made" && mv -T -- "$made" "$old"; }
+  } && sed '/^StateDirectory/d' "$unit" >"$unit.new" && chmod 644 "$unit.new" && mv -- "$unit.new" "$unit" &&
+    systemctl daemon-reload; then
+    say_all "" "REPAIRED: a fault in this version that stopped the setup of the school's backups."
+  else
+    rm -f -- "$unit.new"
+    say_all "" "WARNING: setting up the school's backups may not work yet. Restart the server, wait 10 minutes and run the same command again." "If you see this twice: $photo"
+  fi 2>>"$log"
+}
+
 status_text() { sed -nE 's/.*"'"$1"'":"([^"]*)".*/\1/p' "$target/out/ops/update/status.json" 2>/dev/null; }
 
 # Runs the installed updater on $file, showing its steps. Sets code and reason.
@@ -181,7 +220,9 @@ run_updater() {
   # and keeps this script's lock (descriptor 9) until it has ended.
   trap '' INT HUP QUIT
   # --wait: its own exit status comes back to this script, also if setsid has to fork.
-  HOME=/root setsid --wait bash "$target/update.sh" --from "$file" "$target" </dev/null >>"$log" 2>&1 &
+  # ⚑ umask 022, NOT OURS: with 077 the updater installs compose.yaml for root only, and the school's
+  # backups, which run as another login, all fail (found 2027-01-02; fixed in update.sh after v1.34).
+  (umask 022 && HOME=/root exec setsid --wait bash "$target/update.sh" --from "$file" "$target") </dev/null >>"$log" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [[ "$(status_text started)" != "$before" ]]; then
@@ -222,6 +263,8 @@ resume_notes() {
 finish() {
   local wanted
   wanted="$(version_of "$file")"
+  repair_permissions
+  repair_backup_service
   case "$code" in
     0)
       if [[ "$(installed)" == "$wanted" ]] && answers_within 60; then
@@ -276,6 +319,8 @@ main() {
   exec 9>>"$state/usb-script.lock"
   flock -n 9 || stop "This update is already running in another window." "Wait until that one has finished. Do not switch the server off."
 
+  repair_permissions
+  repair_backup_service
   current="$(installed)"
   [[ "$current" =~ ^$version_pattern$ ]] || stop "The installed version could not be read." "Nothing was changed. $photo"
 

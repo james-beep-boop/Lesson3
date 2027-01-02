@@ -158,7 +158,7 @@ all=(lesson3-first-start.service lesson3-school-boot.service lesson3-copied-scho
 
 # A fresh installation folder for a case, owned and writable only by this test's "root".
 fresh() {
-  rm -rf "$work/systemd" "$work/srv/$1" "$TEST_CALLS"
+  rm -rf "$work/systemd" "$work/srv/$1" "$TEST_CALLS" "$work/lesson3-backups-old"
   mkdir -p "$work/systemd" "$work/srv"
   chmod 0755 "$work/srv"
   cp -R "$bundle" "$work/srv/$1"
@@ -209,6 +209,9 @@ for unit in lesson3-first-start.service lesson3-school-boot.service; do
   grep -Fxq "RequiresMountsFor=$folder" "$work/systemd/$unit"
   [[ "$(cat "$work/systemd/$unit.d/backup-login.conf")" == $'[Service]\nEnvironment=LESSON3_BACKUP_USER='"$login" ]]
 done
+# The folder for old backups: the backup login's own, and no mount of its own inside the service.
+[[ "$(stat -c '%a %U' "$work/lesson3-backups-old")" == "700 $login" ]] || fail 'the folder for old backups is missing or not private'
+if grep -q '^StateDirectory' "$work/systemd/lesson3-backup-jobs@.service"; then fail 'systemd would mount the folder for old backups separately'; fi
 check_socket lesson3-backup-jobs.socket backup-jobs
 check_socket lesson3-update-jobs.socket update-jobs
 check_socket lesson3-copied-school-backup.socket copied-school-backup
@@ -298,7 +301,12 @@ rm -rf "$work/systemd-before"
 # An update refreshes the installed groups and preserves their backup login and enabled state.
 sed -i 's/TimeoutStartSec=2h/TimeoutStartSec=3h/' "$folder/scripts/school/lesson3-backup-jobs@.service"
 : >"$TEST_CALLS"
+# An older updater left compose.yaml for root only, and the older unit had no such folder yet.
+chmod 0600 "$folder/compose.yaml"
+rm -r "$work/lesson3-backups-old"
 TEST_STOPPED_UNIT=lesson3-school-backups.timer refresh_services
+[[ "$(stat -c %a "$folder/compose.yaml")" == 644 ]] || fail 'an update left compose.yaml unreadable for the backup login'
+[[ "$(stat -c '%a %U' "$work/lesson3-backups-old")" == "700 $login" ]] || fail 'an update did not make the folder for old backups'
 grep -Fxq 'TimeoutStartSec=3h' "$work/systemd/lesson3-backup-jobs@.service"
 [[ "$(cat "$work/systemd/lesson3-backup-jobs@.service.d/backup-login.conf")" == $'[Service]\nUser='"$login" ]]
 grep -Fxq 'restart -- lesson3-update-jobs.socket' "$TEST_CALLS"

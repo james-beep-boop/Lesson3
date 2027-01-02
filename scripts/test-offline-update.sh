@@ -54,7 +54,7 @@ case "$(basename "$0")" in
     exit 0
     ;;
   docker)
-    case "$1 $2" in
+    case "$1 ${2:-}" in
       'pull --platform')
         [[ "${BUILDING:-}" == 1 && "$3" == "linux/${BUILD_ARCH:-}" && "$4" == *@sha256:* ]] || stub_fail "unexpected pull: $*"
         # Like classic Docker: a digest name holds one platform until it is removed.
@@ -108,6 +108,10 @@ case "$(basename "$0")" in
         ' >"$scratch/manifest.json"
         jq -s '{manifests:.}' "$scratch/oci" >"$scratch/index.json"
         tar -C "$scratch" -cf - manifest.json index.json "$layer"
+        ;;
+      # docker-starting: Docker still starts, as just after a power cut. It answers at the next try.
+      'info ')
+        if [[ -e "$STATE/docker-starting" ]]; then rm "$STATE/docker-starting"; exit 1; fi
         ;;
       'info --format')
         if ! grep -Fq '"result":"success"' "$TARGET/out/ops/update/status.json"; then observe; fi
@@ -654,7 +658,9 @@ for phase in going-back restoring; do
   INTERRUPT="$phase" run_update "$BUNDLE" startup
   [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
   : >"$STATE/tar-calls"
+  if [[ "$phase" == restoring ]]; then touch "$STATE/docker-starting"; fi
   run_update "$BUNDLE" space
+  [[ ! -e "$STATE/docker-starting" ]] || fail "carrying on going back ($phase) did not wait for Docker"
   [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] \
     || fail "an interrupted offline go-back ($phase) did not carry on with too little space to unpack"
   [[ ! -s "$STATE/tar-calls" ]] || fail "carrying on going back ($phase) unpacked the update file again"
@@ -670,9 +676,11 @@ for phase in copied activating publishing opening; do
   INTERRUPT="$phase" run_update "$BUNDLE" success
   [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
   : >"$STATE/tar-calls"
+  if [[ "$phase" == activating ]]; then touch "$STATE/docker-starting"; fi
   INTERRUPT='' run_update "$BUNDLE" space
   [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] \
     || fail "an offline update killed after '$phase' did not finish with too little room to unpack"
+  [[ ! -e "$STATE/docker-starting" ]] || fail "resuming at '$phase' did not wait for Docker"
   [[ ! -s "$STATE/tar-calls" ]] || fail "resuming at '$phase' unpacked the update file again"
   [[ "$(grep -c '^load$' "$STATE/calls")" == 1 && "$(grep -c '^backup$' "$STATE/calls")" == 1 ]] \
     || fail "resuming at '$phase' loaded the images or made the backup again"
@@ -708,6 +716,11 @@ fi
 # Older installations may lack the status mount folders. The app runs as a different user.
 prepare restricted-umask
 rm -rf "$TARGET/out"
+chmod -R u=rwX,go=rX "$TARGET"
+chmod 0600 "$TARGET/.env"
+# The installed files, with their permissions. The backup login must still be able to read them.
+installed_modes() { (cd "$TARGET" && find . \( -path ./out -o -path ./releases \) -prune -o -printf '%m %p\n' | sort -k2); }
+installed_modes >"$STATE/modes-before"
 (
   umask 077
   run_update "$BUNDLE" success
@@ -716,5 +729,10 @@ rm -rf "$TARGET/out"
     [[ "$(stat -c %a "$TARGET/$dir")" == 755 ]] || fail "the app cannot traverse $dir"
   done
   [[ "$(stat -c %a "$TARGET/out/ops/update/status.json")" == 644 ]] || fail 'the app cannot read status'
+  installed_modes >"$STATE/modes-after"
+  if grep -vE '^(644|755) |^600 \./\.env$' "$STATE/modes-after"; then fail 'an update made installed files unreadable for the backup login'; fi
+  while read -r mode file; do
+    grep -Fxq "$mode $file" "$STATE/modes-after" || fail "an update changed the permissions of $file (they were $mode)"
+  done <"$STATE/modes-before"
 )
 echo 'test-offline-update: PASS'

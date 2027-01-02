@@ -24,6 +24,8 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 - **It only wraps the installed `update.sh`**, which keeps every check, the backup and going back.
 - **Accepted:** the script itself runs as root before any signature is checked, so sticks should come
   ready-made from ARES. The installed updater could take the file directly, without a script.
+- **Merged and released (v1.35) before the last trials on a real server** (Lockdown on, no internet, a
+  power cut). Merging puts the script on no server: it goes on technicians' sticks only after those trials.
 
 ## 2027-01-01 — Dependency round: rclone 1.76.1, PostgreSQL image rebuild, lint tools
 
