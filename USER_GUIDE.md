@@ -881,7 +881,8 @@ Your notes are kept.
   about a saved version you authored. Your own replies do not light the dot. In the list, an
   unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a
   thread marks the posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
-  The dot updates on navigation or reload.
+  The dot updates on navigation or reload. A number beside Discuss is something else: it counts your own
+  [notes for later](#keep-a-note-for-later).
 - **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
   Content Manager finds the post or confirms it was posted.
@@ -898,12 +899,17 @@ notes. You can finish one later and post it to Discuss.
 2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
    learners' names or ID numbers.
 3. Choose **Save**. You stay where you were.
-4. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**.
-5. Choose **Post to forum**. The new discussion already has the lesson or slide, tags and text from
-   your note. Add a title, change anything you like, and choose **Post**.
+4. Look at the number beside **Discuss** in the menu. It shows how many of your notes are waiting. No
+   number means no notes are waiting.
+5. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**. A box there
+   asks you to review them.
+6. To share a useful note, choose **Post to forum**. The new discussion already has the lesson or slide,
+   tags and text from your note. Add a title, change anything you like, and choose **Post**.
 
 - A lesson with notes shows a link such as **You have 2 notes on this lesson**.
 - A posted note moves to **Posted notes**, with a link to its discussion.
+- Notes sent from Classroom Navigator are counted and listed here too. Nothing is posted until you post it.
+- The number goes down when you post or delete a note.
 - **Delete** removes a note for good. If you posted it, the discussion stays.
 - You can have 200 notes waiting. After that, post or delete some first.
 
@@ -1063,7 +1069,7 @@ A private note helps you remember something to share when you have time.
 
 1. On a lesson plan page, open a lesson and choose *Note for later*.
 2. Choose a tag or write a few words, then choose *Save*.
-3. Later, open *Discuss* and find *Notes for later*.
+3. Later, open *Discuss* and find *Notes for later*. The number beside *Discuss* is how many notes are waiting.
 4. Choose *Post to forum*, add a title or change the text if you like, then choose *Post*.
 
 [![A saved note under Notes for later with its Post to forum button.](app/public/guide/steps/discuss/note-for-later.png)](app/public/guide/steps/discuss/note-for-later.png)

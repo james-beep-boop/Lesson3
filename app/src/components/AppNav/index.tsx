@@ -8,6 +8,7 @@ import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
 import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '../../lib/editingTour'
+import { countWaitingNotes } from '../../lib/feedbackNotes'
 import { MOST_EDITED_PATH } from '../../lib/mostEdited'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import { readyForClassroomManager } from '../../lib/classroomManager'
@@ -15,7 +16,7 @@ import GuideMenu from '../GuideMenu'
 import { STEP_PAGES } from '../GuideMenu/stepPages'
 import SchoolName from '../SchoolName'
 import { UserMenu } from '../UserMenu'
-import NavigationFreshness, { DiscussUnreadBadge } from './NavigationFreshness'
+import NavigationFreshness, { DiscussBadges, type NavState } from './NavigationFreshness'
 import type { User } from '../../payload-types'
 
 /**
@@ -25,7 +26,7 @@ import type { User } from '../../payload-types'
  *   Lessons · Discuss · [Manage] · Guide ▾ · {avatar dropdown}
  *
  * "Discuss" opens the forum, with a dot when something in a discussion you take part in is unread
- * (§16.1). While the forum is switched off it opens Most edited instead, which counts edits, not posts,
+ * (§16.1), and the number of your own notes for later still waiting (issue 1477). While the forum is switched off it opens Most edited instead, which counts edits, not posts,
  * and so stays (issue 1295). The switch is the render's one reading (`systemFlagsForRender`), the same
  * one the Discussions page gate uses.
  *
@@ -81,15 +82,15 @@ export async function AppNav({
       <a className="app-nav__link" href="/">
         Lessons
       </a>
-      <a className="app-nav__link" href={forum.enabled ? '/discuss' : MOST_EDITED_PATH}>
+      <a className="app-nav__link" href={forum.forumEnabled ? '/discuss' : MOST_EDITED_PATH}>
         Discuss
         {frontend ? (
           // `useSearchParams` needs a Suspense boundary.
-          <React.Suspense fallback={<DiscussUnreadBadge unread={forum.unread} />}>
-            <NavigationFreshness rendered={{ forumEnabled: forum.enabled, unread: forum.unread }} />
+          <React.Suspense fallback={<DiscussBadges {...forum} />}>
+            <NavigationFreshness rendered={forum} />
           </React.Suspense>
         ) : (
-          <DiscussUnreadBadge unread={forum.unread} />
+          <DiscussBadges {...forum} />
         )}
       </a>
       {canUseAdminPanel(user) && (
@@ -119,7 +120,7 @@ export async function AppNav({
             ? {
                 name: user.name,
                 header: {
-                  forumEnabled: forum.enabled,
+                  forumEnabled: forum.forumEnabled,
                   classroomManager: flags.classroomManager,
                   showManage: canUseAdminPanel(user),
                   typeLabel: summary.typeLabel,
@@ -172,14 +173,19 @@ async function countUnread(
   }
 }
 
-/** Is the forum on, and is anything unread for this user? Best-effort, like the message count: a failed
- *  unread query shows no dot rather than breaking navigation. */
+/** Is the forum on, is anything unread for this user, and how many of their notes are waiting?
+ *  Best-effort, like the message count: a failed query shows no dot or number rather than breaking
+ *  navigation. */
 async function forumState(
   payload: Awaited<ReturnType<typeof getPayload>>,
   user: User,
-): Promise<{ enabled: boolean; unread: boolean }> {
-  // `systemFlagsForRender` never throws (a failed read is "off"); only the unread query can.
+): Promise<NavState> {
+  // `systemFlagsForRender` never throws (a failed read is "off"); only the queries can.
   const { forumEnabled } = await systemFlagsForRender(payload)
-  if (!forumEnabled) return { enabled: false, unread: false }
-  return { enabled: true, unread: await hasUnread(payload, user.id).catch(() => false) }
+  if (!forumEnabled) return { forumEnabled, unread: false, waitingNotes: 0 }
+  const [unread, waitingNotes] = await Promise.all([
+    hasUnread(payload, user.id).catch(() => false),
+    countWaitingNotes(payload, user.id).catch(() => 0),
+  ])
+  return { forumEnabled, unread, waitingNotes }
 }
