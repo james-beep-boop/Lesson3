@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Update Content Manager from the ARES USB stick, without internet. Run it on the school server:
 #
-#   sudo bash /media/ares/NAME-OF-THE-STICK/tech-deploy-update.sh
+#   sudo bash /media/ares/*/tech-deploy-update.sh
 #
 # It stands beside the school setup program of the server image (ares-school-setup) and changes nothing
 # of it. Order at a new school: the setup program up to Lockdown, this script, the school's own backups
 # in the browser, then Lockdown. At a school that is already set up, run only this script.
 #
 # The stick holds the three files of one release (the .tar, .tar.sha256 and .tar.sig for this server's
-# processor), beside this script or in ARES/lesson3-updates.
+# processor) in ARES/lesson3-updates, where the update page in the browser looks too, or beside this
+# script. While an update runs, the server keeps its own copy of the files and of this script, so a
+# power cut can be finished without the stick: sudo bash /var/lib/lesson3-update/finish-update.sh
 #
 # ⚑ THE INSTALLED update.sh DOES THE UPDATE. It checks the ARES signature, makes the backup, keeps the
 # go-back copy, goes back by itself and carries on after a power cut. This script only finds the files,
@@ -54,6 +56,16 @@ complete() { [[ -f "$1" && -s "$1.sha256" && -s "$1.sig" ]]; }
 version_of() { [[ "${1##*/}" =~ ^lesson3-offline-update-($version_pattern)-$arch\.tar$ ]] && printf '%s' "${BASH_REMATCH[1]}"; }
 free_gb() { df -Pk "$1" 2>/dev/null | awk 'NR==2 {print int($4 / 1000000)}'; }
 answers() { curl -fsS --noproxy 127.0.0.1,localhost --max-time 10 -o /dev/null "${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}" 2>/dev/null; }
+# ⚑ AN UPDATER RUN BEFORE DOCKER IS UP TAKES THAT FOR A NEW VERSION THAT DOES NOT START, AND GOES BACK.
+# After a power cut the technician may be quicker than Docker, so wait for it (seen 2027-01-01).
+wait_for_docker() {
+  local tries
+  for ((tries = 60; tries > 0; tries--)); do
+    timeout 20 docker info >/dev/null 2>&1 && return 0
+    sleep 5
+  done
+  stop "The server is not ready yet." "Nothing was changed. Wait 10 minutes and run the same command again." "If you see this twice: $photo"
+}
 answers_within() {
   local tries
   for ((tries = $1 / 5; tries > 0; tries--)); do
@@ -72,7 +84,7 @@ update_files() {
     done
   done
 }
-# The file with checksum $1, on the server or on the stick.
+# The file with checksum $1: our copy on the server, the update page's copy, or the stick.
 file_with_checksum() {
   local file
   while IFS= read -r file; do
@@ -80,7 +92,7 @@ file_with_checksum() {
       printf '%s' "$file"
       return 0
     fi
-  done < <(update_files "$saved" "${stick[@]}")
+  done < <(update_files "$saved" "$state/incoming/verified" "${stick[@]}")
   return 1
 }
 # A finished update whose last notes a power cut left undone: the same command completes them.
@@ -94,7 +106,7 @@ update_to_finish() {
         printf '%s' "$file"
         return 0
       fi
-    done < <(update_files "$saved" "${stick[@]}")
+    done < <(update_files "$saved" "$state/incoming/verified" "${stick[@]}")
   done
   return 1
 }
@@ -117,6 +129,8 @@ school_name() {
     </dev/null 2>/dev/null | tr -d '\000-\037\177' | cut -c1-80
 }
 
+# The server's own copies go when the update is over, whatever its result.
+forget_copies() { rm -rf -- "$saved" "$finish_script"; }
 copy_to_server() {
   local from="$1" name="${1##*/}" suffix
   say "Copying the update to the server. Leave the stick in."
@@ -140,7 +154,6 @@ copy_to_server() {
     stop "The update could not be kept on the server." "Nothing was changed. $photo"
   fi
   rmdir "$saved/.copying"
-  sync -f "$saved"
   file="$saved/$name"
 }
 
@@ -154,6 +167,10 @@ run_updater() {
   before="$(status_text started)"
   # ⚑ A CLOSED WINDOW OR CTRL+C MUST NOT STOP AN UPDATE. The updater gets its own session, ignores both,
   # and keeps this script's lock (descriptor 9) until it has ended.
+  # For a power cut: this script as it is running now (bash keeps the text given to -c).
+  if ! printf '%s\n' "$BASH_EXECUTION_STRING" >"$finish_script" || ! sync -f "$finish_script"; then
+    say "(This server could not keep its own copy of this command. Keep the stick.)"
+  fi
   trap '' INT HUP QUIT
   HOME=/root setsid bash "$target/update.sh" --from "$file" "$target" </dev/null >>"$log" 2>&1 &
   pid=$!
@@ -193,14 +210,14 @@ finish() {
   case "$code" in
     0)
       if [[ "$(installed)" == "$wanted" ]] && answers_within 60; then
-        rm -rf -- "$saved"
+        forget_copies
         say_all "" "DONE. Content Manager is now $wanted." "You can take out the stick."
         next_steps
         exit 0
       fi
       stop "The update ended, but Content Manager does not answer." "Wait 5 minutes and run the same command again." "If you see this twice: $photo" ;;
     3)
-      rm -rf -- "$saved"
+      forget_copies
       say_all "" "$wanted DID NOT START. The server went back to $(installed). Nothing was lost." "Do not try again. $photo"
       exit 3 ;;
   esac
@@ -208,15 +225,15 @@ finish() {
     stop "THE UPDATE IS NOT FINISHED." "The server said: ${reason:-no reason given}" "" \
       "Run the same command again. It carries on where it stopped." "If you see this twice: $photo"
   fi
-  rm -rf -- "$saved"
+  forget_copies
   stop "The update did not start. Content Manager is still $(installed)." "The server said: ${reason:-no reason given}" "$photo"
 }
 
 main() {
   target="${1:-/srv/content-manager}"
-  local here state current best='' file_seen='' candidate kind sum answer name free
+  local here state current best='' candidate kind sum answer name free
   here="$(cd "$(dirname "$0")" && pwd)" || exit 1
-  stick=("$here" "$here/lesson3-updates" "$here/ARES/lesson3-updates")
+  stick=("$here" "$here/ARES/lesson3-updates")
   say_all "" "UPDATE CONTENT MANAGER"
 
   [[ "$(id -u)" == 0 ]] || stop "This command needs sudo in front of it." "Type:  sudo bash '$here/${0##*/}'"
@@ -233,6 +250,7 @@ main() {
 
   state="${LESSON3_UPDATE_STATE_DIR:-/var/lib/lesson3-update}"
   saved="$state/usb-script"
+  finish_script="$state/finish-update.sh"
   log="${LESSON3_TECH_UPDATE_LOG:-/var/log/tech-deploy-update.log}"
   # The browser updates use this folder too, as another account, so it is open to enter. Ours is not.
   if ! (umask 022 && mkdir -p "$state") || ! { : >>"$state/usb-script.lock"; } || ! { : >>"$log"; } || ! chmod 600 "$log"; then
@@ -256,36 +274,47 @@ main() {
         "If you do not have it: $photo"
     fi
     say_all "" "An update to $(version_of "$file") was not finished. It carries on now." "Keep the server switched on." ""
+    wait_for_docker
     run_updater
     finish
   fi
   if file="$(update_to_finish)"; then
     say_all "" "The update to $current was nearly finished. It carries on now." ""
+    wait_for_docker
     run_updater
     finish
   fi
 
+  # The newest version decides, also when it cannot be used: an older one is never taken instead.
   while IFS= read -r candidate; do
-    file_seen=yes
-    complete "$candidate" || continue
-    if [[ -z "$best" ]] || newer "$(version_of "$candidate")" "$(version_of "$best")"; then best="$candidate"; fi
-  done < <(update_files "${stick[@]}")
+    if [[ -z "$best" ]] || newer "$(version_of "$candidate")" "$(version_of "$best")" ||
+      { ! complete "$best" && complete "$candidate" && ! newer "$(version_of "$best")" "$(version_of "$candidate")"; }; then
+      best="$candidate"
+    fi
+  done < <(update_files "${stick[@]}" "$saved")
   if [[ -z "$best" ]]; then
-    [[ -z "$file_seen" ]] || stop "Two small files are missing from this stick." "Each update needs three files: one ending in .tar, one in .tar.sha256 and one in .tar.sig." "Nothing was changed."
-    stop "No update for this server was found on the stick." \
-      "Put these three files beside this script. Do not rename them:" \
+    for candidate in "$here/"lesson3-offline-update-*.tar "$here/ARES/lesson3-updates/"lesson3-offline-update-*.tar; do
+      [[ ! -e "$candidate" ]] || stop "The update on this stick is for another kind of server: ${candidate##*/}" \
+        "This server needs the file that ends in -$arch.tar. Nothing was changed."
+    done
+    stop "No update was found on the stick." "These three files must be in the folder ARES/lesson3-updates. Do not rename them:" \
       "  lesson3-offline-update-VERSION-$arch.tar" "  lesson3-offline-update-VERSION-$arch.tar.sha256" \
       "  lesson3-offline-update-VERSION-$arch.tar.sig" "Nothing was changed."
   fi
   local wanted
   wanted="$(version_of "$best")"
   if ! newer "$wanted" "$current"; then
-    rm -rf -- "$saved"
-    say_all "" "This server already has $current. The stick has $wanted. Nothing to do."
+    forget_copies
+    if [[ "$wanted" == "$current" ]]; then say_all "" "This server already has $current. Nothing to do."
+    else say_all "" "This server has $current. The stick has only $wanted, which is older. Nothing was changed." "If you expected a newer version, ask ARES for a new stick."; fi
     answers || say_all "" "But Content Manager does not answer. Restart the server and wait 5 minutes." "If it still does not open: $photo"
     next_steps
     exit 0
   fi
+
+  for name in .sha256 .sig; do
+    [[ -s "$best$name" ]] || stop "$wanted on this stick is not complete. This file is missing:" "  ${best##*/}$name" "Nothing was changed. Get a fresh copy of all three files from ARES."
+  done
 
   # The image gives each copy its own identity at its first start. Updating before that would mix them.
   local seal="${ARES_READY_MADE_DIR:-/etc/ares/ready-made}" first="${ARES_READY_MADE_STATE:-/var/lib/ares/ready-made}"
@@ -311,8 +340,10 @@ main() {
   read -r answer || answer=
   [[ "${answer^^}" == YES ]] || { say_all "" "Not started. Nothing was changed."; exit 1; }
   say ""
-  copy_to_server "$best"
-  say_all "The update is on the server now. You can take out the stick." "Updating. Do not switch the server off." ""
+  # A power cut can leave a complete copy on the server with the update not yet started.
+  if [[ "$best" == "$saved/"* ]]; then file="$best"; else copy_to_server "$best"; fi
+  say_all "The update is on the server now. You can take out the stick." "Updating. Do not switch the server off." "" \
+    "If the power fails: switch the server on, wait 10 minutes, and type" "  sudo bash $finish_script" ""
   run_updater
   finish
 }

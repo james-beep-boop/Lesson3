@@ -12,6 +12,7 @@ export ARES_READY_MADE_DIR="$tmp/seal" ARES_READY_MADE_STATE="$tmp/first"
 install="$tmp/install"
 stick="$tmp/media/ARES stick"
 saved="$tmp/state/usb-script"
+finish="$tmp/state/finish-update.sh"
 case "$(uname -m)" in
   x86_64) arch=amd64 other=arm64 ;;
   aarch64) arch=arm64 other=amd64 ;;
@@ -30,7 +31,17 @@ left="$(<"$off")"
 [[ -z "$left" ]] || if ((left > 1)); then echo "$((left - 1))" >"$off"; else rm "$off"; fi
 exit 1
 STUB
-stub docker <<<'printf "Example \033Secondary School\n"'
+# docker-off: with a number in it, Docker answers after that many tries; empty, never.
+stub docker <<'STUB'
+if [[ "$1" == info ]]; then
+  off="$TEST_ROOT/docker-off"
+  [[ -e "$off" ]] || exit 0
+  left="$(<"$off")"
+  [[ -z "$left" ]] || if ((left > 1)); then echo "$((left - 1))" >"$off"; else rm "$off"; fi
+  exit 1
+fi
+printf 'Example \033Secondary School\n'
+STUB
 stub df <<<'printf "x\nx 1 1 %s000000 1%% /\n" "$(cat "$TEST_ROOT/free-gb")"'
 stub nft <<<'[[ -e "$TEST_ROOT/lockdown-on" ]]'
 stub ares-school-setup <<<'exit 9'
@@ -38,7 +49,7 @@ stub ares-school-setup <<<'exit 9'
 # A new stand-in server and stick for each case.
 fresh() {
   rm -rf "$install" "${tmp:?}/media" "$tmp/state" "$tmp/seal" "$tmp/first" "$tmp/calls" "$tmp/app-off" "$tmp/not-root" \
-    "$tmp/lockdown-on" "$tmp/hold" "$tmp/update.log"
+    "$tmp/lockdown-on" "$tmp/hold" "$tmp/docker-off" "$tmp/update.log"
   mkdir -p "$install/scripts/lib" "$install/out/ops/update" "$stick"
   cp "$here/lib.sh" "$install/scripts/"
   cp "$here/lib/"*.sh "$install/scripts/lib/"
@@ -51,7 +62,7 @@ fresh() {
   cat >"$install/update.sh" <<'STUB'
 #!/usr/bin/env bash
 set -eu
-[[ "$1" == --from && "$HOME" == /root && -z "${ALLOW_UNSIGNED_UPDATE:-}${ALLOW_UNBACKED_UPDATE:-}" ]]
+[[ ! -e "$TEST_ROOT/docker-off" && "$1" == --from && "$HOME" == /root && -z "${ALLOW_UNSIGNED_UPDATE:-}${ALLOW_UNBACKED_UPDATE:-}" ]]
 file="$2" target="$3"
 printf '%s\n' "$file" >>"$TEST_ROOT/calls"
 [[ "$file" =~ (v[0-9.]+)-[a-z0-9]+\.tar$ ]]
@@ -81,14 +92,14 @@ case_name=''
 bad() { printf 'FAIL [%s] %s\n' "$case_name" "$1" >&2; cat "$tmp/out" >&2; exit 1; }
 run() { # expected status, typed answer
   local want="$1" got=0
-  printf '%s\n' "${2:-}" | bash "$stick/tech-deploy-update.sh" "$install" >"$tmp/out" 2>&1 || got=$?
+  printf '%s\n' "${2:-}" | bash "${script:-$stick/tech-deploy-update.sh}" "$install" >"$tmp/out" 2>&1 || got=$?
   [[ "$got" == "$want" ]] || bad "exit $got, expected $want"
 }
 shows() { grep -qF -- "$1" "$tmp/out" || bad "did not show: $1"; }
 hides() { ! grep -qF -- "$1" "$tmp/out" || bad "showed: $1"; }
 calls() { local n=0; [[ ! -e "$tmp/calls" ]] || n="$(wc -l <"$tmp/calls")"; ((n == $1)) || bad "$n updater calls, expected $1"; }
 version() { [[ "$(<"$install/VERSION")" == "$1" ]] || bad "VERSION is not $1"; }
-untouched() { calls 0; version v1.33; [[ ! -e "$saved" ]] || bad 'left a copy on the server'; }
+untouched() { calls 0; version v1.33; [[ ! -e "$saved" && ! -e "$finish" ]] || bad 'left a copy on the server'; }
 
 case_name='normal run'
 fresh; put v1.34; put v1.35 "$stick/ARES/lesson3-updates"; put v1.36 "$stick" "$other"
@@ -97,7 +108,7 @@ shows 'Example Secondary School'; shows 'Making a backup.'; shows 'DONE. Content
 shows "set up the school's backups"; shows 'After that, run  sudo ares-school-setup'
 calls 1; version v1.35
 grep -qx "$saved/lesson3-offline-update-v1.35-$arch.tar" "$tmp/calls" || bad 'did not run from the copy on the server'
-[[ ! -e "$saved" ]] || bad 'left the copy on the server'
+[[ ! -e "$saved" && ! -e "$finish" ]] || bad 'left a copy on the server'
 [[ "$(stat -c %a "$tmp/state") $(stat -c %a "$tmp/update.log")" == '755 600' ]] || bad 'wrong permissions'
 
 case_name='second run'
@@ -119,12 +130,17 @@ case_name='damaged file'
 fresh; put v1.34; printf 'x' >>"$stick/lesson3-offline-update-v1.34-$arch.tar"
 run 1 YES; shows 'incomplete or damaged'; untouched
 case_name='missing small file'
-fresh; put v1.34; rm "$stick"/*.sig; run 1 YES; shows 'Two small files'; untouched
+fresh; put v1.34; rm "$stick"/*.sig; run 1 YES; shows '.tar.sig'; untouched
 case_name='no file'
-fresh; put v1.34 "$stick" "$other"; run 1 YES; shows 'No update for this server'; untouched
+fresh; put v1.34 "$stick" "$other"; run 1 YES; shows 'another kind of server'; untouched
+rm "$stick"/*.tar*; run 1 YES; shows 'No update was found'; untouched
+case_name='newer version not complete'
+fresh; put v1.34; put v1.35 "$stick/ARES/lesson3-updates"; rm "$stick/ARES/lesson3-updates"/*.sha256
+run 1 YES; shows 'v1.35 on this stick is not complete'; untouched
+put v1.35; run 0 YES; version v1.35
 
 case_name='older file'
-fresh; put v1.32; run 0; shows 'Nothing to do'; untouched
+fresh; put v1.32; run 0; shows 'only v1.32, which is older'; untouched
 case_name='too old before school backups'
 fresh; printf 'v1.32\n' >"$install/VERSION"; put v1.33; run 1 YES; shows 'v1.34 or newer'; calls 0
 printf '{}\n' >"$install/out/ops/backup-setup.json"; run 0 YES; version v1.33
@@ -150,8 +166,21 @@ fresh; put v1.34; printf 'refused\n' >"$tmp/mode"; run 1 YES; shows 'The signatu
 
 case_name='power cut, then the stick is gone'
 fresh; put v1.34; printf 'cut\n' >"$tmp/mode"; run 1 YES; shows 'NOT FINISHED'; shows 'Docker stopped.'
-rm "$stick"/*.tar*; printf '3\n' >"$tmp/app-off"; printf 'good\n' >"$tmp/mode"
-run 0; shows 'carries on now'; shows 'DONE.'; version v1.34
+shows "sudo bash $finish"
+rm -r "${tmp:?}/media"; printf '3\n' | tee "$tmp/docker-off" >"$tmp/app-off"; printf 'good\n' >"$tmp/mode"
+script="$finish"
+run 0; shows 'carries on now'; shows 'DONE.'; version v1.34; [[ ! -e "$finish" ]] || bad 'left its copy'
+script=
+case_name='power cut, Docker stays off'
+fresh; put v1.34; printf 'cut\n' >"$tmp/mode"; run 1 YES; touch "$tmp/docker-off"
+run 1; shows 'not ready yet'; calls 1
+case_name='power cut before the updater began'
+fresh; mkdir -p "$saved"; put v1.34 "$saved"; cp "$stick/tech-deploy-update.sh" "$finish"; rm -r "${tmp:?}/media"
+script="$finish"; run 0 YES; version v1.34; script=
+case_name='power cut during an update from the page'
+fresh; put v1.34 "$tmp/state/incoming/verified"; mkdir "$install/.update-pending"
+printf 'file %s\n' "$(cut -d' ' -f1 "$tmp/state/incoming/verified/"*.sha256)" >"$install/.update-pending/update-file"
+run 0; shows 'carries on now'; version v1.34
 case_name='power cut, other files on the stick'
 fresh; put v1.35; mkdir "$install/.update-pending"; printf 'file %064d\n' 1 >"$install/.update-pending/update-file"
 run 1 YES; shows 'not on this stick'; untouched

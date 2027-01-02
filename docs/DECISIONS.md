@@ -11,15 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
-## 2027-01-01 (David) — Technicians update from USB with a separate script, before the school's backups
+## 2027-01-02 (David) — A school's first update runs from the technician's USB stick, with a separate script
 
-- **A separate script**, `scripts/school/tech-deploy-update.sh`, run from the technician's stick. The
-  setup program of the server image (`ares-school-setup`) is not changed and does not call it.
+- **The main way is one command** from the stick, `scripts/school/tech-deploy-update.sh`, while the
+  technician is at the server. The update page (Manage, Update Content Manager) stays the second way. One
+  stick serves both: the signed files are in `ARES/lesson3-updates`.
+- **The setup program of the server image** (`ares-school-setup`) is not changed and does not call it.
 - **Order at a new school:** the setup program up to Lockdown, this script, the school's own backups in
   the browser, then Lockdown. The server image already holds the ARES backup key, so the update makes
   its own backup. Until the school's backups are set up, the script refuses a release before v1.34,
   because those could not set backups up after an update had made the first one (#1447).
 - **It only wraps the installed `update.sh`**, which keeps every check, the backup and going back.
+- **Accepted:** the script itself runs as root before any signature is checked, so sticks should come
+  ready-made from ARES. The installed updater could take the file directly, without a script.
 
 ## 2027-01-01 — Dependency round: rclone 1.76.1, PostgreSQL image rebuild, lint tools
 
