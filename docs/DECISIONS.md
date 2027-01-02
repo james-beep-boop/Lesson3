@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2027-01-02 (David) — A new school updates first; a school with work makes a USB backup first
+
+A brand-new school has nothing to lose, so the technician updates Content Manager first and sets up
+the school's backups afterwards. The update still makes its own backup on the server's disk. A school
+where teachers already have work makes a USB backup before every update, because a disk backup is lost
+if the disk fails. The Guide, the technician guide and the USB update script say this.
+
 ## 2027-01-02 (David) — Wait for the school server to catch up before showing overdue backups
 
 Disk and online backups use a one-week age limit when `BACKUP_MAX_DATA_LOSS` is unset. This replaces

@@ -638,7 +638,9 @@ files that you saved above.
 
 ## Update Content Manager
 
-1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
+1. Ask teachers to save their work. Choose a quiet time. If teachers already have work on this
+   server, make a USB backup first, every time. At a brand-new school with no work in it yet, update
+   first, then set up backups.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
 3. Open **Manage → Update Content Manager** and choose **Open update**. You can also add
    `/update` to the end of the school's Content Manager address. Check the installed version and

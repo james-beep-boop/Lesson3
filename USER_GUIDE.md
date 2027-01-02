@@ -2126,14 +2126,16 @@ Nobody can use Content Manager for a few minutes while it updates, and the serve
 2. Connect your phone or computer to the school Wi-Fi. Open Content Manager and sign in.
 3. Open *Manage*, then *Update Content Manager*. Choose *Open update*.
 4. Read the lines at the top. They show the version the school has now, and whether there is a recent backup.
+5. If teachers already have work here, make a USB backup now, every time you update. Plug in the school's USB backup drive. Open *Manage*, then *Backups*, and choose *Back up to USB*.
 
 [![The top of the Update Content Manager page on a phone, with the installed version and Recent backup recorded.](app/public/guide/steps/update-server/ready.png)](app/public/guide/steps/update-server/ready.png)
 
-**When it worked:** The page says *Recent backup recorded*.
+**When it worked:** The backup finishes without an error, and the update page says *Recent backup recorded*. At a brand-new school it can say *Check that backups are up to date*. You can carry on.
 
 More detail:
 
-- If the page says *Check that backups are up to date*, open *Manage*, then *Backups*, and make a backup first. If backups are not set up yet, set them up there.
+- If backups are not set up yet and teachers already have work here, set them up first in *Manage*, then *Backups*.
+- At a brand-new school, with no work in it yet, update first. Then set up backups. The update makes its own backup on the server first.
 - If *Manage* has no *Update Content Manager*, this server cannot be updated from a browser. See the *Technician guide*.
 
 #### 3. Give the update to the server
