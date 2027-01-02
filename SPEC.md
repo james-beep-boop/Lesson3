@@ -2151,7 +2151,9 @@ or saved versions require the administrator to check the files again.
   lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
   attachment and file type. Supporting documents with ARES IDs follow the upload's rules (issue 1215):
   copies with the same document ID and type are the same material, and a copy with an ID wins over one
-  without. Older plans and presentations can use the normal upload's legacy
+  without. When plans in the selected ZIPs give the same document ID to different units or document
+  kinds, both files are refused. Copies of the same document across ZIPs can still use the same ID.
+  Older plans and presentations can use the normal upload's legacy
   matching. The review shows counts by source and date, names plans with no presentation, and lists
   each stored supporting document that will move to Recently deleted. It says why an older document was
   left out, and which ARES documents are of kinds that are not stored. The server folder import

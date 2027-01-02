@@ -92,8 +92,8 @@ const lessonsIn = (unit: Unit) =>
   )
 
 function unitTaxonomy(unit: Unit) {
-  return unit.files.flatMap(({ kind, plan, error }) =>
-    kind === 'lesson-plan' && plan && !error
+  return unit.files.flatMap(({ kind, plan, error, documentConflict }) =>
+    kind === 'lesson-plan' && plan && !error && !documentConflict
       ? [taxonomyKey({ subject: plan.subject.trim(), grade: plan.grade })]
       : [],
   )

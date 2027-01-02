@@ -8,6 +8,7 @@ import { relId } from '../lib/relId'
 import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
 import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
 import type { LessonBundleVersion } from '../payload-types'
+import { planDocumentConflicts } from './documentIdentity'
 import { IngestError } from './errors'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
 import { previewLessonRetirements } from './lessonRetirements'
@@ -62,24 +63,14 @@ export function checkNumberClaims(prepared: Prepared[], official?: OfficialPrevi
 /** Refuse both files in a batch with a shared ID, and any file whose ID belongs to another document. */
 export async function planDocumentIdClaims(req: IngestReq, prepared: Prepared[]) {
   const claims = prepared.flatMap((item) =>
-    Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({ item, kind, id })),
-  )
-  const seen = new Map<string, (typeof claims)[number]>()
-  const rejected = new Map<Prepared, string>()
-  const refuse = ({ item, kind, id }: (typeof claims)[number], other: Prepared) => {
-    if (rejected.has(item)) return
-    rejected.set(
+    Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({
       item,
-      `This file and “${other.label ?? other.name}” use the same document ID. Ask whoever made the files. ${TECHNICAL_DETAILS} META.documents.${kind} has ${id}.`,
-    )
-  }
-  for (const claim of claims) {
-    const first = seen.get(claim.id)
-    if (first) {
-      refuse(claim, first.item)
-      refuse(first, claim.item)
-    } else seen.set(claim.id, claim)
-  }
+      file: item.label ?? item.name,
+      kind,
+      id,
+    })),
+  )
+  const rejected = planDocumentConflicts(claims)
   const holders = await documentIdHolders(req, claims)
   for (const { item, kind, id } of claims) {
     if (rejected.has(item)) continue

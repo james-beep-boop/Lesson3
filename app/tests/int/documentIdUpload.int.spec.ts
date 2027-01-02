@@ -6,9 +6,12 @@
  * and the web upload with its Word download in `tests/http/aresUpload.http.spec.ts`.
  */
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import config from '../../src/payload.config.js'
 import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
@@ -24,6 +27,11 @@ import {
   renderVersionSectionsCached,
 } from '../../src/generator/htmlSectionsCache.js'
 import { checkPlanUpload, ingestItems, writePrepared } from '../../src/ingest/index.js'
+import { importLessons } from '../../src/ingest/importLessons'
+import { INSTALLED } from '../../src/ingest/schoolSetup/plan'
+import { reviewTeachingMaterials } from '../../src/ingest/schoolSetup/review'
+import { runSetupImport } from '../../src/ingest/schoolSetup/run'
+import { incomingSources } from '../../src/ingest/schoolSetup/sources'
 import { rawToBundle } from '../../src/ingest/toBundle.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { listDeletedItems } from '../../src/lib/deletedItems'
@@ -41,6 +49,7 @@ import {
   purgeMarked,
 } from '../helpers/fixtures.js'
 import { planCheckToken, writePlanFixture } from '../helpers/planIngest.js'
+import { setupZipFixture } from '../helpers/setupZip'
 
 const GRADE = 10
 const KINDS = ['docx', 'pdf'] as const
@@ -379,6 +388,89 @@ it('refuses both files with a shared ID and still imports the other file', async
   )
   expect(bundles).toMatchObject([{ file: '3', action: 'created' }])
 })
+
+it.each(['folder import', 'school setup'] as const)(
+  'the %s refuses both plans that claim an ID and imports an independent plan',
+  async (method) => {
+    const first = plan('1.3.0', { LessonSequence: documents.LessonSequence })
+    const second = plan(
+      '1.3.0',
+      { LessonSequence: documents.SummaryTable, SummaryTable: documents.LessonSequence },
+      `2${ids.slice(1)}`,
+    )
+    const free = plan('1.3.0', documentIdsFor(`3${ids.slice(1)}`), `3${ids.slice(1)}`)
+    const files = [
+      { path: 'first.json', data: first, kind: 'lesson-plan' },
+      { path: 'second.json', data: second, kind: 'lesson-plan' },
+      { path: 'unrelated.json', data: free, kind: 'lesson-plan' },
+    ]
+    const directory = await mkdtemp(join(tmpdir(), 'plan-document-conflicts-'))
+    try {
+      if (method === 'folder import') {
+        for (const { path, data } of files)
+          await writeFile(join(directory, path), JSON.stringify(data))
+        const lines: string[] = []
+        expect(
+          await importLessons(payload, directory, {
+            yes: true,
+            ask: async () => true,
+            print: (line) => lines.push(line),
+          }),
+        ).toBe(2)
+        expect(lines).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/first\.json: This file and “second\.json”/),
+            expect.stringMatching(/second\.json: This file and “first\.json”/),
+            expect.stringContaining('imported 1 file.'),
+          ]),
+        )
+      } else {
+        for (const [index, file] of files.entries())
+          await writeFile(
+            join(directory, file.path.replace('.json', '.zip')),
+            await setupZipFixture([file], `2026-12-0${index + 1}`),
+          )
+        vi.stubEnv('SCHOOL_INCOMING_DIR', directory)
+        const req = await adminRequest()
+        const available = await incomingSources()
+        const sources = available.map(({ id }) => id)
+        const selected = [INSTALLED, ...sources]
+        const review = await reviewTeachingMaterials(req, available, selected)
+        const plans = review.report.rows.filter(({ kind }) => kind === 'lesson-plan')
+        expect(plans).toMatchObject([
+          {
+            file: 'first.zip/first.json',
+            status: 'refused',
+            detail: expect.stringContaining('second.zip/second.json'),
+          },
+          {
+            file: 'second.zip/second.json',
+            status: 'refused',
+            detail: expect.stringContaining('first.zip/first.json'),
+          },
+          { file: 'unrelated.zip/unrelated.json', status: 'new' },
+        ])
+        expect(review.selectedRows).toEqual(new Set([plans[2].id]))
+        await runSetupImport(req, {
+          owner: req.user!.id,
+          sources,
+          selected,
+          review: review.report.checkToken,
+        })
+      }
+      const { docs } = await payload.find({
+        collection: 'lesson-plans',
+        where: { aresUnitId: { in: files.map(({ data }) => data.META.unitId!) } },
+        depth: 0,
+      })
+      expect(docs.map(({ aresUnitId }) => aresUnitId)).toEqual([free.META.unitId])
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(directory, { recursive: true, force: true })
+    }
+  },
+  60_000,
+)
 
 it('keeps the same IDs through new versions and Replace and recognises an unchanged upload', async () => {
   const first = plan('1.3.0')
