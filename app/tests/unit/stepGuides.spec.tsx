@@ -91,7 +91,7 @@ describe('the USER_GUIDE.md sections', () => {
     const part = first.parts[0]
     for (const parts of [
       [{ ...part, worked: 'Something else.' }],
-      [{ ...part, picture: { ...part.picture, file: 'other.png' } }],
+      [{ ...part, picture: { ...part.picture!, file: 'other.png' } }],
     ]) {
       const changed = { ...editLessonPlan, steps: [{ ...first, parts }, ...rest] }
       expect(withStepGuides(userGuide, [changed])).not.toBe(userGuide)

@@ -19,7 +19,8 @@ interface StepPart {
   title?: string
   /** One action per line. It must work without the picture, whose circles carry these line numbers. */
   do: string[]
-  picture: { file: string; alt: string }
+  /** Left out only when the step happens outside the app, or its pages are shown elsewhere. */
+  picture?: { file: string; alt: string }
   /** What the teacher sees when it worked. */
   worked: string
 }
@@ -50,4 +51,4 @@ export const stepGuidePath = ({ slug }: StepGuide) => `/guide/${slug}`
 export const pictureSrc = ({ slug }: StepGuide, file: string) => `/guide/steps/${slug}/${file}`
 
 export const pictureFiles = ({ steps }: StepGuide) =>
-  steps.flatMap(({ parts }) => parts.map(({ picture }) => picture.file))
+  steps.flatMap(({ parts }) => parts.flatMap(({ picture }) => picture?.file ?? []))

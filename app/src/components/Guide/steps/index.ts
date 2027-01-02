@@ -4,6 +4,7 @@ import { discuss } from './discuss'
 import { addTeachers } from './addTeachers'
 import { manageColleagues } from './manageColleagues'
 import { manageServer } from './manageServer'
+import { updateContentManager } from './updateContentManager'
 import { classroomNavigator } from './classroomNavigator'
 import type { StepGuide } from './stepGuide'
 
@@ -15,5 +16,6 @@ export const STEP_GUIDES: StepGuide[] = [
   addTeachers,
   manageColleagues,
   manageServer,
+  updateContentManager,
   classroomNavigator,
 ]
