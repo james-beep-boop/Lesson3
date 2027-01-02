@@ -640,7 +640,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    If Chrome says that a file from Content Manager is insecure, press{' '}
+                    If Chrome says that a file from {PRODUCT_NAME} is insecure, press{' '}
                     <strong>Keep</strong>. This is normal on the school server, for any file you
                     download from it. On other websites, be careful with this warning.
                   </p>
