@@ -618,13 +618,14 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'Full recovery reads “Not yet tested” until rebuilding the installation',
   },
   {
-    what: 'the school agrees the limits; unset means "Not agreed", and a week means a week of lost work',
-    claim: 'A limit of one week means accepting the loss of up to a week’s work.',
+    what: 'the default limits for disk, online and USB copies',
+    claim:
+      'The limit is one week for disk and online copies and 30 days for USB, unless the technician changes it.',
   },
   {
     // Operator decision 2026-10-27: the drive normally stays plugged in, so the nightly backup reaches it.
     what: 'the overdue-USB action line',
-    claim: 'Plug the drive back in so the next backup can use it',
+    claim: 'If the USB copy is overdue, plug the drive back in so the next backup can use it.',
   },
   {
     // 2026-10-27: a missing default disk folder is skipped, not a failure (the Rock's deploy).
@@ -801,8 +802,14 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
       'It checks the backup in a separate database first, stops the application itself, and keeps the previous database until you discard it, so the restore can be undone until then. Work saved after the restore is lost if you undo it.',
   },
   {
-    what: 'the agreed limits are named, and their settings live in .env',
-    claim: 'agreed limits are BACKUP_MAX_DATA_LOSS and RECOVERY_TARGET_TIME',
+    what: 'the disk and online backup age limit defaults to one week',
+    claim:
+      'BACKUP_MAX_DATA_LOSS sets the age limit for disk and online backups. It uses one week unless the school sets a limit.',
+  },
+  {
+    what: 'the recovery time has no default',
+    claim:
+      'RECOVERY_TARGET_TIME is how soon the school should be working again. It shows "Not agreed" until set.',
   },
   {
     what: 'the limit settings take a number and a unit, such as 1d',

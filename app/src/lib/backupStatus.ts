@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import { open } from 'fs/promises'
+import { uptime } from 'node:os'
 import { join } from 'path'
 
 import { decodeCachedJson } from '../generator/cacheCodecs'
@@ -395,9 +396,11 @@ export interface BackupInputs {
   journal: RestoreJournal | null
   settings: BackupSettings
   now: Date
+  hostUptimeSeconds?: number
 }
 
 const DAY_MS = 86_400_000
+const STARTUP_GRACE_SECONDS = 2 * 60 * 60
 
 /** How long ago an instant was, as a bare duration ("3 days"), independent of anyone's time zone. */
 function age(iso: string, now: Date): string {
@@ -493,7 +496,11 @@ const shortKey = (key: string): string =>
   key.length > 20 ? `${key.slice(0, 10)}…${key.slice(-6)}` : key
 
 export function deriveBackupStatus(input: BackupInputs): BackupStatus {
-  const { records, legacy, journal, settings, now } = input
+  const { records, legacy, journal, settings, now, hostUptimeSeconds } = input
+  const justStarted =
+    hostUptimeSeconds !== undefined &&
+    hostUptimeSeconds >= 0 &&
+    hostUptimeSeconds < STARTUP_GRACE_SECONDS
   const removable =
     settings.destinationKind === 'usb' ||
     (settings.destinationKind !== 'disk' && isRemovableDestination(settings.destination))
@@ -506,7 +513,16 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
 
   // ── Backup up to date: judged by coversUntil, never by upload time (A2). ──
   const newest = newestRoutine(routine)
-  const limit = parseAgreement(settings.maxDataLoss)
+  const usb = settings.destinationKind === 'usb'
+  const configuredLimit = parseAgreement(usb ? settings.usbMaxAge : settings.maxDataLoss)
+  const limit =
+    configuredLimit.kind === 'unset'
+      ? {
+          kind: 'set' as const,
+          ms: usb ? 30 * DAY_MS : 7 * DAY_MS,
+          words: usb ? '30 days' : '1 week',
+        }
+      : configuredLimit
   const freshness = (state: StatementState, value: Text, detail?: Text): BackupStatement => ({
     key: 'freshness',
     label: 'Backup up to date',
@@ -561,9 +577,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       `${capitalised(KIND_WORDS[newest.stream])} · covers work up to `,
       { at: newest.at },
     ]
-    if (limit.kind === 'unset') {
-      statements.push(freshness('attention', ['Backup limit not agreed'], covered))
-    } else if (limit.kind === 'invalid') {
+    if (limit.kind === 'invalid') {
       statements.push(
         freshness(
           'attention',
@@ -575,25 +589,30 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
         ),
       )
     } else if (now.getTime() - new Date(newest.at).getTime() > limit.ms) {
+      const copy = `the newest ${KIND_WORDS[newest.stream]} is ${age(newest.at, now)} old.`
       statements.push(
-        freshness(
-          'attention',
-          settings.destinationKind === 'usb'
-            ? [
-                `Overdue — the newest ${KIND_WORDS[newest.stream]} is ${age(newest.at, now)} old. Plug in the backup drive.`,
-              ]
-            : [
-                `Backup overdue — the newest ${KIND_WORDS[newest.stream]} holds work up to ${ago(newest.at, now)} (agreed: ${limit.words})`,
+        justStarted
+          ? freshness('unknown', [
+              'The server has just been switched on. The next backup will run soon. Newest backup: ',
+              { at: newest.at },
+              '.',
+            ])
+          : freshness(
+              'attention',
+              [
+                `Overdue — ${copy} ${usb ? 'Plug in the backup drive.' : 'Ask your technician to check.'}`,
               ],
-          covered,
-        ),
+              covered,
+            ),
       )
     } else {
       statements.push(
         freshness('ok', covered, [
-          settings.destinationKind === 'usb'
+          usb
             ? `USB reminder limit: ${limit.words}.`
-            : `Agreed limit: no more than ${limit.words} of work lost.`,
+            : configuredLimit.kind === 'unset'
+              ? `Default backup limit: ${limit.words}.`
+              : `Agreed limit: no more than ${limit.words} of work lost.`,
         ]),
       )
     }
@@ -616,15 +635,11 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
     statements.push(routineStatement('unknown', ['Unknown — history incomplete']))
   } else if (now.getTime() - new Date(since).getTime() < 7 * DAY_MS) {
     statements.push(
-      routineStatement(
-        'unknown',
-        ['Unknown — history incomplete'],
-        [
-          'Records began ',
-          { at: since },
-          '; a full week is needed to say how many days had a backup.',
-        ],
-      ),
+      routineStatement('unknown', [
+        'Started ',
+        { at: since, dayOnly: true },
+        '. The first week is not finished yet.',
+      ]),
     )
   } else {
     const history = routine.flatMap((r) => r.history).map((iso) => new Date(iso).getTime())
@@ -643,7 +658,9 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
     )
     statements.push(
       days === 0
-        ? routineStatement('attention', ['No recent routine backup recorded'])
+        ? justStarted
+          ? routineStatement('unknown', ['Waiting for the next backup'])
+          : routineStatement('attention', ['No recent routine backup recorded'])
         : routineStatement('ok', [
             `Recorded on ${days} of the last 7 days · ${joinWords(kinds)} backups`,
           ]),
@@ -1326,6 +1343,7 @@ function deriveDestinationBackupStatus(
   settings: BackupSettings,
   journal: RestoreJournal | null,
   now: Date,
+  hostUptimeSeconds: number | undefined,
 ): BackupStatus {
   const common = deriveBackupStatus({ records: [], legacy: null, journal, settings, now })
   const statements = common.statements.filter((s) => s.key === 'restore')
@@ -1364,7 +1382,6 @@ function deriveDestinationBackupStatus(
       ...settings,
       destinationKind: kind,
       destination: kind === 'disk' ? settings.diskDir : settings.destination,
-      maxDataLoss: kind === 'usb' ? settings.usbMaxAge : settings.maxDataLoss,
     }
     const result = deriveBackupStatus({
       records,
@@ -1372,6 +1389,7 @@ function deriveDestinationBackupStatus(
       journal: null,
       settings: destinationSettings,
       now,
+      hostUptimeSeconds,
     })
     if (result.recentRoutineSuccessAt) recentSuccesses.push(result.recentRoutineSuccessAt)
     for (const statement of result.statements.filter((s) => PER_DESTINATION.has(s.key))) {
@@ -1404,6 +1422,15 @@ function deriveDestinationBackupStatus(
   }
 }
 
+function readHostUptime(): number | undefined {
+  // The Linux app container shares the host's boot clock. Process uptime resets on an app restart.
+  try {
+    return uptime()
+  } catch {
+    return undefined
+  }
+}
+
 export async function collectBackupStatus(now = new Date()): Promise<BackupStatus> {
   const settings = backupSettingsFromEnv()
   const evidence = await collectBackupEvidence(settings)
@@ -1415,5 +1442,11 @@ export async function collectBackupStatus(now = new Date()): Promise<BackupStatu
       settings.schoolKeyDamaged = expected === null || expected !== check.observedSha256
     }
   }
-  return deriveDestinationBackupStatus(evidence.grouped, settings, evidence.journal, now)
+  return deriveDestinationBackupStatus(
+    evidence.grouped,
+    settings,
+    evidence.journal,
+    now,
+    readHostUptime(),
+  )
 }

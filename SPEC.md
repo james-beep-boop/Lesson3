@@ -3040,13 +3040,17 @@ dates and charts come later.
     exists. The app reads only that one directory layout, including relocated version-1 evidence;
     malformed records cannot revive archived successes. The page
     states separate facts, each up to date / attention / unknown, with **no overall "Protected"**:
-    freshness judged separately by `coversUntil`: disk (and cloud) against the school's
-    `BACKUP_MAX_DATA_LOSS`, USB against `BACKUP_USB_MAX_AGE` (default 30 days). A fresh disk must never
-    hide an overdue USB; overdue USB says to plug in the drive. Other facts include routine backups over
-    the last 7 days, the last attempt, the agreed `RECOVERY_TARGET_TIME`, who recovers
+    freshness judged separately by `coversUntil`: disk and cloud use `BACKUP_MAX_DATA_LOSS`
+    (default one week). USB uses `BACKUP_USB_MAX_AGE` (default 30 days). A fresh disk must never
+    hide an overdue USB. During the first two hours of host uptime, a copy past its limit is grey
+    and shows its date while waiting for the next backup. After two hours, or if uptime is unknown,
+    it is overdue. Overdue USB says to plug in the drive. A failed last attempt is reported immediately.
+    The routine line shows when records began during the first week. After the first week, if it has
+    no backup in the last seven days, it waits for the next backup during the same startup period.
+    Other facts include the last attempt, the agreed `RECOVERY_TARGET_TIME`, who recovers
     (`BACKUP_RECOVERY_CONTACT`), where the key is kept (`BACKUP_KEY_HELD_BY`), an open restore, and
-    **"Full recovery: Not yet tested"** until Phase B's acceptance test passes. Unset agreements read
-    "Not agreed"; Lesson3 picks no defaults. A missing or malformed record is never evidence that no
+    **"Full recovery: Not yet tested"** until Phase B's acceptance test passes. `RECOVERY_TARGET_TIME`
+    has no default and reads "Not agreed" when unset. A missing or malformed record is never evidence that no
     backup exists. Facts are **read-only**: recorded operational state is allowed, but never
     operator-authored on this screen.
   - **Browser backup jobs (2026-12-13, #828).** A Site Administrator can run jobs in
@@ -3065,7 +3069,10 @@ dates and charts come later.
     this school**, run `scripts/setup-school-backups.sh` through the same socket with three more
     fixed jobs: `usb-list`, `setup <drive id|none|resume>` and `set-time <HH:MM>`, plus
     `setup-start`, which reports where setup is and suggests a four-word password when a new key is
-    needed. `usb-list` offers only drives Ubuntu mounted under `/media/<login>` that are on a USB
+    needed. In Manage, the setup, backup and backup picker buttons share a row that can wrap.
+    Opening setup closes the picker and hides the other two buttons until setup stops, finishes or
+    is cancelled. Jobs and open restores remain visible. A step that needs a reply can be cancelled
+    locally, clearing passwords. `usb-list` offers only drives Ubuntu mounted under `/media/<login>` that are on a USB
     disk and not on the root filesystem; setup turns a listed id back into a folder itself and never
     takes a path from the app, mounts or formats anything. The page shows the suggestion once and
     the technician types it back; the host compares both before anything is read or written. The

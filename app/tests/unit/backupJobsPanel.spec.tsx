@@ -33,6 +33,52 @@ const marked = 'lesson3-20261227T030000Z-without-notes.dump.age'
 const unmarked = 'lesson3-20261226T030000Z.dump.age'
 const json = (body: object) => ({ ok: true, json: async () => body })
 
+it('closes the backup picker and password form during setup while keeping an open restore visible', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/recent')) {
+        return json({
+          jobs: [],
+          restore: { journal: { id: 'open-restore', state: 'provisional', canUndo: true } },
+        })
+      }
+      const { job } = JSON.parse(String(init?.body))
+      if (job === 'setup-start') {
+        return json({ result: 'setup-ready', setup: { state: 'resume', chosen: null } })
+      }
+      return json({
+        result: 'listed',
+        backups: [
+          {
+            id: `disk/daily/${unmarked}`,
+            place: 'disk',
+            at: '2026-12-26T03:00:00Z',
+            bytes: 100,
+            stream: 'daily',
+          },
+        ],
+      })
+    }),
+  )
+  render(<BackupJobsPanel usb={false} setup={{ school: 'Test School', installation: null }} />)
+  await screen.findByRole('button', { name: 'Undo restore' })
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a backup' }))
+  await screen.findByRole('combobox', { name: 'Backup' })
+  fireEvent.click(screen.getByRole('button', { name: 'Check a backup' }))
+  fireEvent.change(screen.getByLabelText('Backup password', { exact: true }), {
+    target: { value: 'password from a backup check' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Set up backups' }))
+  await screen.findByRole('button', { name: 'Carry on' })
+  expect(screen.queryByRole('combobox', { name: 'Backup' })).toBeNull()
+  expect(screen.queryByLabelText('Backup password', { exact: true })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Undo restore' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('combobox', { name: 'Backup' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Choose a backup' })).toBeTruthy()
+})
+
 it('tells the technician to plug in the backup drive when the list is empty', async () => {
   vi.stubGlobal(
     'fetch',

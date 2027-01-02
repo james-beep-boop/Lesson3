@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { panelRegion } from '../helpers/manageUi'
 import { setOnlineSchool, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
@@ -21,6 +21,12 @@ test.afterAll(async () => {
 
 const noSideScroll = async (page: Page, width: number) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+
+async function sameRow(...buttons: Locator[]) {
+  const boxes = await Promise.all(buttons.map((button) => button.boundingBox()))
+  expect(boxes.every((box) => box !== null)).toBe(true)
+  expect(new Set(boxes.map((box) => box?.y)).size).toBe(1)
+}
 
 test('off-site backup is offered only to Online schools at 360px', async ({ page }) => {
   const previous = await setOnlineSchool(fx.payload, false)
@@ -73,8 +79,15 @@ async function clearPendingSheet(page: Page) {
 async function openSetup(page: Page, state: 'new' | 'sheet' = 'new') {
   await page.goto(`${BASE}/manage?open=system,system.backups`)
   const panel = await panelRegion(page, 'Backups')
+  const setup = panel.getByRole('button', { name: 'Set up backups' })
+  const backUp = panel.getByRole('button', { name: /Back up now|Back up to USB/ })
+  const choose = panel.getByRole('button', { name: 'Choose a backup' })
+  await expect(choose).toBeVisible()
+  if (page.viewportSize()?.width === 1280) await sameRow(setup, backUp, choose)
   const started = waitForJobResponse(page, 'setup-start')
-  await panel.getByRole('button', { name: 'Set up backups' }).click()
+  await setup.click()
+  await expect(backUp).toHaveCount(0)
+  await expect(choose).toHaveCount(0)
   const response = await started
   expect(response.status()).toBe(200)
   expect((await response.json()).setup?.state).toBe(state)
@@ -116,6 +129,11 @@ for (const width of [360, 1280]) {
     const usb = panel.getByRole('radio', { name: /USB drive SCHOOL BACKUP · 31\.5 GB free/ })
     await expect(usb).toBeChecked()
     await expect(panel.getByRole('radio', { name: 'No USB drive yet: disk only' })).toBeVisible()
+    await sameRow(
+      panel.getByRole('button', { name: 'Continue', exact: true }),
+      panel.getByRole('button', { name: 'Look again' }),
+      panel.getByRole('button', { name: 'Cancel', exact: true }),
+    )
     await noSideScroll(page, width)
     await panel.getByRole('button', { name: 'Continue' }).click()
 
@@ -184,6 +202,7 @@ for (const width of [360, 1280]) {
     await closeSheet(page)
 
     await expect(panel.getByText('Backups are set up.', { exact: true })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Choose a backup' })).toBeVisible()
     const time = panel.getByLabel('Backup time')
     await expect(time).toHaveValue('02:00')
     await time.fill('06:30')

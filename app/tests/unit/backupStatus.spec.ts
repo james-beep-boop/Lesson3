@@ -12,6 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupInputs, BackupStatement, StreamRecord } from '@/lib/backupStatus'
 
 const fileMock = vi.hoisted(() => ({ open: vi.fn() }))
+const hostUptime = vi.hoisted(() => vi.fn<() => number>(() => 7200))
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:os')>()),
+  uptime: hostUptime,
+}))
 vi.mock('fs/promises', async () => {
   const actual = await vi.importActual<typeof import('fs/promises')>('fs/promises')
   return { ...actual, open: fileMock.open }
@@ -174,31 +179,77 @@ describe('Backup up to date', () => {
     ).toEqual(['No recent routine backup recorded'])
   })
 
-  it('says the limit is not agreed when it is unset, and still says what the backup holds', () => {
-    const s = statement({ records: [daily(hoursAgo(10))] }, 'freshness')
-    expect(s.state).toBe('attention')
-    expect(s.value).toEqual(['Backup limit not agreed'])
-    expect(s.detail).toEqual(['Daily backup · covers work up to ', { at: hoursAgo(10) }])
-  })
+  describe.each([
+    {
+      kind: 'disk',
+      defaultDays: 7,
+      detail: 'Default backup limit: 1 week.',
+      next: 'Ask your technician to check.',
+    },
+    {
+      kind: 'usb',
+      defaultDays: 30,
+      detail: 'USB reminder limit: 30 days.',
+      next: 'Plug in the backup drive.',
+    },
+  ] as const)('$kind backup age', ({ kind, defaultDays, detail, next }) => {
+    const freshness = (days: number, hostUptimeSeconds?: number, raw?: string) =>
+      statement(
+        {
+          records: [daily(daysAgo(days))],
+          settings: {
+            destinationKind: kind,
+            ...(kind === 'usb' ? { usbMaxAge: raw } : { maxDataLoss: raw }),
+          },
+          hostUptimeSeconds,
+        },
+        'freshness',
+      )
 
-  it('is up to date inside the agreed limit', () => {
-    const s = statement(
-      { records: [daily(hoursAgo(10))], settings: { maxDataLoss: '1d' } },
-      'freshness',
-    )
-    expect(s.state).toBe('ok')
-    expect(flat(s)).toContain('Agreed limit: no more than 1 day of work lost.')
-  })
+    it('uses the default limit when unset or blank', () => {
+      for (const raw of [undefined, ' ']) {
+        const s = freshness(defaultDays, 7140, raw)
+        expect(s.state).toBe('ok')
+        expect(flat(s)).toContain(detail)
+        expect(freshness(defaultDays + 1, 7200, raw).state).toBe('attention')
+      }
+    })
 
-  it('is overdue past it, and says by how much', () => {
-    const s = statement(
-      { records: [daily(daysAgo(9))], settings: { maxDataLoss: '1d' } },
-      'freshness',
-    )
-    expect(s.state).toBe('attention')
-    expect(s.value).toEqual([
-      'Backup overdue — the newest daily backup holds work up to 9 days ago (agreed: 1 day)',
-    ])
+    it('uses the configured limit when set', () => {
+      const s = freshness(1, 7200, '1d')
+      expect(s.state).toBe('ok')
+      expect(flat(s)).toContain(
+        kind === 'usb'
+          ? 'USB reminder limit: 1 day.'
+          : 'Agreed limit: no more than 1 day of work lost.',
+      )
+      expect(freshness(2, 7200, '1d').state).toBe('attention')
+    })
+
+    it('keeps an unreadable limit visible soon after startup', () => {
+      expect(freshness(37, 7140, 'a week')).toMatchObject({
+        state: 'attention',
+        value: ['Backup limit not understood'],
+      })
+    })
+
+    it('shows the newest backup and waits at 1 hour 59 minutes', () => {
+      expect(freshness(37, 7140)).toMatchObject({
+        state: 'unknown',
+        value: [
+          'The server has just been switched on. The next backup will run soon. Newest backup: ',
+          { at: daysAgo(37) },
+          '.',
+        ],
+      })
+    })
+
+    it.each([7200, undefined, NaN, -1])('shows overdue when uptime is %s', (seconds) => {
+      expect(freshness(37, seconds)).toMatchObject({
+        state: 'attention',
+        value: [`Overdue — the newest daily backup is 37 days old. ${next}`],
+      })
+    })
   })
 
   it('judges freshness by coversUntil, not by when the upload finished', () => {
@@ -208,7 +259,7 @@ describe('Backup up to date', () => {
       'freshness',
     )
     expect(s.state).toBe('attention')
-    expect(flat(s)).toContain('10 days ago (agreed: 1 week)')
+    expect(flat(s)).toContain('the newest daily backup is 10 days old')
   })
 
   it('takes the newest of the routine streams', () => {
@@ -236,11 +287,14 @@ describe('Routine backups', () => {
   const dailyHistory = (days: number[], since = daysAgo(30)) =>
     record('daily', { recordingSince: since, history: days.map((d) => hoursAgo(d * 24 + 2)) })
 
-  it('says history is incomplete until a full week has been recorded', () => {
+  it('shows when records started until a full week has been recorded', () => {
     const s = statement({ records: [dailyHistory([0, 1, 2], daysAgo(3))] }, 'routine')
     expect(s.state).toBe('unknown')
-    expect(s.value).toEqual(['Unknown — history incomplete'])
-    expect(s.detail?.[1]).toEqual({ at: daysAgo(3) })
+    expect(s.value).toEqual([
+      'Started ',
+      { at: daysAgo(3), dayOnly: true },
+      '. The first week is not finished yet.',
+    ])
   })
 
   it('counts the days that actually had one', () => {
@@ -260,13 +314,43 @@ describe('Routine backups', () => {
     ])
   })
 
-  it('needs attention when none happened in the week', () => {
-    const s = statement({ records: [dailyHistory([10, 11])] }, 'routine')
-    expect(s).toMatchObject({ state: 'attention', value: ['No recent routine backup recorded'] })
+  it.each(['disk', 'usb'] as const)('waits two hours for the next %s routine backup', (kind) => {
+    const input = { records: [dailyHistory([10, 11])], settings: { destinationKind: kind } }
+    expect(statement({ ...input, hostUptimeSeconds: 7140 }, 'routine')).toMatchObject({
+      state: 'unknown',
+      value: ['Waiting for the next backup'],
+    })
+    expect(statement({ ...input, hostUptimeSeconds: 7200 }, 'routine')).toMatchObject({
+      state: 'attention',
+      value: ['No recent routine backup recorded'],
+    })
   })
 })
 
 describe('Last attempt', () => {
+  it('shows a failed attempt right away, even while an old backup has startup grace', () => {
+    const input = {
+      records: [
+        record('daily', {
+          lastSuccess: success(daysAgo(37)),
+          lastAttempt: {
+            outcome: 'failure',
+            seq: 2,
+            at: hoursAgo(1),
+            stage: 'upload',
+            reason: 'Write failed',
+          },
+        }),
+      ],
+      hostUptimeSeconds: 7140,
+    } satisfies Partial<BackupInputs>
+    expect(statement(input, 'freshness').state).toBe('unknown')
+    expect(statement(input, 'lastAttempt')).toMatchObject({
+      state: 'failed',
+      value: ['Failed ', { at: hoursAgo(1) }, expect.any(String)],
+    })
+  })
+
   it('reports success when the newest event is a success', () => {
     const s = statement(
       {
@@ -786,7 +870,27 @@ describe('reading the records', () => {
         history: [hoursAgo(1)],
       }),
     })
-    expect((await keyed())['remote:freshness'].value).toEqual(['Backup limit not agreed'])
+    expect((await keyed())['remote:freshness'].value).toEqual([
+      'Up to date — ',
+      'Daily backup · covers work up to ',
+      { at: hoursAgo(1) },
+    ])
+  })
+
+  it('passes host uptime to the status for each destination and shows overdue if the read fails', async () => {
+    vi.stubEnv('BACKUP_RCLONE_REMOTE', '/mnt/usb')
+    const daily = record('daily', { lastSuccess: success(daysAgo(37)) })
+    serve({ [`${dir}/backup/disk/daily.json`]: daily, [`${dir}/backup/usb/daily.json`]: daily })
+    hostUptime.mockReturnValueOnce(7140)
+    const waiting = await keyed()
+    expect(waiting['disk:freshness'].state).toBe('unknown')
+    expect(waiting['usb:freshness'].state).toBe('unknown')
+    hostUptime.mockImplementationOnce(() => {
+      throw new Error('Cannot read uptime')
+    })
+    const overdue = await keyed()
+    expect(overdue['disk:freshness'].state).toBe('attention')
+    expect(overdue['usb:freshness'].state).toBe('attention')
   })
   it('keeps new destination evidence separate and defaults USB freshness to 30 days', async () => {
     vi.stubEnv('BACKUP_MAX_DATA_LOSS', '1d')
@@ -1274,7 +1378,7 @@ describe('the getting-started backup fact', () => {
     ).toBe(hoursAgo(3))
   })
 
-  it('requires an agreed limit and a recent routine success that holds recent work', () => {
+  it('requires a routine success that holds work within the applicable limit', () => {
     const records = [
       record('daily', { lastSuccess: success(hoursAgo(25), hoursAgo(1)) }),
       record('weekly', { lastSuccess: success(hoursAgo(25)) }),
@@ -1285,6 +1389,6 @@ describe('the getting-started backup fact', () => {
     expect(
       derive({ records: [record('daily', { lastSuccess: success(hoursAgo(1)) })] })
         .recentRoutineSuccessAt,
-    ).toBeNull()
+    ).toBe(hoursAgo(1))
   })
 })
