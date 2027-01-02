@@ -106,7 +106,7 @@ go_back_psql() {
 # Fills folder $1 with database.dump and supporting-files.tar, the archive layout restore-db.sh reads.
 # ⚑ Every step returns its own failure: this runs inside `if`, where bash ignores set -e.
 go_back_fill() {
-  local work="$1" size have tables query found folder legacy bad
+  local work="$1" size have tables query names found folder legacy bad
   size="$(go_back_psql "SELECT pg_database_size('lesson3');")" || return 1
   have="$(free_kb "$work")" || return 1
   [[ "$size" =~ ^[0-9]+$ && "$have" =~ ^[0-9]+$ ]] || return 1
@@ -119,6 +119,9 @@ go_back_fill() {
   "${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres \
     pg_dump -U "$GO_BACK_DB_USER" -d lesson3 -Fc </dev/null >"$work/database.dump" || return 1
   [[ -s "$work/database.dump" ]] || return 1
+  # Read to its end: a custom-format dump cut short still lists its contents without an error.
+  "${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres \
+    pg_restore -f /dev/null <"$work/database.dump" || return 1
   # The names restore-db.sh checks against the archive: supporting_files, plus recently_deleted_files
   # where the schema has it. The app is stopped, so nothing changes between the dump and this list.
   tables="$(go_back_psql "SELECT (to_regclass('public.supporting_files') IS NOT NULL)::text || ' ' ||
@@ -130,7 +133,11 @@ go_back_fill() {
     *) return 1 ;;
   esac
   : >"$work/names" || return 1
-  if [[ -n "$query" ]]; then go_back_psql "$query" >"$work/names" || return 1; fi
+  if [[ -n "$query" ]]; then
+    # The last line, a full stop, proves that the list was read to its end.
+    names="$(go_back_psql "$query SELECT '.';")" && [[ $'\n'"$names" == *$'\n.' ]] || return 1
+    printf '%s' "${names%.}" >"$work/names" || return 1
+  fi
   # The same rule as restore-db.sh. A missing (empty) name fails here rather than at going back.
   # grep finding no bad name (status 1) is the only pass; a bad name (0) or an error (2) is not.
   bad=0
@@ -141,14 +148,43 @@ go_back_fill() {
     read -r folder legacy <<<"$found"
     # The key's folder, or the old one the migration recorded while the app has not moved it yet
     # (the same rule as backup-db.sh).
+    # ⚑ THE CONTAINER WRITES THE ARCHIVE INTO THE FOLDER ITSELF, NEVER THROUGH ITS OUTPUT (2027-01-02).
+    # Docker can drop the last part of a container's output when the container stops, and still report
+    # success: on a server with 1.28 GB of files the copy was cut short every time, and going back then
+    # failed. As root in the container, because only root can write in this folder (see the top).
     # shellcheck disable=SC2016
-    supporting_files_volume "$folder" \
-      'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' \
-      "$legacy" <"$work/names" >"$work/supporting-files.tar" || return 1
+    SUPPORTING_FILES_MOUNT="$work" supporting_files_volume "$folder" \
+      'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat)
+      tar -cf /lesson3-copy/supporting-files.tar "$@"
+      for name; do stat -c "%s %n" "./$name"; done >/lesson3-copy/sizes' \
+      "$legacy" <"$work/names" || return 1
   else
-    tar -cf "$work/supporting-files.tar" -T /dev/null || return 1
+    tar -cf "$work/supporting-files.tar" -T /dev/null && : >"$work/sizes" || return 1
   fi
 }
+
+# One line "SIZE NAME" for every supporting file in the go-back copy $1, sorted. Fails unless both the
+# copy and the archive inside it can be read to their ends.
+go_back_listing() (
+  set -o pipefail
+  unset TAR_OPTIONS
+  tar -xOf "$1" supporting-files.tar | LC_ALL=C tar -tvf - |
+    awk 'NF != 6 || $1 !~ /^-/ { exit 1 } { sub(/^\.\//, "", $6); print $3, $6 }' | LC_ALL=C sort
+)
+
+# ⚑ THE COPY IS CHECKED BEFORE ANYTHING IT PROTECTS IS CHANGED (2027-01-02). An update once reported
+# success with a copy that was cut short, which was found only when going back left the school without
+# Content Manager. $1 is the finished copy, $2 the folder it was made from: the same dump, and every
+# file the database names, with the size it has on the server.
+go_back_check_copy() (
+  set -o pipefail
+  unset TAR_OPTIONS
+  [[ "$(tar -tf "$1")" == $'database.dump\nsupporting-files.tar' ]] || exit 1
+  tar -xOf "$1" database.dump | cmp -s - "$2/database.dump" || exit 1
+  [[ "$(wc -l <"$2/sizes")" == "$(wc -l <"$2/names")" ]] || exit 1
+  sed 's, \./, ,' "$2/sizes" | LC_ALL=C sort >"$2/expected" || exit 1
+  go_back_listing "$1" >"$2/listing" && cmp -s "$2/expected" "$2/listing"
+)
 
 # ⚑ ROOM TO GO BACK, CHECKED BEFORE GOING BACK CAN BE NEEDED (review 2026-12-15): by update.sh once the
 # copy is written and before any migration, by go-back.sh before it asks. Going back is the previous
@@ -227,8 +263,11 @@ go_back_make_copy() {
   local old_umask status=1
   old_umask="$(umask)"
   umask 077
+  # shellcheck disable=SC2034
   if mkdir -- "$work" && go_back_fill "$work" &&
     (unset TAR_OPTIONS; tar -cf "$final.partial" -C "$work" database.dump supporting-files.tar) &&
+    { go_back_check_copy "$final.partial" "$work" ||
+      { GO_BACK_ERROR='The go-back copy is not complete.'; false; }; } &&
     chmod 0600 "$final.partial" && sync "$final.partial" && mv -f -- "$final.partial" "$final" && sync -f "$final"; then
     status=0
   fi

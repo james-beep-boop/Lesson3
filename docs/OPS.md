@@ -638,6 +638,10 @@ files that you saved above.
 
 ## Update Content Manager
 
+**If this server has version v1.33, v1.34, v1.35 or v1.36, do not use this page for the next update.**
+The copy those versions keep for going back can be incomplete. An ARES technician updates the server
+with the ARES update USB stick instead. From v1.37 on, use the steps below.
+
 1. Ask teachers to save their work. Choose a quiet time. If teachers already have work on this
    server, make a USB backup first, every time. At a brand-new school with no work in it yet, update
    first, then set up backups.
@@ -1164,6 +1168,15 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   and through the update records (`releases/*/go-back`), so a copy in a folder named before is retired
   too. `<key>` is the first 16 hex digits of the SHA-256 of the installation's real path, so
   installations sharing the folder never retire each other's copies.
+- **The copy is checked before the update goes on (v1.37).** Docker can drop the last part of a container's
+  output when the container stops, and still report success (seen with Docker 24.0.2 and 1.28 GB of
+  attached files). So the container writes the file archive into the copy's folder itself, and the updater
+  then compares the finished copy with the dump and with every file's name and size. If anything is
+  missing, nothing is updated. `go-back.sh` refuses a copy that cannot be read to its end before it asks.
+  ⚑ The updater already on a server makes the copy. So a server with v1.33 to v1.36 gets its first update
+  with the technician's USB script (`scripts/school/tech-deploy-update.sh`, fifth version or later). That
+  script checks the ARES signature and then runs the new release's own updater. The update page and
+  `update.sh` on those servers can keep a copy that is cut short.
 - **Room to go back.** Once the copy is written and before any migration, the updater checks the room
   the previous release's staged restore will need (its own rules): the whole copy, supporting files
   included, plus 128 MB in `TMPDIR` (else `/tmp`), and on the database volume the larger of the live

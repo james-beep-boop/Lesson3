@@ -42,11 +42,19 @@ STORAGE_KEY_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 # newline or other odd bytes never reaches a line-based list at all. Other names are refused.
 PLAIN_DB_NAME_RE='^[A-Za-z_][A-Za-z0-9_]{0,62}$'
 
+# ⚑ NEVER TRUST THE END OF THIS COMMAND'S OUTPUT (2027-01-02): Docker can drop the last part of it when the
+# container stops, and still exit 0. Whoever reads a stream from here must check that it is complete
+# (backup-db.sh compares every file's size and SHA-256), or have the container write a file instead
+# (SUPPORTING_FILES_MOUNT, go-back-steps.sh).
+unset SUPPORTING_FILES_MOUNT
 supporting_files_volume() { # folder (a storage key, or an OID from before storage keys), command, args…
   local folder="$1" command="$2"
+  local -a mount=()
+  # A folder of root's for the container to write in, as root, at /lesson3-copy.
+  [[ -z "${SUPPORTING_FILES_MOUNT:-}" ]] || mount=(--user 0:0 -v "$SUPPORTING_FILES_MOUNT:/lesson3-copy")
   [[ "$folder" =~ $STORAGE_KEY_RE || "$folder" =~ ^[0-9]+$ ]] \
     || { echo "Invalid supporting files folder '$folder'" >&2; return 1; }
-  docker compose run --rm --no-deps -T --entrypoint sh app -ec \
+  docker compose run --rm --no-deps -T "${mount[@]}" --entrypoint sh app -ec \
     'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; '"$command" sh "$folder" "${@:3}"
 }
 

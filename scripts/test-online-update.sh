@@ -52,7 +52,7 @@ case "$(basename "$0")" in
       stub_fail "the restore lock was free during: docker compose $*"
     fi
     [[ "${1:-}" != version ]] || exit 0
-    if [[ "$FAIL_STAGE" == room-files && ( "${1:-}" == exec || "${1:-}" == run ) ]]; then
+    if [[ "$FAIL_STAGE" =~ ^(room-files|copy-cut|copy-short)$ && ( "${1:-}" == exec || "${1:-}" == run ) ]]; then
       # ⚑ R1 (review 2026-12-16): a small database with a large attachment. scripts/lib.sh's helpers run
       # Compose from the installation folder: the folder of the database's files, then a tar of them.
       [[ "$PWD" == "$TEST_TARGET" && "$(cat "$STUB_ROOT/app")" == stopped ]] || stub_fail "unexpected supporting files call: $*"
@@ -61,10 +61,15 @@ case "$(basename "$0")" in
         echo 'oid|16384'
         exit 0
       fi
-      [[ "$*" == 'run --rm --no-deps -T --entrypoint sh app -ec '*' sh 16384 -' ]] || stub_fail "unexpected files volume call: $*"
+      [[ "$*" =~ ^run\ --rm\ --no-deps\ -T\ --user\ 0:0\ -v\ (/[^:]+):/lesson3-copy\ --entrypoint\ sh\ app\ -ec\ .*\ sh\ 16384\ -$ ]] ||
+        stub_fail "unexpected files volume call: $*"
+      copy="${BASH_REMATCH[1]}"
       files="$(mktemp -d)"
-      while IFS= read -r name; do head -c 4194304 /dev/zero >"$files/$name"; done
-      (cd "$files" && "$TEST_TAR" -cf - -- *)
+      while IFS= read -r name; do head -c 4194304 /dev/zero >"$files/$name"; echo "4194304 ./$name"; done >"$copy/sizes"
+      # Docker, or a full disk, can leave less than the program wrote, without an error (2027-01-02).
+      if [[ "$FAIL_STAGE" == copy-short ]]; then truncate -s 4190000 "$files/"*; fi
+      (cd "$files" && "$TEST_TAR" -cf "$copy/supporting-files.tar" -- *)
+      if [[ "$FAIL_STAGE" == copy-cut ]]; then truncate -s -40000 "$copy/supporting-files.tar"; fi
       rm -rf "$files"
       exit 0
     fi
@@ -177,18 +182,23 @@ case "$(basename "$0")" in
             [[ "$FAIL_STAGE" != copy ]] || exit 1
             printf 'dump of %s\n' "$(cat "$STUB_ROOT/database")"
             ;;
+          pg_restore)
+            [[ "$*" == '-T postgres pg_restore -f /dev/null' ]] || stub_fail "unexpected dump check: $*"
+            [[ "$(cat)" == 'dump of '* && "$FAIL_STAGE" != copy-cut-dump ]] || exit 1
+            ;;
           psql)
             case "${*: -1}" in
               *pg_database_size*)
                 # copy-space: a database far bigger than the free space the df stub reports.
                 if [[ "$FAIL_STAGE" == copy-space ]]; then echo 999999999999999; else echo 1000; fi ;;
               *to_regclass*)
-                if [[ "$FAIL_STAGE" == copy-bad-name || "$FAIL_STAGE" == room-files ]]; then echo 'true false'; else echo 'false false'; fi ;;
-              *"FROM supporting_files;")
-                if [[ "$FAIL_STAGE" == room-files ]]; then echo worksheet.pdf; exit 0; fi
+                if [[ "$FAIL_STAGE" == copy-bad-name || "$FAIL_STAGE" =~ ^(room-files|copy-cut|copy-cut-names|copy-short)$ ]]; then echo 'true false'; else echo 'false false'; fi ;;
+              *"FROM supporting_files; SELECT '.';")
+                if [[ "$FAIL_STAGE" == copy-cut-names ]]; then echo worksheet.pdf; exit 0; fi
+                if [[ "$FAIL_STAGE" =~ ^(room-files|copy-cut|copy-short)$ ]]; then printf '%s\n' worksheet.pdf .; exit 0; fi
                 # A file name restore-db.sh would refuse must stop the copy, not the going back.
                 [[ "$FAIL_STAGE" == copy-bad-name ]] || stub_fail "unexpected query: $*"
-                printf '%s\n' worksheet.pdf '../escape.pdf' ;;
+                printf '%s\n' worksheet.pdf '../escape.pdf' . ;;
               *) stub_fail "unexpected query: $*" ;;
             esac
             ;;
@@ -1273,13 +1283,15 @@ for stage in restore previous-start previous-health; do
   echo "  ok: when going back also fails ($stage), everything is kept, ARES is named, and a re-run finishes it"
 done
 
-# The copy cannot be made (the dump fails, too little space, a file name going back would refuse):
+# The copy cannot be made (the dump fails, too little space, a file name going back would refuse), or it
+# is not complete (the dump, the archive or one file is cut short, and no command reported an error):
 # nothing is updated and the app runs again.
-for stage in copy copy-space copy-bad-name; do
+for stage in copy copy-space copy-bad-name copy-cut-dump copy-cut-names copy-cut copy-short; do
   prepare "go-back-$stage-fails"
   run_update "$stage"
   failed_with 'Content Manager was started again and was not updated'
   [[ "$stage" != copy-space ]] || failed_with 'not enough free disk space in .* for the go-back copy'
+  [[ ! "$stage" =~ ^copy-(cut|short)$ ]] || failed_with 'The go-back copy is not complete'
   active_unchanged
   [[ "$(cat "$CASE/app")" == running && "$(cat "$PENDING/phase")" == backed-up ]] || fail "a failed copy ($stage) left the app stopped"
   [[ -z "$(go_back_copies)" && -z "$(find "$GO_BACK_DIR" -mindepth 1)" ]] || fail "a failed copy ($stage) left a file behind"
@@ -1289,7 +1301,7 @@ for stage in copy copy-space copy-bad-name; do
   completed
   count_is backup 1
 done
-echo '  ok: a go-back copy that cannot be made (dump, space, file name) leaves the app running and the update resumable'
+echo '  ok: a go-back copy that cannot be made or is cut short (dump, space, file name, archive, one file) leaves the app running and the update resumable'
 
 # The go-back folder must be private to the account that runs the update.
 for unusable in open-folder not-a-folder; do
@@ -1715,7 +1727,16 @@ run_go_back success --confirm GO-BACK
 gone_back 2
 echo '  ok: looking at an unfinished go-back without --confirm leaves its recorded reason in place'
 
-for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending other-login restore-checked restore-undoing restore-running; do
+cut_copy_parts() {
+  local parts="$CASE/cut-copy"
+  mkdir -p "$parts"
+  echo 'dump of original' >"$parts/database.dump"
+  head -c 100000 /dev/zero >"$parts/worksheet.pdf"
+  tar -cf "$parts/supporting-files.tar" -C "$parts" worksheet.pdf
+  truncate -s 60000 "$parts/supporting-files.tar"
+  printf '%s' "$parts"
+}
+for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending other-login restore-checked restore-undoing restore-running copy-cut; do
   updated_then_worked "go-back-refused-$refusal"
   stage=success
   case "$refusal" in
@@ -1725,6 +1746,10 @@ for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending
     copy-not-recorded)
       sed -i 's/"goBack":"[^"]*"/"goBack":null/' "$TARGET/out/ops/update/previous.json"
       message='There is no go-back copy for version v1.0' ;;
+    # A copy that an update before v1.37 kept although its end was missing (2027-01-02).
+    copy-cut)
+      tar -cf "$COPY" -C "$(cut_copy_parts)" database.dump supporting-files.tar
+      message='The go-back copy for version v1.0 is not complete' ;;
     update-pending) mkdir "$TARGET/.update-pending"; message='An update has not finished' ;;
     # An unfinished restore would block the restore that goes back, after the app stopped (R4).
     restore-checked|restore-undoing)
