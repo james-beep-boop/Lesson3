@@ -191,6 +191,7 @@ case "$(basename "$0")" in
             [[ "$2 $3" == '-T postgres' ]] || stub_fail "unexpected exec: $*"
             case "$4" in
               pg_dump) printf 'dump of original\n' ;;
+              pg_restore) [[ "$*" == 'exec -T postgres pg_restore -f /dev/null' && "$(cat)" == 'dump of original' ]] || stub_fail "unexpected dump check: $*" ;;
               # Room on the database volume to go back, once the copy is made.
               df) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 9999999 0%% /\n' ;;
               # And which disk it is (review 2026-12-17: places on one disk are added up).

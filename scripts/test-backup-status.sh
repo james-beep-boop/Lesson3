@@ -102,6 +102,12 @@ EOF
   mkdir -p "$SANDBOX/container-bin"
   cat >"$SANDBOX/container-bin/pg_restore" <<EOF
 #!/usr/bin/env bash
+# The check of the whole dump (--file=/dev/null) reads to the end. CUT_DUMP=1: that end is missing.
+if [[ " \$* " == *" --file=/dev/null "* ]]; then
+  cat >/dev/null
+  [[ "\${CUT_DUMP:-0}" != 1 ]] || { echo 'pg_restore: error: could not read from input file: end of file' >&2; exit 1; }
+  exit 0
+fi
 head -c 64 >/dev/null
 [[ "\${FAIL_RESTORE:-0}" != 1 ]] || { echo 'pg_restore: error: corrupt archive' >&2; exit 1; }
 [[ ! -f "$SANDBOX/upload-list" ]] || cat "$SANDBOX/upload-list"
@@ -362,7 +368,7 @@ run_case() {
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" AGE_PLAINTEXT="${AGE_PLAINTEXT:-0}" DUMP_EXTRA="${DUMP_EXTRA:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
     NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
-    FAIL_DECRYPT="${FAIL_DECRYPT:-0}" FAIL_RESTORE="${FAIL_RESTORE:-0}" FAIL_POOL="${FAIL_POOL:-}" \
+    FAIL_DECRYPT="${FAIL_DECRYPT:-0}" FAIL_RESTORE="${FAIL_RESTORE:-0}" CUT_DUMP="${CUT_DUMP:-0}" FAIL_POOL="${FAIL_POOL:-}" \
     CHANGE_FILE="${CHANGE_FILE:-}" FAIL_READ_SIDECAR="${FAIL_READ_SIDECAR:-}" FIXED_BACKUP_TIME="${FIXED_BACKUP_TIME:-}" \
     BACKUP_MONTHLY_KEEP="${BACKUP_MONTHLY_KEEP:-}" BACKUP_LONG_KEEP_DAYS="${BACKUP_LONG_KEEP_DAYS:-}" \
     ${TAR_OPTIONS:+TAR_OPTIONS="$TAR_OPTIONS"} \
@@ -1330,6 +1336,11 @@ check "a large dump with files whose lookup stops early: the backup succeeds" "e
   "$(ok test "$EXIT" -eq 0)"
 check "a large dump with files: the database member is the whole dump" "expected every dump byte" \
   "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$BIG"))"
+# Docker can drop the end of pg_dump's output and report success (2027-01-02).
+prepare_case; with_one_file
+CUT_DUMP=1 run_case "drive:lesson3-backups"
+check "a dump cut short fails the backup" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a dump cut short uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
 # The drain keeps pg_restore's own status: a lookup that fails still fails the backup.
 prepare_case
 DUMP_EXTRA=$BIG FAIL_RESTORE=1 run_case "drive:lesson3-backups"
@@ -1390,8 +1401,9 @@ check "a traced run never shows the run's key" "AGE-SECRET-KEY must not be in th
 
 # A decrypt of the staged dump that fails part way. In the final assembly, age would happily encrypt the
 # prefix it got, so the producer's status is all that stops a partial backup. With files the decrypts are
-# the lookup (1), the size (2) and the archive (3), including an empty manifest.
-for failing in 'files 1 dump' 'files 2 dump' 'files 3 encrypt' 'none 1 dump' 'none 2 dump' 'none 3 encrypt'; do
+# the check of the whole dump (1), the lookup (2), the size (3) and the archive (4), including an empty manifest.
+for failing in 'files 1 dump' 'files 2 dump' 'files 3 dump' 'files 4 encrypt' \
+  'none 1 dump' 'none 2 dump' 'none 3 dump' 'none 4 encrypt'; do
   read -r files nth stage <<<"$failing"
   prepare_case; [[ "$files" == none ]] || with_one_file
   FAIL_DECRYPT=$nth run_case "drive:lesson3-backups"

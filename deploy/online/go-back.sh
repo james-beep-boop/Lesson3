@@ -178,6 +178,10 @@ else
       || die "The program of version $to is no longer on this server, so it cannot go back by itself. Call ARES. $nothing"
   done <<<"$images"
   conflict="$(go_back_restore_conflict)" || die "$conflict Going back cannot start until then. $nothing"
+  # Updates before v1.37 could keep a copy that was cut short. Found only after the previous files are
+  # back, it would leave the school without Content Manager.
+  go_back_listing "$copy" >/dev/null 2>&1 \
+    || die "The go-back copy for version $to is not complete, so this server cannot go back by itself. Call ARES. $nothing"
   # ⚑ The same room check as before an update (go_back_room), now: the disk may have filled since, and
   # found short only once the previous files are back, the restore would leave the server stopped.
   room="$(go_back_room "$copy")" || die "$room Make room, then run go-back.sh again. $nothing"

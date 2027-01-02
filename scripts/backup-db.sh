@@ -1292,6 +1292,10 @@ STAGED="$TMP/dump.age"
 # Decrypts the staged dump to a pipe. The identity comes through a file descriptor, never a file. A subshell, so
 # turning tracing off here (see above) does not turn it off for the rest of the run.
 staged_dump() ( set +x; age -d -i <(printf '%s\n' "$STAGE_KEY") "$STAGED" )
+# Read to its end before anything relies on it: Docker can drop the last part of a command's output and
+# still report success (the note above supporting_files_volume in lib.sh).
+staged_dump | docker compose exec -T postgres sh -c 'pg_restore --file=/dev/null; status=$?; cat >/dev/null; exit "$status"' \
+  || die "the database dump is not complete — nothing uploaded"
 
 # The size in a tar header's size field (offset 124, 12 bytes). Octal digits, or from 8 GiB GNU tar's base-256:
 # a first byte of 0x80, then the size in 11 big-endian bytes. Fails on anything else, and on a base-256 size too
@@ -1351,13 +1355,18 @@ if [[ -s "$FILE_LIST" ]]; then
     || die "could not locate the supporting files — nothing uploaded"
   read -r FOLDER LEGACY <<<"$FOUND"
   VOLUME_CD='if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"'
-  supporting_files_volume "$FOLDER" "$VOLUME_CD"'
-    while IFS= read -r name; do
+  # ⚑ THE CONTAINER STAYS UNTIL EVERYTHING IS READ. Its last output can be lost when it stops (see lib.sh), and
+  # a school with many files could then never finish a backup. An empty line ends the names; the container
+  # then waits for its input to close, which happens once this side has every line (or the output ended).
+  mkfifo "$TMP/all-read" && exec {all_read}<>"$TMP/all-read" || die "could not prepare reading the supporting files"
+  { cat "$FILE_LIST" && echo && read -r _ <&"$all_read"; } | supporting_files_volume "$FOLDER" "$VOLUME_CD"'
+    while IFS= read -r name && [ -n "$name" ]; do
       [ -f "./$name" ] && [ ! -L "./$name" ] || { echo "Missing regular file: $name" >&2; exit 1; }
       bytes="$(stat -c %s "./$name")"
       hash="$(sha256sum <"./$name")"
       printf "%s\t%s\t%s\n" "$name" "$bytes" "${hash%% *}"
-    done' "$LEGACY" <"$FILE_LIST" >"$MANIFEST" || die "could not read supporting files — nothing uploaded"
+    done
+    cat >/dev/null' "$LEGACY" | { head -n "$(wc -l <"$FILE_LIST")"; echo >&"$all_read"; } >"$MANIFEST" || die "could not read supporting files — nothing uploaded"
 fi
 # One name per row, one staged object per hash. Different names can have identical content.
 declare -A PLAIN_SIZES=() SEEN_NAMES=()
@@ -1477,6 +1486,7 @@ encrypt_missing() {
       return 1
     fi
   done <"$WORK/missing"  # read metadata on stdin; the raw byte stream arrives on fd 5
+  echo >&"$all_read"
   [[ "$(head -c 1 <&5 | wc -c)" == 0 ]]
 }
 
@@ -1496,11 +1506,13 @@ stage_pool() {
   done <"$MANIFEST"
   [[ -s "$WORK/missing" ]] || return 0
   mkdir "$WORK/files"
-  cut -f1 "$WORK/missing" | supporting_files_volume "$FOLDER" "$VOLUME_CD"'
-    while IFS= read -r name; do
+  # As for the manifest: the container stays until every byte is read.
+  { cut -f1 "$WORK/missing" && echo && read -r _ <&"$all_read"; } | supporting_files_volume "$FOLDER" "$VOLUME_CD"'
+    while IFS= read -r name && [ -n "$name" ]; do
       [ -f "./$name" ] && [ ! -L "./$name" ] || exit 1
       cat "./$name"
-    done' "$LEGACY" | encrypt_missing 5<&0 || die 'could not encrypt the supporting files listed in the dump'
+    done
+    cat >/dev/null' "$LEGACY" | { encrypt_missing 5<&0 || { echo >&"$all_read"; false; }; } || die 'could not encrypt the supporting files listed in the dump'
 }
 
 # First setup may be using an older pool. Before repairing truncated objects, keep their bytes

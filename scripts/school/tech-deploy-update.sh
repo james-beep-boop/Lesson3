@@ -12,7 +12,9 @@
 # script. While an update runs, the server keeps its own copy of the files and of this script, so a
 # power cut can be finished without the stick: sudo bash /var/lib/lesson3-update/finish-update.sh
 #
-# ⚑ THE INSTALLED update.sh DOES THE UPDATE. It checks the ARES signature, makes the backup, keeps the
+# ⚑ THE update.sh OF THE NEW RELEASE DOES THE UPDATE, once its ARES signature is checked with the key this
+# server already trusts. Not the installed one: the updaters of v1.33 to v1.36 can keep a go-back copy
+# that is cut short, without noticing (found 2027-01-02). It checks the signature again, makes the backup, keeps the
 # go-back copy, goes back by itself and carries on after a power cut. This script only finds the files,
 # checks what a technician can put right, and says in plain words what happened. It never passes
 # ALLOW_UNSIGNED_UPDATE or ALLOW_UNBACKED_UPDATE, and it never changes Lockdown, the network or accounts.
@@ -35,10 +37,10 @@ fi
 
 # Shown on the screen, so an old copy on a stick is easy to spot. The file name never changes: technicians
 # type it. Put today's date here with every change, and "second version" for another one on the same day.
-SCRIPT_DATE='2 January 2027, fourth version'
-# The first release whose backup setup still works after an update made the server's first backup
-# (#1447). Before the school has set up its own backups, an older release is not offered.
-FIRST_BEFORE_BACKUPS=v1.34
+SCRIPT_DATE='2 January 2027, fifth version'
+# The first release whose updater checks its go-back copy, and after which the school's backups can be
+# set up. An older one is refused.
+FIRST_RELEASE=v1.37
 # Room for the copy of the file, the updater's two (and its 2 GB), the new program (about 7 GB) and the
 # 5 GiB a backup leaves free. The updater checks each disk exactly.
 NEED_FREE_GB=20
@@ -210,19 +212,35 @@ repair_backup_service() {
 
 status_text() { sed -nE 's/.*"'"$1"'":"([^"]*)".*/\1/p' "$target/out/ops/update/status.json" 2>/dev/null; }
 
-# Runs the installed updater on $file, showing its steps. Sets code and reason.
+# Unpacks the new release's updater from $file, once the signature is good. Sets reason when it cannot.
+unpack_updater() {
+  rm -rf -- "$updater"
+  reason='This update is damaged or not from ARES.'
+  ssh-keygen -Y verify -f "$target/update-signers" -I ares-lesson3 -n lesson3-update -s "$file.sig" <"$file" >>"$log" 2>&1 || return 1
+  reason='The update could not be unpacked.'
+  (unset TAR_OPTIONS; umask 022; mkdir -- "$updater" && chmod 700 "$updater" &&
+    tar -xOf "$file" lesson3-online-deploy.tar.gz | tar -xzf - --no-same-owner --no-same-permissions -C "$updater") 2>>"$log" &&
+    [[ -s "$updater/lesson3-deploy/update.sh" ]]
+}
+
+# Runs the new release's updater on $file, showing its steps. Sets code and reason.
 run_updater() {
   local start pid shown='' text before
   printf '\n=== %s  %s -> %s\n' "$(date '+%F %T')" "$(installed)" "$(version_of "$file")" >>"$log"
   start="$(stat -c %s "$log")"
   before="$(status_text started)"
+  if ! unpack_updater; then
+    rm -rf -- "$updater"
+    code=1
+    return
+  fi
   # ⚑ A CLOSED WINDOW OR CTRL+C MUST NOT STOP AN UPDATE. The updater gets its own session, ignores both,
   # and keeps this script's lock (descriptor 9) until it has ended.
   trap '' INT HUP QUIT
   # --wait: its own exit status comes back to this script, also if setsid has to fork.
   # ⚑ umask 022, NOT OURS: with 077 the updater installs compose.yaml for root only, and the school's
   # backups, which run as another login, all fail (found 2027-01-02; fixed in update.sh after v1.34).
-  (umask 022 && HOME=/root exec setsid --wait bash "$target/update.sh" --from "$file" "$target") </dev/null >>"$log" 2>&1 &
+  (umask 022 && HOME=/root exec setsid --wait bash "$updater/lesson3-deploy/update.sh" --from "$file" "$target") </dev/null >>"$log" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [[ "$(status_text started)" != "$before" ]]; then
@@ -237,6 +255,7 @@ run_updater() {
   wait "$pid"
   code=$?
   trap - INT HUP QUIT
+  rm -rf -- "$updater"
   reason="$(tail -c "+$((start + 1))" "$log" | sed -n 's/^update: ERROR: //p' | tail -n 1)"
 }
 
@@ -311,6 +330,7 @@ main() {
 
   state="${LESSON3_UPDATE_STATE_DIR:-/var/lib/lesson3-update}"
   saved="$state/usb-script"
+  updater="$state/usb-updater"
   finish_script="$state/finish-update.sh"
   log="${LESSON3_TECH_UPDATE_LOG:-/var/log/tech-deploy-update.log}"
   # The browser updates use this folder too, as another account, so it is open to enter. Ours is not.
@@ -387,8 +407,8 @@ main() {
     stop "Content Manager is not running yet." "If you have just switched the server on, wait 10 minutes and run the same command again." \
       "If it still does not open after a restart: $photo" "Nothing was changed."
   fi
-  if [[ ! -s "$target/out/ops/backup-setup.json" ]] && newer "$FIRST_BEFORE_BACKUPS" "$wanted"; then
-    stop "$wanted is too old for a server without the school's own backups." "Use a stick with $FIRST_BEFORE_BACKUPS or newer. Nothing was changed."
+  if newer "$FIRST_RELEASE" "$wanted"; then
+    stop "$wanted is too old to be installed safely." "Use a stick with $FIRST_RELEASE or newer. Nothing was changed."
   fi
   backup_ready || stop "This server cannot make a backup yet, so it must not be updated." "Nothing was changed. $photo"
   for name in "$target" "$state"; do
