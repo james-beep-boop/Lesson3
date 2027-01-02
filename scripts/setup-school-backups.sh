@@ -698,7 +698,7 @@ if [[ "$MOVE_DISK" == 1 && ! -f "$STATE_DIR/disk-moved" ]]; then
     remember move-disk "$DISK_MOVE_CODE"
   fi
   BACKUP_DISK_DIR="$DISK_DIR" "$SCRIPT_DIR/backup-db.sh" --move-old disk "$DISK_MOVE_CODE" --setup \
-    || fail disk-keys-conflict 'could not move the ARES-only disk backups aside; carry on after fixing the cause'
+    || die 'could not move the ARES-only disk backups aside; carry on after fixing the cause'
   checkpoint disk-moved
 fi
 if [[ -f "$STATE_DIR/move-usb" && ! -f "$STATE_DIR/usb-moved" ]]; then

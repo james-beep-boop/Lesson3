@@ -33,6 +33,8 @@ case "$(basename "$0")" in
       done
       exit 0
     fi
+    # An unfinished update waits until Docker answers.
+    if [[ "$*" == info ]]; then exit 0; fi
     [[ "${1:-}" == compose ]] || stub_fail "unexpected docker command: $*"
     shift
     # ⚑ #1166 start check: install.sh, update.sh and go-back.sh ask their Compose whether it reads

@@ -1,9 +1,26 @@
 #!/usr/bin/env bash
 # Apply this release bundle to an existing bundle-based Lesson3 installation.
 set -euo pipefail
+# ⚑ THE INSTALLED FILES MUST STAY READABLE FOR THE BACKUP LOGIN, whoever starts this. The browser worker
+# and the technician's USB script run with umask 077; an update then left compose.yaml readable by root
+# only, and every school backup stopped (found 2027-01-02). What must be private (the go-back copy, the
+# staging folders) gets its own mode where it is made.
+umask 022
 
 die() { failure_message="$*"; echo "update: ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required"; }
+# ⚑ AFTER A POWER CUT, THE TECHNICIAN MAY BE QUICKER THAN DOCKER. An unfinished update carried on before
+# Docker answers looks like a new version that does not start, and would go back (seen 2027-01-01). So
+# wait up to 10 minutes. A new update does not wait: it has changed nothing yet, and stops by itself.
+wait_for_docker() {
+  local tries
+  for ((tries = 120; tries > 0; tries--)); do
+    timeout 20 docker info >/dev/null 2>&1 && return 0
+    (( tries < 120 )) || echo 'update: waiting for Docker to start'
+    sleep 5
+  done
+  die "Docker does not answer yet. Nothing was changed by this attempt. Wait 10 minutes, then run the same update command again to carry on."
+}
 atomic_copy() {
   cp -p "$1" "$2.update-tmp"
   mv -f "$2.update-tmp" "$2"
@@ -367,6 +384,7 @@ case "$pending_phase" in
       [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
       need docker
       need curl
+      wait_for_docker
       health_probe=(curl -fsS)
       [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
       publish_status=1
@@ -537,6 +555,7 @@ fi
 
 need docker
 need curl
+[[ ! -e "$PENDING" ]] || wait_for_docker
 health_probe=(curl -fsS)
 [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
 
@@ -812,6 +831,8 @@ if [[ "$phase" != publishing && "$phase" != opening ]]; then
   # file activation, but must never replace the original snapshot or take a post-migration backup.
   progress activating "Updating the database and starting Content Manager."
   set_phase "$PENDING" activating
+  # An attempt by an older updater may have kept this file for root only. It holds no secrets (.env does).
+  chmod 0644 "$activation_compose"
   atomic_copy "$activation_compose" "$TARGET/compose.yaml"
   for file in .env.example DEPLOYMENT.md OPS.md NOTICE; do
     atomic_copy "$PENDING/bundle/$file" "$TARGET/$file"

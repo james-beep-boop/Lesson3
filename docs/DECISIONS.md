@@ -23,6 +23,22 @@ the warning. A failed attempt appears immediately. An app restart does not resta
 David also approved putting the three backup buttons together and hiding the other two while
 setup is open. The setup choices have a local Cancel button.
 
+## 2027-01-02 (David) — A school's first update runs from the technician's USB stick, with a separate script
+
+- **The main way is one command** from the stick, `scripts/school/tech-deploy-update.sh`, while the
+  technician is at the server. The update page (Manage, Update Content Manager) stays the second way. One
+  stick serves both: the signed files are in `ARES/lesson3-updates`.
+- **The setup program of the server image** (`ares-school-setup`) is not changed and does not call it.
+- **Order at a new school:** the setup program up to Lockdown, this script, the school's own backups in
+  the browser, then Lockdown. The server image already holds the ARES backup key, so the update makes
+  its own backup. Until the school's backups are set up, the script refuses a release before v1.34,
+  because those could not set backups up after an update had made the first one (#1447).
+- **It only wraps the installed `update.sh`**, which keeps every check, the backup and going back.
+- **Accepted:** the script itself runs as root before any signature is checked, so sticks should come
+  ready-made from ARES. The installed updater could take the file directly, without a script.
+- **Merged and released (v1.35) before the last trials on a real server** (Lockdown on, no internet, a
+  power cut). Merging puts the script on no server: it goes on technicians' sticks only after those trials.
+
 ## 2027-01-01 — Dependency round: rclone 1.76.1, PostgreSQL image rebuild, lint tools
 
 - **rclone 1.76.1** (2026-12-09; backup store image, now pinned by digest too): Go 1.27.5 and many

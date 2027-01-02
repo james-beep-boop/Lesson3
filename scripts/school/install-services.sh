@@ -75,11 +75,12 @@ root="${here%/scripts/school}"
 # Tests run as an ordinary user and write to a scratch folder. sudo drops this setting, and only root can
 # write the real /etc/systemd/system, so it cannot weaken a real run. "root" then also means the test's
 # user, and the check of the folders above stops at the scratch folder's parent.
-systemd_dir=/etc/systemd/system root_uid=0 top=/
+systemd_dir=/etc/systemd/system root_uid=0 top=/ old_backups=/var/lib/lesson3-backups-old
 if [[ -n "${LESSON3_SERVICES_TEST_DIR:-}" ]]; then
   systemd_dir="$LESSON3_SERVICES_TEST_DIR"
   root_uid="$(id -u)"
   top="$(dirname -- "$systemd_dir")"
+  old_backups="$top/lesson3-backups-old"
 fi
 # The updater matches this header to the canonical folder, before it touches any unit.
 header="# Written by $here/install-services.sh."
@@ -334,8 +335,21 @@ Environment=LESSON3_BACKUP_USER=$login
   done
 fi
 
+# The backup login cannot make a folder in /var/lib. backup-db.sh (move_old) moves old backups into this
+# one. Like first-start.sh's disk folder, it appears under its name only once it belongs to the login.
+if (( backups )) && [[ ! -e "$old_backups" && ! -L "$old_backups" ]]; then
+  owner="$login"
+  [[ -n "$owner" ]] || owner="$(sed -n 's/^User=//p' "$systemd_dir/lesson3-backup-jobs@.service.d/backup-login.conf")"
+  made="$(mktemp -d -- "$old_backups.XXXXXX")"
+  chown -- "$owner" "$made"
+  mv -T -- "$made" "$old_backups"
+fi
 systemctl daemon-reload
 if (( refresh )); then
+  # ⚑ REPAIRS WHAT AN OLDER UPDATER LEFT. Up to v1.34 an update from a file, started in the browser, left
+  # compose.yaml readable by root only, so the backup login could not run a backup. That older updater
+  # also installs this release, and this command is the first of this release's own that it runs.
+  chmod a+r "$root/compose.yaml"
   for unit in "${enable[@]}"; do
     case "$unit" in
       *.socket|*.timer)

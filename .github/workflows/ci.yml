@@ -196,10 +196,20 @@ jobs:
           shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
           ./scripts/test-backup-jobs.sh
 
+      - name: Move old backups inside the backup service (real systemd)
+        run: |
+          shellcheck scripts/test-backup-move-service.sh
+          ./scripts/test-backup-move-service.sh
+
       - name: Browser update socket commands and signatures (stubbed)
         run: |
           shellcheck -x scripts/school/update-job.sh scripts/test-update-jobs.sh
           ./scripts/test-update-jobs.sh
+
+      - name: Technician's USB update script (stubbed)
+        run: |
+          shellcheck -x scripts/school/tech-deploy-update.sh scripts/test-tech-deploy-update.sh
+          ./scripts/test-tech-deploy-update.sh
 
       # Branch cover for deploy.sh's sidecar decision, with git/docker stubbed. That decision shipped
       # three defects in three days and CI never invoked deploy.sh at all — it runs `up -d --build`
