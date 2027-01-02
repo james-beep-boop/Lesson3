@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
+import { DISCUSSION_READ_EVENT } from '../../src/components/AppNav/NavigationFreshness'
 import DeleteNote from '../../src/components/Discussions/DeleteNote'
 import NoteForLater from '../../src/components/Discussions/NoteForLater'
 import NotesForLater from '../../src/components/Discussions/NotesForLater'
@@ -42,6 +43,8 @@ const onLesson = (waiting: number[]) => render(lesson(waiting))
 
 it('saves a note on the lesson, adds it to the count and gives the next box a new key', async () => {
   const { sent } = stubFetch(savedAs(11), savedAs(12))
+  const navAsked = vi.fn()
+  window.addEventListener(DISCUSSION_READ_EVENT, navAsked, { once: true })
   onLesson([10])
   expect(screen.getByRole('link', { name: 'You have 1 note on this lesson' })).toBeTruthy()
   await press('Note for later')
@@ -52,6 +55,8 @@ it('saves a note on the lesson, adds it to the count and gives the next box a ne
   expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   write('Needs a warm-up')
   await press('Save')
+  // The number beside Discuss is read again.
+  expect(navAsked).toHaveBeenCalledOnce()
   expect(sent(0)).toMatchObject({ refVersion: 20, refLesson: 3, text: 'Needs a warm-up' })
   expect(screen.queryByRole('dialog')).toBeNull()
   const link = screen.getByRole('link', { name: 'You have 2 notes on this lesson' })
@@ -120,18 +125,40 @@ it('shows why a note was refused and keeps the text to edit', async () => {
   expect(screen.getByLabelText('Note')).toMatchObject({ value: 'One more', readOnly: false })
 })
 
+const note = (extra: Partial<NoteView>): NoteView => ({
+  id: 1,
+  text: 'Needs a warm-up',
+  writtenAt: '2026-12-01T08:00:00Z',
+  reference: { label: 'Cells · v1.0.4', lessonHref: null, compareHref: null },
+  about: 'Lesson 3 · Mistake',
+  original: null,
+  posted: false,
+  topicId: null,
+  ...extra,
+})
+
+it('asks for the waiting notes to be reviewed, and not when only posted ones are left', () => {
+  const box = (waiting: number) => {
+    const { container, unmount } = render(
+      <NotesForLater
+        waiting={Array.from({ length: waiting }, (_, i) => note({ id: i + 1 }))}
+        posted={[note({ id: 9, posted: true })]}
+      />,
+    )
+    const text = container.querySelector('.disc-notice')?.textContent
+    unmount()
+    return text
+  }
+  expect(box(3)).toBe(
+    'You have 3 notes to review. Add what is missing, then post the useful ones. Delete the rest. Only you can see a note until you post it.',
+  )
+  expect(box(1)).toBe(
+    'You have 1 note to review. Add what is missing, then post it if it is useful, or delete it. Only you can see it until you post it.',
+  )
+  expect(box(0)).toBeUndefined()
+})
+
 it('lists waiting notes to post, and posted ones with their discussion', () => {
-  const note = (extra: Partial<NoteView>): NoteView => ({
-    id: 1,
-    text: 'Needs a warm-up',
-    writtenAt: '2026-12-01T08:00:00Z',
-    reference: { label: 'Cells · v1.0.4', lessonHref: null, compareHref: null },
-    about: 'Lesson 3 · Mistake',
-    original: null,
-    posted: false,
-    topicId: null,
-    ...extra,
-  })
   const { container } = render(
     <NotesForLater
       waiting={[note({})]}

@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 
 import type { NoteView } from '@/lib/feedbackNotePages'
+import { plural } from '@/lib/plural'
 import DeleteNote from './DeleteNote'
 import { LocalTime } from '../Manage/LocalTime'
 import { PostReference, PostText } from './PostText'
@@ -55,7 +56,14 @@ export default function NotesForLater({
   return (
     <details id="notes-for-later" className="disc-notes" open>
       <summary className="disc-section-title">Notes for later ({waiting.length})</summary>
-      <p className="muted">Only you can see your notes. Post one to share it with colleagues.</p>
+      {waiting.length > 0 && (
+        <p className="disc-notice">
+          <strong>You have {plural(waiting.length, 'note')} to review.</strong>{' '}
+          {waiting.length === 1
+            ? 'Add what is missing, then post it if it is useful, or delete it. Only you can see it until you post it.'
+            : 'Add what is missing, then post the useful ones. Delete the rest. Only you can see a note until you post it.'}
+        </p>
+      )}
       <NoteRows notes={waiting} />
       {posted.length > 0 && (
         <details>

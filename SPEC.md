@@ -2609,7 +2609,13 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       waiting.
     - **Never counted**, in Most discussed or in the usage counts.
     - **Where.** _Note for later_ is on each lesson of the lesson plan page and on the slide shown in the
-      presentation editor's preview. The list is at the top of `/discuss`.
+      presentation editor's preview. The list is at the top of `/discuss`, under a box that asks the owner
+      to review the waiting notes. The box is not shown when only posted notes are left.
+    - **Number waiting** (issue 1477). The menu shows how many of the signed-in person's own notes are
+      waiting, beside **Discuss** and its unread dot. At 0, while the forum is off, or when the count
+      fails, it shows no number. `GET /api/discussion-topics/nav-state` answers it as `waitingNotes`, for
+      the caller only, so the menu can follow a note that is saved, posted or deleted. Nobody is given
+      the number of another person's notes, and no note is posted or sent by itself.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

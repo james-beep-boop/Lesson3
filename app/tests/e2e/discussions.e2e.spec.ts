@@ -344,6 +344,75 @@ test.describe('Discussions', () => {
     await Promise.all([teacher.close(), editor.close()])
   })
 
+  test('the number of notes waiting fits beside the dot and Manage at 390px, and follows a post and a delete', async ({
+    page,
+  }) => {
+    const { payload } = fx
+    const owner = fx.users.editor
+    for (const text of ['First note', 'Second note', 'Third note']) {
+      await payload.create({
+        collection: 'feedback-notes',
+        data: {
+          owner: owner.id,
+          clientNoteId: testSubmissionKey(),
+          refVersion: fx.version.id,
+          text,
+          writtenAt: new Date().toISOString(),
+          source: 'classroom-manager',
+        },
+      })
+    }
+    const topic = await createTopicAs(payload, owner, { title: `${MARK}Notes and dot` })
+    await payload.create({
+      collection: 'discussion-replies',
+      data: {
+        topic: topic.id,
+        body: 'A reply.',
+        joinedAtSeq: 0,
+        submissionKey: testSubmissionKey(),
+      } as never,
+      user: fx.users.teacher,
+      overrideAccess: false,
+    })
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loginAs(page, fx, 'editor')
+    const nav = primaryNav(page)
+    const discuss = (notes: string) =>
+      nav.getByRole('link', { name: `Discuss (unread discussions) (${notes} to review)` })
+    for (const path of ['/', `/admin/collections/lesson-bundle-versions/${saved.id}`, '/discuss']) {
+      await page.goto(`${BASE}${path}`)
+      await expect(discuss('3 notes')).toBeVisible()
+      await expect(nav.getByRole('link', { name: 'Manage' })).toBeVisible()
+      // Every item is inside the screen, and the links share one line. The avatar may wrap below them.
+      const boxes = await nav.locator('.app-nav__link, .user-menu__avatar').evaluateAll((items) =>
+        items.map((item) => {
+          const { left, right, top, bottom } = item.getBoundingClientRect()
+          return { left, right, middle: (top + bottom) / 2 }
+        }),
+      )
+      expect(boxes, path).toHaveLength(5)
+      for (const { left, right } of boxes) {
+        expect(left, path).toBeGreaterThanOrEqual(0)
+        expect(right, path).toBeLessThanOrEqual(390)
+      }
+      for (const { middle } of boxes.slice(0, 4)) {
+        expect(Math.abs(middle - boxes[0]!.middle), path).toBeLessThan(10)
+      }
+    }
+
+    const notes = page.locator('#notes-for-later')
+    await expect(notes.locator('.disc-notice')).toContainText('You have 3 notes to review.')
+    const row = (text: string) => notes.locator('.disc-note', { hasText: text })
+    await row('First note').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(discuss('2 notes')).toBeVisible()
+    await row('Second note').getByRole('link', { name: 'Post to forum' }).click()
+    await page.waitForURL(/\/discuss\/new\?note=\d+$/)
+    await startDiscussion(page, `${MARK}From a note`, 'Second note, finished')
+    await expect(discuss('1 note')).toBeVisible()
+  })
+
   test('a reply whose answer was lost is found by its key — on page 2 — and not posted twice', async ({
     page,
   }) => {

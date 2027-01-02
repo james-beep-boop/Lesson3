@@ -109,7 +109,7 @@ export const discuss: StepGuide = {
           do: [
             'On a lesson plan page, open a lesson and choose *Note for later*.',
             'Choose a tag or write a few words, then choose *Save*.',
-            'Later, open *Discuss* and find *Notes for later*.',
+            'Later, open *Discuss* and find *Notes for later*. The number beside *Discuss* is how many notes are waiting.',
             'Choose *Post to forum*, add a title or change the text if you like, then choose *Post*.',
           ],
           picture: {
