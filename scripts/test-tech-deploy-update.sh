@@ -45,11 +45,12 @@ STUB
 stub df <<<'printf "x\nx 1 1 %s000000 1%% /\n" "$(cat "$TEST_ROOT/free-gb")"'
 stub nft <<<'[[ -e "$TEST_ROOT/lockdown-on" ]]'
 stub ares-school-setup <<<'exit 9'
-
+# sync-broken: the command for a power cut cannot be written to the disk.
+stub sync <<<'[[ ! -e "$TEST_ROOT/sync-broken" ]] || [[ "$*" != *finish-update* ]] || exit 1; exec /bin/sync "$@"'
 # A new stand-in server and stick for each case.
 fresh() {
   rm -rf "$install" "${tmp:?}/media" "$tmp/state" "$tmp/seal" "$tmp/first" "$tmp/calls" "$tmp/app-off" "$tmp/not-root" \
-    "$tmp/lockdown-on" "$tmp/hold" "$tmp/docker-off" "$tmp/update.log"
+    "$tmp/lockdown-on" "$tmp/hold" "$tmp/docker-off" "$tmp/update.log" "$tmp/sync-broken"
   mkdir -p "$install/scripts/lib" "$install/out/ops/update" "$stick"
   cp "$here/lib.sh" "$install/scripts/"
   cp "$here/lib/"*.sh "$install/scripts/lib/"
@@ -90,9 +91,11 @@ put() { # version, folder, processor
 }
 case_name=''
 bad() { printf 'FAIL [%s] %s\n' "$case_name" "$1" >&2; cat "$tmp/out" >&2; exit 1; }
+args=()
+export LESSON3_INSTALL_DIR="$install"
 run() { # expected status, typed answer
   local want="$1" got=0
-  printf '%s\n' "${2:-}" | bash "${script:-$stick/tech-deploy-update.sh}" "$install" >"$tmp/out" 2>&1 || got=$?
+  printf '%s\n' "${2:-}" | bash "${script:-$stick/tech-deploy-update.sh}" "${args[@]}" >"$tmp/out" 2>&1 || got=$?
   [[ "$got" == "$want" ]] || bad "exit $got, expected $want"
 }
 shows() { grep -qF -- "$1" "$tmp/out" || bad "did not show: $1"; }
@@ -104,7 +107,7 @@ untouched() { calls 0; version v1.33; [[ ! -e "$saved" && ! -e "$finish" ]] || b
 case_name='normal run'
 fresh; put v1.34; put v1.35 "$stick/ARES/lesson3-updates"; put v1.36 "$stick" "$other"
 ALLOW_UNBACKED_UPDATE=1 run 0 yes
-shows 'Example Secondary School'; shows 'Making a backup.'; shows 'DONE. Content Manager is now v1.35.'
+shows '(script of '; shows 'Example Secondary School'; shows 'Making a backup.'; shows 'DONE. Content Manager is now v1.35.'
 shows "set up the school's backups"; shows 'After that, run  sudo ares-school-setup'
 calls 1; version v1.35
 grep -qx "$saved/lesson3-offline-update-v1.35-$arch.tar" "$tmp/calls" || bad 'did not run from the copy on the server'
@@ -193,7 +196,7 @@ fresh; put v1.34; mkdir "$install/.go-back-pending"; run 1 YES; shows '--confirm
 
 case_name='two windows, and the first one closed'
 fresh; put v1.34; touch "$tmp/hold"
-printf 'YES\n' | setsid bash "$stick/tech-deploy-update.sh" "$install" >"$tmp/first-window" 2>&1 &
+printf 'YES\n' | setsid bash "$stick/tech-deploy-update.sh" >"$tmp/first-window" 2>&1 &
 first=$!
 for _ in {1..100}; do [[ ! -e "$tmp/calls" ]] || break; /bin/sleep 0.1; done
 for link in "/proc/$first/fd/"*; do
@@ -207,5 +210,28 @@ rm "$tmp/hold"
 wait "$first" || bad 'the closed window stopped the update'
 grep -qF 'DONE.' "$tmp/first-window" || bad 'the first window did not finish'
 version v1.34
+
+case_name='two sticks'
+fresh; put v1.34; args=("$tmp/media/second/tech-deploy-update.sh"); run 1 YES; shows 'take one out'; untouched; args=()
+case_name='the command for a power cut cannot be kept'
+fresh; put v1.34; touch "$tmp/sync-broken"; run 1 YES; hides 'You can take out the stick'; untouched
+case_name='stick may leave only when the server has everything'
+fresh; put v1.34; touch "$tmp/hold"
+printf 'YES\n' | bash "$stick/tech-deploy-update.sh" >"$tmp/out" 2>&1 &
+pid=$!
+for _ in {1..200}; do ! grep -q 'You can take out' "$tmp/out" || break; /bin/sleep 0.02; done
+shows 'You can take out'; cmp -s "$stick/tech-deploy-update.sh" "$finish" || bad 'the command was not on the server'
+(cd "$saved" && sha256sum -c --quiet ./*.sha256) || bad 'the update was not on the server'
+rm "$tmp/hold"; wait "$pid" || bad 'did not finish'
+case_name='updated, but the app does not answer'
+fresh; put v1.34; cp "$install/update.sh" "$tmp/real-update"; sed -i '/good)/s/good)/good) touch "$TEST_ROOT\/app-off";/' "$install/update.sh"
+run 1 YES; shows 'does not answer'; version v1.34; [[ -e "$saved" && -e "$finish" ]] || bad 'deleted the copies'
+run 1; shows 'does not answer'; [[ -e "$saved" && -e "$finish" ]] || bad 'deleted the copies'
+rm -r "${tmp:?}/media" "$tmp/app-off"; script="$finish"; run 0; shows 'already has v1.34'; script=
+[[ ! -e "$saved" && ! -e "$finish" ]] || bad 'left a copy on the server'
+case_name='carrying on from the stick'
+fresh; put v1.34; mkdir "$install/.update-pending"
+printf 'file %s\n' "$(cut -d' ' -f1 "$stick/"*.sha256)" >"$install/.update-pending/update-file"
+run 0; shows 'Leave the stick in until you see DONE.'; version v1.34
 
 echo 'test-tech-deploy-update: PASS'

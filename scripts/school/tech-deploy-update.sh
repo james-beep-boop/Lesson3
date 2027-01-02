@@ -33,6 +33,9 @@ if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   exec bash -c "$text" "${BASH_SOURCE[0]}" "$@"
 fi
 
+# Shown on the screen, so an old copy on a stick is easy to spot. The file name never changes: technicians
+# type it. Put today's date here with every change.
+SCRIPT_DATE='2 January 2027'
 # The first release whose backup setup still works after an update made the server's first backup
 # (#1447). Before the school has set up its own backups, an older release is not offered.
 FIRST_BEFORE_BACKUPS=v1.34
@@ -129,8 +132,8 @@ school_name() {
     </dev/null 2>/dev/null | tr -d '\000-\037\177' | cut -c1-80
 }
 
-# The server's own copies go when the update is over, whatever its result.
-forget_copies() { rm -rf -- "$saved" "$finish_script"; }
+# The server's own copies go when the update is over and Content Manager answers, or the server went back.
+forget_copies() { rm -rf -- "$saved" "$finish_script" "$finish_script.new"; }
 copy_to_server() {
   local from="$1" name="${1##*/}" suffix
   say "Copying the update to the server. Leave the stick in."
@@ -148,13 +151,22 @@ copy_to_server() {
     rm -rf -- "$saved"
     stop "The update on this stick is incomplete or damaged." "Nothing was changed. Get a fresh copy of all three files from ARES."
   fi
-  # The .tar moves last: a copy that a power cut stopped is never taken for a complete one.
+  # The .tar moves last: a copy that a power cut stopped is never taken for a complete one. The folders
+  # are synced too, so the files are still there after a power cut.
   if ! mv -- "$saved/.copying/$name.sha256" "$saved/.copying/$name.sig" "$saved/" ||
-    ! mv -- "$saved/.copying/$name" "$saved/"; then
+    ! mv -- "$saved/.copying/$name" "$saved/" || ! sync "$saved" "$state"; then
     stop "The update could not be kept on the server." "Nothing was changed. $photo"
   fi
   rmdir "$saved/.copying"
   file="$saved/$name"
+}
+
+# For a power cut: this script as it is running now (bash keeps the text given to -c). It takes its
+# name only when it is complete on the disk.
+keep_command() {
+  printf '%s\n' "$BASH_EXECUTION_STRING" >"$finish_script.new" && sync "$finish_script.new" &&
+    [[ "$(<"$finish_script.new")" == "$BASH_EXECUTION_STRING" ]] &&
+    mv -- "$finish_script.new" "$finish_script" && sync "$state"
 }
 
 status_text() { sed -nE 's/.*"'"$1"'":"([^"]*)".*/\1/p' "$target/out/ops/update/status.json" 2>/dev/null; }
@@ -167,12 +179,9 @@ run_updater() {
   before="$(status_text started)"
   # ⚑ A CLOSED WINDOW OR CTRL+C MUST NOT STOP AN UPDATE. The updater gets its own session, ignores both,
   # and keeps this script's lock (descriptor 9) until it has ended.
-  # For a power cut: this script as it is running now (bash keeps the text given to -c).
-  if ! printf '%s\n' "$BASH_EXECUTION_STRING" >"$finish_script" || ! sync -f "$finish_script"; then
-    say "(This server could not keep its own copy of this command. Keep the stick.)"
-  fi
   trap '' INT HUP QUIT
-  HOME=/root setsid bash "$target/update.sh" --from "$file" "$target" </dev/null >>"$log" 2>&1 &
+  # --wait: its own exit status comes back to this script, also if setsid has to fork.
+  HOME=/root setsid --wait bash "$target/update.sh" --from "$file" "$target" </dev/null >>"$log" 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [[ "$(status_text started)" != "$before" ]]; then
@@ -204,6 +213,12 @@ next_steps() {
   fi
 }
 
+# Carrying on needs the files until the end, so the stick may leave only when the server has its own.
+resume_notes() {
+  if [[ "$file" != "$state/"* ]] || ! keep_command; then say "Leave the stick in until you see DONE."; fi
+  say ""
+}
+
 finish() {
   local wanted
   wanted="$(version_of "$file")"
@@ -230,13 +245,15 @@ finish() {
 }
 
 main() {
-  target="${1:-/srv/content-manager}"
+  target="${LESSON3_INSTALL_DIR:-/srv/content-manager}"
   local here state current best='' candidate kind sum answer name free
   here="$(cd "$(dirname "$0")" && pwd)" || exit 1
   stick=("$here" "$here/ARES/lesson3-updates")
-  say_all "" "UPDATE CONTENT MANAGER"
+  say_all "" "UPDATE CONTENT MANAGER   (script of $SCRIPT_DATE)"
 
   [[ "$(id -u)" == 0 ]] || stop "This command needs sudo in front of it." "Type:  sudo bash '$here/${0##*/}'"
+  # With two sticks in the server, * stands for both, and the second one's path arrives here.
+  (($# == 0)) || stop "This command was given more than it needs." "If two sticks with this script are in the server, take one out. Then run the same command." "Nothing was changed."
   case "$(uname -m)" in
     x86_64) arch=amd64 ;;
     aarch64) arch=arm64 ;;
@@ -273,13 +290,15 @@ main() {
       stop "An earlier update is not finished, and its files are not on this stick." "Use the stick that the update was started from, and run the same command." \
         "If you do not have it: $photo"
     fi
-    say_all "" "An update to $(version_of "$file") was not finished. It carries on now." "Keep the server switched on." ""
+    say_all "" "An update to $(version_of "$file") was not finished. It carries on now." "Keep the server switched on."
+    resume_notes
     wait_for_docker
     run_updater
     finish
   fi
   if file="$(update_to_finish)"; then
-    say_all "" "The update to $current was nearly finished. It carries on now." ""
+    say_all "" "The update to $current was nearly finished. It carries on now."
+    resume_notes
     wait_for_docker
     run_updater
     finish
@@ -304,10 +323,10 @@ main() {
   local wanted
   wanted="$(version_of "$best")"
   if ! newer "$wanted" "$current"; then
-    forget_copies
     if [[ "$wanted" == "$current" ]]; then say_all "" "This server already has $current. Nothing to do."
     else say_all "" "This server has $current. The stick has only $wanted, which is older. Nothing was changed." "If you expected a newer version, ask ARES for a new stick."; fi
-    answers || say_all "" "But Content Manager does not answer. Restart the server and wait 5 minutes." "If it still does not open: $photo"
+    answers_within 60 || stop "But Content Manager does not answer." "Restart the server, wait 10 minutes and run the same command again." "If you see this twice: $photo"
+    forget_copies
     next_steps
     exit 0
   fi
@@ -342,6 +361,10 @@ main() {
   say ""
   # A power cut can leave a complete copy on the server with the update not yet started.
   if [[ "$best" == "$saved/"* ]]; then file="$best"; else copy_to_server "$best"; fi
+  if ! keep_command; then
+    forget_copies
+    stop "The server could not keep what it needs after a power cut." "Nothing was changed. $photo"
+  fi
   say_all "The update is on the server now. You can take out the stick." "Updating. Do not switch the server off." "" \
     "If the power fails: switch the server on, wait 10 minutes, and type" "  sudo bash $finish_script" ""
   run_updater
