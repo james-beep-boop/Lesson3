@@ -13,6 +13,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 Newer unreleased entries are the files in [`docs/changes/`](changes/README.md), one per change.
 They move here under the version heading at release (`docs/RELEASING.md`).
 
+## v1.36 (2027-01-02)
+
+- New step-by-step Guide page, **Update Content Manager**, for Site administrators on servers that can be updated from a browser. It shows how to update from a phone or a USB stick, and how to go back.
+- The menu shows how many of your own notes for later are waiting, beside **Discuss**, and a box above the notes asks you to review them. Notes stay private until you post them (#1477).
+- A discussion posted from a Classroom Navigator note keeps the slide the note was written for, such as "Written for slide 8", unless the teacher removes it. The form also asks the teacher to say more before posting (#1478).
+- Refuse lesson plan uploads and restores when another plan or a different kind of document already uses one of their document IDs.
+- Uploads now keep version numbers in Recently deleted available for restore. If the next version number changes after review, check the files again before importing.
+- The USB update script for technicians now ends with the command that turns on Lockdown, `sudo ares-school-setup lockdown`. The plain command skips Lockdown once a technician has answered n to it (#1481).
+
 ## v1.35 (2027-01-02)
 
 - **Technicians can update a school server from a USB stick with one command.** The new
@@ -29,6 +38,7 @@ They move here under the version heading at release (`docs/RELEASING.md`).
   could make the server go back to the previous version.
 - When backup setup stops, the page now also says to ask the technician if it stops again.
 - The Guide and manual say to press **Keep** when Chrome says that a file downloaded from the school server is insecure.
+- Put the Backups buttons together, add Cancel to setup, keep dates in status sentences and give a newly started school server two hours before warning about old backups.
 
 ## v1.34 (2027-01-01)
 
