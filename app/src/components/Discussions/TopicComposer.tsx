@@ -6,11 +6,26 @@
  */
 import React, { useState } from 'react'
 
-import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, type PostTag } from '@/lib/discussionText'
+import {
+  MAX_BODY_LENGTH,
+  MAX_TITLE_LENGTH,
+  writtenForLine,
+  type PostTag,
+  type WrittenFor,
+} from '@/lib/discussionText'
 import FormField from '@/components/FormField'
 import { ComposerActions, POST_HINT } from './ComposerParts'
 import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
 import { useComposer } from './useComposer'
+
+/** Still about what the note is about, so the server keeps its slide (`originalOfNote`). */
+const sameReference = (a: ChosenReference | null, b: ChosenReference | null): boolean =>
+  !!a &&
+  !!b &&
+  a.versionId === b.versionId &&
+  !!a.presentation === !!b.presentation &&
+  a.lesson === b.lesson &&
+  a.slide === b.slide
 
 export default function TopicComposer({
   authorId,
@@ -20,12 +35,17 @@ export default function TopicComposer({
   authorId: number
   initialReference: ChosenReference | null
   /** The note for later being posted: its text starts the post, and its tags any reference chosen. */
-  note?: { id: number; text: string; tags: PostTag[] }
+  note?: { id: number; text: string; tags: PostTag[] } & WrittenFor
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState(note?.text ?? '')
   const [reference, setReference] = useState(initialReference)
   const [referencePending, setReferencePending] = useState(false)
+  const [slideRemoved, setSlideRemoved] = useState(false)
+  const writtenFor =
+    note && !slideRemoved && sameReference(reference, initialReference)
+      ? writtenForLine(note)
+      : null
   const { state, locked, submit, retry } = useComposer(authorId)
 
   const onSubmit = (e: React.FormEvent) => {
@@ -38,6 +58,7 @@ export default function TopicComposer({
         body: body.trim(),
         ...referenceData(reference),
         noteId: note?.id,
+        ...(slideRemoved ? { withoutOriginalSlide: true } : {}),
       },
     })
   }
@@ -56,7 +77,20 @@ export default function TopicComposer({
           />
         )}
       </FormField>
-      <FormField label="Post" hint={POST_HINT}>
+      <FormField
+        label="Post"
+        hint={
+          note ? (
+            <>
+              This is your note. Say what happened in class and what would make it better.
+              <br />
+              {POST_HINT}
+            </>
+          ) : (
+            POST_HINT
+          )
+        }
+      >
         {(ids) => (
           <textarea
             {...ids}
@@ -79,6 +113,26 @@ export default function TopicComposer({
         onPendingChange={setReferencePending}
         disabled={locked}
       />
+      {writtenFor && (
+        <div className="disc-picker">
+          <strong>{writtenFor}</strong>{' '}
+          <button
+            type="button"
+            className="btn btn--quiet btn--compact"
+            aria-label={`Remove: ${writtenFor}`}
+            onClick={() => setSlideRemoved(true)}
+            disabled={locked}
+          >
+            Remove
+          </button>
+          {note?.originalSlide != null && (
+            <>
+              <br />
+              <small className="muted">The slide you were on when you wrote the note.</small>
+            </>
+          )}
+        </div>
+      )}
       <ComposerActions
         phase={state.phase}
         message={state.message}

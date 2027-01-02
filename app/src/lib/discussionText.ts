@@ -33,6 +33,24 @@ export const MAX_POST_TAGS = 3
 export const postTagLabels = (tags: readonly PostTag[] | null | undefined): string[] =>
   POST_TAGS.filter(({ value }) => tags?.includes(value)).map(({ label }) => label)
 
+/** Where a note from Classroom Navigator was first written. The slide is the PowerPoint slide number. */
+export interface WrittenFor {
+  originalSlide?: number | null
+  originalVersionLabel?: string | null
+}
+
+/** "Written for slide 5 of version 1.0.4", as the note, the form and the discussion say it; or null. */
+export const writtenForLine = ({
+  originalSlide,
+  originalVersionLabel,
+}: WrittenFor): string | null => {
+  const parts = [
+    originalSlide != null ? `slide ${originalSlide}` : null,
+    originalVersionLabel ? `version ${originalVersionLabel}` : null,
+  ].filter(Boolean)
+  return parts.length ? `Written for ${parts.join(' of ')}` : null
+}
+
 /** Make `%`, `_` and `\` literal in a LIKE pattern. Payload's `like` does not escape them (spike 2026-10-09). */
 export const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`)
 

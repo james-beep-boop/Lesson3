@@ -45,6 +45,16 @@ interface ReferenceLesson {
   key: string | null
 }
 
+type RecordedLesson = { refLesson?: number | null; refLessonKey?: string | null }
+
+/**
+ * Whether two records of a presentation's lesson name the same lesson. An administrator can attach a
+ * presentation to another lesson, which keeps its versions. The permanent key tells that from a lesson
+ * that only got another number. Without a key, the number is all there is.
+ */
+export const samePresentationLesson = (a: RecordedLesson, b: RecordedLesson): boolean =>
+  (a.refLessonKey ?? a.refLesson ?? null) === (b.refLessonKey ?? b.refLesson ?? null)
+
 /**
  * The one reference a message or post may carry. Both kinds at once is refused: a topic or message
  * holds at most one reference (issue 654).

@@ -2583,7 +2583,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       lesson key, lesson plan, presentation and label, as for a post. A `writtenAt` in the future is saved
       as the time received. `originalVersionLabel` and `originalSlide` say where a note from
       Classroom Navigator was first written, when its version had gone or the builder adds its slide
-      (such as the title). They are only shown. The slide is the PowerPoint slide number; `refSlide`
+      (such as the title). They are only shown, and kept with the topic posted from the note (Posting,
+      below). The slide is the PowerPoint slide number; `refSlide`
       is converted from it, because it counts only the presentation's own slides. The PowerPoint also
       depends on the Official lesson plan it was built with, so a slide note is refused
       (`version_gone`) when the plans that can have been used would number the slides differently.
@@ -2609,6 +2610,16 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       `postedTopic` and `postedAt`, and refuses the topic when the note is not the author's, is deleted
       or was already posted. `postedAt` stays when the topic is deleted, so the note does not go back to
       waiting.
+    - **The slide it was written for** (issue 1478). In the same transaction the server copies the note's
+      `originalSlide` and `originalVersionLabel` to the topic, so its reference says "Lesson plan ·
+      Version 1.0.0 · Written for slide 8". It copies them only when the topic names the note's own
+      version and lesson; for a presentation, also its own slide. A presentation's lesson is compared by
+      its permanent key: a new number for the lesson keeps the slide, and attaching the presentation to
+      another lesson drops it. The form shows "Written for
+      slide 8" with **Remove**, which sends the virtual field `withoutOriginalSlide` so that nothing is
+      copied. The two fields are ignored when a browser sends them, and cannot be changed after posting.
+      They are never written to `refSlide`, and Most discussed does not read them: the post counts for
+      its lesson only.
     - **Never counted**, in Most discussed or in the usage counts.
     - **Where.** _Note for later_ is on each lesson of the lesson plan page and on the slide shown in the
       presentation editor's preview. The list is at the top of `/discuss`, under a box that asks the owner

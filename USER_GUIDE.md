@@ -904,12 +904,17 @@ notes. You can finish one later and post it to Discuss.
 5. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**. A box there
    asks you to review them.
 6. To share a useful note, choose **Post to forum**. The new discussion already has the lesson or slide,
-   tags and text from your note. Add a title, change anything you like, and choose **Post**.
+   tags and text from your note. Add a title. Say what happened in class and what would make it better.
+   Then choose **Post**.
 
 - A lesson with notes shows a link such as **You have 2 notes on this lesson**.
 - A posted note moves to **Posted notes**, with a link to its discussion.
 - Notes sent from Classroom Navigator are counted and listed here too. Nothing is posted until you post it.
 - The number goes down when you post or delete a note.
+- Some notes from Classroom Navigator say which slide you were on, such as **Written for slide 8**. This
+  is the slide number in the PowerPoint. The form shows it under the lesson, and your discussion then
+  shows it to everyone. To leave it out, choose **Remove** beside it. It is also left out if you choose
+  another lesson or version, or remove the lesson reference.
 - **Delete** removes a note for good. If you posted it, the discussion stays.
 - You can have 200 notes waiting. After that, post or delete some first.
 

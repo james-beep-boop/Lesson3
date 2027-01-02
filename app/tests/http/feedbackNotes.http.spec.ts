@@ -4,7 +4,7 @@
  *   POST   /api/feedback-notes          make a note, repeats answered by `clientNoteId`
  *   GET    /api/feedback-notes[/:id]    your own only
  *   DELETE /api/feedback-notes/:id      your own only; the row stays, emptied
- *   POST   /api/discussion-topics       { noteId } posts a note
+ *   POST   /api/discussion-topics       { noteId } posts a note, and keeps the slide it was written for
  *   GET    /api/discussion-topics/nav-state   `waitingNotes`: how many of your own are waiting
  */
 import { sql } from '@payloadcms/db-postgres'
@@ -17,6 +17,7 @@ import { drizzleOf } from '../helpers/db'
 import { clearPostingCaps, testSubmissionKey } from '../helpers/discussions'
 import {
   MARK,
+  minimalBundleContent,
   setForumEnabled,
   setupRoleFixture,
   type RoleFixture,
@@ -417,6 +418,190 @@ describe('posting a note to the forum', () => {
     expect(row.postedTopic).toBeNull()
     expect(row.postedAt).toBeTruthy()
     expect((await postTopic({ noteId: note.id })).status).toBe(400)
+  })
+})
+
+describe('the slide a note was written for (issue 1478)', () => {
+  /** Two versions of the fixture plan, each with two lessons. */
+  const plans: number[] = []
+  beforeAll(async () => {
+    const content = minimalBundleContent()
+    const lesson = content.lessons[0]!
+    for (const semver of ['1.0.5', '1.0.6']) {
+      const { id } = await fx.payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...content,
+          lessons: [lesson, { ...lesson, title: `${MARK}Lesson Two` }],
+          lessonPlan: fx.plan.id,
+          subjectGrade: fx.subjectGrade.id,
+          semver,
+          title: `${MARK}Two lessons`,
+        } as never,
+      })
+      plans.push(id)
+    }
+  })
+
+  /** A note as Classroom Navigator's address saves it, on lesson 1 of the first version. */
+  const slideNote = (extra: Record<string, unknown> = {}, as: RoleKey = 'editor') =>
+    fx.payload.create({
+      collection: 'feedback-notes',
+      data: {
+        owner: fx.users[as].id,
+        clientNoteId: testSubmissionKey(),
+        refVersion: plans[0],
+        refLesson: 1,
+        originalSlide: 8,
+        text: 'Too much text on this slide.',
+        writtenAt: new Date().toISOString(),
+        source: 'classroom-manager',
+        ...extra,
+      } as never,
+    })
+  const unchanged = () => ({ refVersion: plans[0], refLesson: 1 })
+  /** Post as the Teacher with editing access, and return the stored topic. */
+  const posted = async (extra: Record<string, unknown>) => {
+    const res = await postTopic(extra, 'editor')
+    expect(res.status, res.text).toBe(201)
+    return topicRow(res.body.doc!.id)
+  }
+  const topicRow = (id: number) =>
+    fx.payload.findByID({ collection: 'discussion-topics', id, depth: 0, overrideAccess: true })
+  const page = async (id: number, as: RoleKey) => {
+    const res = await fetch(url(`/discuss/${id}`), {
+      headers: { Cookie: `payload-token=${tokens[as]}` },
+    })
+    expect(res.status).toBe(200)
+    return res.text()
+  }
+
+  it('stays with the post, and every reader sees it', async () => {
+    const topic = await posted({ noteId: (await slideNote()).id, ...unchanged() })
+    expect(topic).toMatchObject({ originalSlide: 8, originalVersionLabel: null, refSlide: null })
+    for (const role of ['teacher', 'editor', 'siteAdmin'] as const) {
+      expect(await page(topic.id, role), role).toContain(
+        'Lesson plan · Version 1.0.5 · Written for slide 8',
+      )
+    }
+  })
+
+  it('keeps the version it was written for, and says both', async () => {
+    const note = await slideNote({ originalVersionLabel: '1.0.4' })
+    const topic = await posted({ noteId: note.id, ...unchanged() })
+    expect(topic).toMatchObject({ originalSlide: 8, originalVersionLabel: '1.0.4' })
+    expect(await page(topic.id, 'teacher')).toContain('Written for slide 8 of version 1.0.4')
+  })
+
+  it('stays with a post about a presentation, until the teacher chooses one of its slides', async () => {
+    /** On the presentation as a whole, saved through the address so that the server writes its lesson. */
+    const onDeck = async () => {
+      const { id } = await madeNote({ refSlide: undefined }, 'editor')
+      await fx.payload.update({ collection: 'feedback-notes', id, data: { originalSlide: 8 } })
+      return id
+    }
+    const first = await posted({ noteId: await onDeck(), refDeckVersion: deckVersionId })
+    expect(first).toMatchObject({ originalSlide: 8, refSlide: null })
+    const second = await posted({
+      noteId: await onDeck(),
+      refDeckVersion: deckVersionId,
+      refSlide: 2,
+    })
+    expect(second).toMatchObject({ originalSlide: null, refSlide: 2 })
+  })
+
+  it.each([
+    ['presses Remove', () => ({ ...unchanged(), withoutOriginalSlide: true })],
+    ['chooses another lesson', () => ({ refVersion: plans[0], refLesson: 2 })],
+    ['chooses the whole lesson plan', () => ({ refVersion: plans[0] })],
+    ['chooses another version', () => ({ refVersion: plans[1], refLesson: 1 })],
+    ['chooses a presentation', () => ({ refDeckVersion: deckVersionId })],
+    ['removes the reference', () => ({})],
+  ])('is left out when the teacher %s', async (_name, reference) => {
+    const note = await slideNote({ originalVersionLabel: '1.0.4' })
+    const topic = await posted({ noteId: note.id, ...reference() })
+    expect([topic.originalSlide, topic.originalVersionLabel]).toEqual([null, null])
+    expect((await stored(note.id)).postedTopic).toBe(topic.id)
+    expect(await page(topic.id, 'teacher')).not.toContain('Written for')
+  })
+
+  it('is never taken from the browser, with or without a note', async () => {
+    const forged = { ...unchanged(), originalSlide: 3, originalVersionLabel: '9.9.9' }
+    const alone = await posted(forged)
+    expect([alone.originalSlide, alone.originalVersionLabel]).toEqual([null, null])
+    expect(await page(alone.id, 'teacher')).not.toContain('Written for')
+    const withNote = await posted({ ...forged, noteId: (await slideNote()).id })
+    expect([withNote.originalSlide, withNote.originalVersionLabel]).toEqual([8, null])
+    const removed = { ...forged, noteId: (await slideNote()).id, withoutOriginalSlide: true }
+    expect((await posted(removed)).originalSlide).toBeNull()
+  })
+
+  it("someone else's note, a deleted one and a posted one are still refused, with no discussion", async () => {
+    const title = `${MARK}Refused slide note`
+    const theirs = await slideNote({}, 'teacher')
+    const gone = await slideNote({ deletedAt: new Date().toISOString() })
+    const used = await slideNote()
+    await posted({ noteId: used.id, ...unchanged() })
+    for (const { id } of [theirs, gone, used]) {
+      const res = await postTopic({ title, noteId: id, ...unchanged() }, 'editor')
+      expect(res.status, res.text).toBe(400)
+    }
+    expect(await topicsFrom(title)).toBe(0)
+  })
+
+  it('cannot be changed after posting; editing, redacting and withdrawing leave it', async () => {
+    const { id } = await posted({ noteId: (await slideNote()).id, ...unchanged() })
+    const change = { originalSlide: 9, originalVersionLabel: '9.9.9' }
+    const path = `/api/discussion-topics/${id}`
+    for (const role of ['editor', 'siteAdmin'] as const) {
+      expect((await call('PATCH', path, role, change)).status, role).toBe(403)
+    }
+    for (const data of [{ originalSlide: 9 }, { originalVersionLabel: '9.9.9' }]) {
+      await expect(
+        fx.payload.update({ collection: 'discussion-topics', id, data, overrideAccess: true }),
+      ).rejects.toThrow(/cannot be edited/)
+    }
+    const edit = { title: `${MARK}Edited`, body: 'Edited', expectedEditedAt: null, ...change }
+    expect((await call('POST', `${path}/edit`, 'editor', edit)).status).toBe(200)
+    expect((await call('POST', `${path}/redact`, 'siteAdmin', { title: true })).status).toBe(200)
+    expect((await call('POST', `${path}/withdraw`, 'editor', {})).status).toBe(200)
+    expect(await topicRow(id)).toMatchObject({
+      refLesson: 1,
+      originalSlide: 8,
+      originalVersionLabel: null,
+    })
+  })
+
+  it('is not counted as a slide: Most discussed and its CSV count the post for the lesson', async () => {
+    const csv = async (level: 'lesson' | 'slide') => {
+      const query = `period=all&subject=${fx.subject.id}&level=${level}`
+      const res = await call(
+        'GET',
+        `/api/discussion-topics/most-discussed.csv?${query}`,
+        'siteAdmin',
+      )
+      expect(res.status, res.text).toBe(200)
+      return res.text
+    }
+    /** The "topics" column, ninth from the end, added up over the rows. */
+    const topics = (text: string) =>
+      text
+        .trim()
+        .split('\r\n')
+        .slice(1)
+        .reduce((sum, line) => sum + Number(line.split(',').at(-9)), 0)
+    const mostDiscussed = async () => {
+      const path = `/discuss/most-discussed?period=all&subject=${fx.subject.id}&level=slide`
+      const headers = { Cookie: `payload-token=${tokens.teacher}` }
+      const res = await fetch(url(path), { headers })
+      expect(res.status).toBe(200)
+      return res.text()
+    }
+    const before = { lesson: await csv('lesson'), slide: await csv('slide') }
+    await posted({ noteId: (await slideNote()).id, ...unchanged() })
+    expect(await csv('slide')).toBe(before.slide)
+    expect(topics(await csv('lesson'))).toBe(topics(before.lesson) + 1)
+    expect(await mostDiscussed()).not.toMatch(/Slide 8\b/)
   })
 })
 

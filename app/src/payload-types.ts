@@ -1342,6 +1342,9 @@ export interface DiscussionTopic {
   withdrawnAt?: string | null;
   usageKey?: string | null;
   noteId?: number | null;
+  withoutOriginalSlide?: boolean | null;
+  originalVersionLabel?: string | null;
+  originalSlide?: number | null;
   pinnedAt?: string | null;
   handledAt?: string | null;
   handledBy?: (number | null) | User;
@@ -2719,6 +2722,9 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   withdrawnAt?: T;
   usageKey?: T;
   noteId?: T;
+  withoutOriginalSlide?: T;
+  originalVersionLabel?: T;
+  originalSlide?: T;
   pinnedAt?: T;
   handledAt?: T;
   handledBy?: T;
