@@ -66,7 +66,9 @@ export function StatusTable({
             </th>
             <td className="status-table__status">
               <span className="status-table__value" data-status={row.tone}>
-                <TimedText text={row.value} />
+                <span>
+                  <TimedText text={row.value} />
+                </span>
               </span>
               {row.action}
               {(row.description || row.setting || row.detail) && (

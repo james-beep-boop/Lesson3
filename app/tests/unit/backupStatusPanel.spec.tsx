@@ -20,8 +20,9 @@ describe('school recovery key presentation', () => {
       now: new Date('2026-10-27T01:00:00Z'),
     })
     const html = renderToStaticMarkup(<BackupStatusPanel status={status} />)
-    expect(html).toContain('Password-locked (set up ')
-    expect(html).toMatch(/<time[^>]*>27 Oct 2026<\/time>/)
+    expect(html).toMatch(
+      /class="status-table__value"[^>]*><span>Password-locked \(set up <time[^>]*>27 Oct 2026<\/time>\)<\/span>/,
+    )
     expect(html).not.toContain('23:30 UTC')
     expect(html).toContain('encrypted backup, school-recovery-key.age and the backup password')
   })

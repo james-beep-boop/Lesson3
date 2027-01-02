@@ -25,6 +25,17 @@
   margin-block: var(--app-space-2);
 }
 
+.actions > :global(.btn) {
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 479px) {
+  .driveActions > :global(.btn) {
+    padding-inline: var(--app-space-1);
+  }
+}
+
 .field {
   display: block;
   box-sizing: border-box;
@@ -82,12 +93,6 @@
   .sheet dl {
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--app-space-3);
-  }
-}
-
-@media (max-width: 479px) {
-  .actions > * {
-    width: 100%;
   }
 }
 

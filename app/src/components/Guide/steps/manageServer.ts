@@ -83,15 +83,15 @@ export const manageServer: StepGuide = {
         {
           do: [
             'Open *Manage*, then *Backups*.',
-            'Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. The disk backup should be no more than a day old, and the USB backup no more than 30 days old.',
-            'If a line is red or says *Overdue*, or the newest backup is old, tell your technician.',
+            'Read the *Status* of each line, starting with *Disk backup*. The limit is one week for disk and online copies and 30 days for USB, unless your technician changes it.',
+            'If the server has just been switched on, give it time to make the next backup. If a line is red or says *Overdue*, tell your technician.',
           ],
           // Arrows 1 and 2 point to the section and the Disk backup line.
           picture: {
             file: 'backups.png',
             alt: 'The Backups section in Manage.',
           },
-          worked: 'The newest disk backup is from today or yesterday.',
+          worked: 'The *Disk backup* line says *Up to date*.',
         },
       ],
       more: [

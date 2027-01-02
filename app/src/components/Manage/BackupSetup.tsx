@@ -1,7 +1,7 @@
 'use client'
 
 import { PRODUCT_NAME } from '@/lib/productName'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { teachingMaterialsBusyMessage } from '../../lib/backupJobProtocol'
 import type {
@@ -16,7 +16,6 @@ import type {
 import { recoveryCommands } from '../../lib/recoverySheet'
 import { holdScreenOn } from '../../lib/screenWakeLock'
 import Modal from '../Modal'
-import { usePanelOpen } from './Accordion'
 import { readRecent, runBackupJob } from './backupControlClient'
 import { backupResultClass, backupResultText } from './backupJobText'
 import styles from './backupSetup.module.css'
@@ -109,11 +108,14 @@ type Phase =
   | { name: 'sheet' }
   | { name: 'done' }
 
-type BackupSetupProps = { school: string | null; installation: string | null; startLabel?: string }
-
-export function ManageBackupSetup(props: BackupSetupProps) {
-  const open = usePanelOpen('system.backups')
-  return <BackupSetup {...props} open={open} />
+type BackupSetupProps = {
+  school: string | null
+  installation: string | null
+  startLabel?: string
+  open?: boolean
+  actions?: ReactNode
+  startDisabled?: boolean
+  onStart?: () => void
 }
 
 /**
@@ -129,7 +131,10 @@ export function BackupSetup({
   installation,
   startLabel = 'Set up backups',
   open = true,
-}: BackupSetupProps & { open?: boolean }) {
+  actions,
+  startDisabled,
+  onStart,
+}: BackupSetupProps) {
   const router = useRouter()
   const driveName = useId()
   const typedId = useId()
@@ -165,6 +170,7 @@ export function BackupSetup({
   }, [])
 
   async function start() {
+    onStart?.()
     setPhase({ name: 'loading' })
     setNotice('')
     setWritten(false)
@@ -188,6 +194,14 @@ export function BackupSetup({
     } else {
       setPhase({ name: 'password' })
     }
+  }
+
+  function cancelSetup() {
+    setStatus(undefined)
+    setPassword('')
+    setNotice('')
+    setExternal(null)
+    setPhase({ name: 'idle' })
   }
 
   async function lookForDrives() {
@@ -426,19 +440,28 @@ export function BackupSetup({
     external?.kind === 'usb' ? external.place : disk || '/var/lib/lesson3-backups',
   )
   const waitingForMaterials = offeringSetup && materialsBusy === true
+  const cancel = (
+    <button type="button" className={button} onClick={cancelSetup}>
+      Cancel
+    </button>
+  )
 
   return (
     <div className={styles.setup}>
       {phase.name === 'idle' && (
-        <button
-          type="button"
-          className={primary}
-          disabled={materialsBusy !== false}
-          onClick={() => void start()}
-        >
-          {startLabel}
-        </button>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={primary}
+            disabled={materialsBusy !== false || startDisabled}
+            onClick={() => void start()}
+          >
+            {startLabel}
+          </button>
+          {actions}
+        </div>
       )}
+      {phase.name === 'done' && actions && <div className={styles.actions}>{actions}</div>}
       {phase.name === 'loading' && <p role="status">Looking at this server…</p>}
 
       {phase.name === 'drive' && (
@@ -481,13 +504,14 @@ export function BackupSetup({
               </p>
             )}
           </fieldset>
-          <div className={styles.actions}>
+          <div className={`${styles.actions} ${styles.driveActions}`}>
             <button type="submit" className={primary}>
               Continue
             </button>
             <button type="button" className={button} onClick={() => void lookForDrives()}>
               Look again
             </button>
+            {cancel}
           </div>
         </form>
       )}
@@ -527,6 +551,7 @@ export function BackupSetup({
             <button type="button" className={button} onClick={() => void start()}>
               Back to backup setup
             </button>
+            {cancel}
           </div>
         </div>
       )}
@@ -578,6 +603,7 @@ export function BackupSetup({
                 <button type="button" className={primary} onClick={() => setWritten(true)}>
                   I have written it down
                 </button>
+                {cancel}
               </div>
             </>
           ) : null}
@@ -631,6 +657,7 @@ export function BackupSetup({
                     Start again with a new password
                   </button>
                 )}
+                {cancel}
               </div>
             </>
           )}
