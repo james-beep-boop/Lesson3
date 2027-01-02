@@ -16,10 +16,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
   useRouter: () => ({ refresh: nav.refresh }),
 }))
-import NavigationFreshness, { type NavState } from '../../src/components/AppNav/NavigationFreshness'
+import NavigationFreshness, {
+  DISCUSSION_READ_EVENT,
+  type NavState,
+} from '../../src/components/AppNav/NavigationFreshness'
 import MarkThreadRead from '../../src/components/Discussions/MarkThreadRead'
 
-const ON: NavState = { forumEnabled: true, unread: false }
+const ON: NavState = { forumEnabled: true, unread: false, waitingNotes: 0 }
 
 function answer(body: unknown, status = 200) {
   const fetchMock = vi.fn(
@@ -57,6 +60,44 @@ describe('navigation freshness', () => {
     ])
     expect(nav.refresh).not.toHaveBeenCalled()
   })
+  it('shows the notes waiting, beside the dot when both, and nothing at 0', () => {
+    const shown = (state: Partial<NavState>) => {
+      const { container, unmount } = render(<NavigationFreshness rendered={{ ...ON, ...state }} />)
+      const result = {
+        text: container.textContent,
+        dot: container.querySelector('.app-nav__dot') !== null,
+        badge: container.querySelector('.app-nav__badge[aria-hidden="true"]')?.textContent,
+      }
+      unmount()
+      return result
+    }
+    expect(shown({})).toEqual({ text: '', dot: false, badge: undefined })
+    expect(shown({ waitingNotes: 3 })).toEqual({
+      text: '3 (3 notes to review)',
+      dot: false,
+      badge: '3',
+    })
+    expect(shown({ waitingNotes: 1, unread: true })).toEqual({
+      text: ' (unread discussions)1 (1 note to review)',
+      dot: true,
+      badge: '1',
+    })
+  })
+
+  it('updates the number in place, and the next navigation compares with it', async () => {
+    const fetchMock = answer({ ...ON, waitingNotes: 2 })
+    const rendered = { ...ON, waitingNotes: 3 }
+    const { rerender } = render(<NavigationFreshness rendered={rendered} />)
+    expect(screen.getByText('(3 notes to review)')).toBeTruthy()
+    window.dispatchEvent(new Event(DISCUSSION_READ_EVENT))
+    await waitFor(() => expect(screen.getByText('(2 notes to review)')).toBeTruthy())
+    nav.path = '/'
+    rerender(<NavigationFreshness rendered={rendered} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(nav.refresh).not.toHaveBeenCalled()
+  })
+
   it('does nothing on arrival or for an unchanged URL', () => {
     const fetchMock = answer(ON)
     const { rerender } = render(<NavigationFreshness rendered={ON} />)
@@ -123,10 +164,11 @@ describe('navigation freshness', () => {
     }
   })
 
-  it('re-renders the route when the forum was switched off, or the dot changed', async () => {
+  it('re-renders the route when the forum was switched off, the dot changed, or the number did', async () => {
     for (const now of [
-      { forumEnabled: false, unread: false },
-      { forumEnabled: true, unread: true },
+      { ...ON, forumEnabled: false },
+      { ...ON, unread: true },
+      { ...ON, waitingNotes: 1 },
     ]) {
       nav.refresh.mockClear()
       answer(now)
@@ -160,7 +202,7 @@ describe('navigation freshness', () => {
   })
 
   it('compares with the latest render, so a refresh that caught up stops further refreshes', async () => {
-    const off = { forumEnabled: false, unread: false }
+    const off = { ...ON, forumEnabled: false }
     const fetchMock = answer(off)
     const { rerender } = render(<NavigationFreshness rendered={ON} />)
     // The layout re-rendered (after a refresh) and now shows the forum off.

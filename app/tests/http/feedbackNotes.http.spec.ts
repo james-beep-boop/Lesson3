@@ -5,6 +5,7 @@
  *   GET    /api/feedback-notes[/:id]    your own only
  *   DELETE /api/feedback-notes/:id      your own only; the row stays, emptied
  *   POST   /api/discussion-topics       { noteId } posts a note
+ *   GET    /api/discussion-topics/nav-state   `waitingNotes`: how many of your own are waiting
  */
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -416,6 +417,47 @@ describe('posting a note to the forum', () => {
     expect(row.postedTopic).toBeNull()
     expect(row.postedAt).toBeTruthy()
     expect((await postTopic({ noteId: note.id })).status).toBe(400)
+  })
+})
+
+describe('the number waiting, in nav-state', () => {
+  const navState = (as?: RoleKey) => call('GET', '/api/discussion-topics/nav-state', as)
+  const waiting = async (as: RoleKey) => {
+    const res = await navState(as)
+    expect(res.status, res.text).toBe(200)
+    return (res.body as { waitingNotes?: number }).waitingNotes
+  }
+
+  it('signed out → 401, with no number', async () => {
+    await madeNote()
+    const res = await navState()
+    expect(res.status).toBe(401)
+    expect(res.text).not.toContain('waitingNotes')
+  })
+
+  it('counts only your own, for a Site Administrator too', async () => {
+    for (let n = 0; n < 3; n++) await madeNote()
+    await madeNote({}, 'editor')
+    expect(await waiting('teacher')).toBe(3)
+    expect(await waiting('editor')).toBe(1)
+    expect(await waiting('siteAdmin')).toBe(0)
+  })
+
+  it('leaves out posted and deleted notes', async () => {
+    const [posted, deleted] = [await madeNote(), await madeNote(), await madeNote()]
+    expect(await waiting('teacher')).toBe(3)
+    expect((await postTopic({ noteId: posted!.id })).status).toBe(201)
+    expect(await waiting('teacher')).toBe(2)
+    expect((await call('DELETE', `/api/feedback-notes/${deleted!.id}`, 'teacher')).status).toBe(200)
+    expect(await waiting('teacher')).toBe(1)
+  })
+
+  it('is 0 while Discussions are off, and comes back with them', async () => {
+    await madeNote()
+    await setForumEnabled(fx.payload, false)
+    expect(await waiting('teacher')).toBe(0)
+    await setForumEnabled(fx.payload, true)
+    expect(await waiting('teacher')).toBe(1)
   })
 })
 

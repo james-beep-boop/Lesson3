@@ -7,6 +7,7 @@ import {
   commitTransaction,
   initTransaction,
   killTransaction,
+  type Payload,
   type PayloadRequest,
   type Where,
 } from 'payload'
@@ -23,6 +24,24 @@ const MAX_WAITING_NOTES = 200
 /** Notes still waiting to be posted: neither posted nor deleted. */
 export const waitingNotes: Where = {
   and: [{ postedAt: { exists: false } }, { deletedAt: { exists: false } }],
+}
+
+/**
+ * How many of `ownerId`'s own notes are waiting. Runs as the system, so a caller passes only the
+ * signed-in person's id. It does not read the forum switch: notes are off with it, so ask only while on.
+ */
+export async function countWaitingNotes(
+  payload: Payload,
+  ownerId: number,
+  req?: PayloadRequest,
+): Promise<number> {
+  const { totalDocs } = await payload.count({
+    collection: 'feedback-notes',
+    where: { and: [{ owner: { equals: ownerId } }, waitingNotes] },
+    overrideAccess: true,
+    req,
+  })
+  return totalDocs
 }
 
 /** Why a note was refused, in the words of Classroom Navigator's contract (section 6a). */
@@ -138,13 +157,7 @@ async function findOrSave(
   if (reference.refVersion == null && reference.refDeckVersion == null) {
     throw new APIError('A note needs a lesson plan or a presentation.', 400)
   }
-  const { totalDocs } = await payload.count({
-    collection: 'feedback-notes',
-    where: { and: [{ owner: { equals: user.id } }, waitingNotes] },
-    overrideAccess: true,
-    req,
-  })
-  if (totalDocs >= MAX_WAITING_NOTES) {
+  if ((await countWaitingNotes(payload, user.id, req)) >= MAX_WAITING_NOTES) {
     throw new NoteRefusal(
       'You have 200 notes waiting. Post or delete some first.',
       400,
