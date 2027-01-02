@@ -852,7 +852,7 @@ describe('conflicts between files', () => {
 })
 
 it('refuses a presentation or handout ID that a stored supporting document has', () => {
-  const held = { id: ID, kind: 'quick-check', deck: null, file: 7, name: null }
+  const held = { id: ID, kind: 'quick-check', plan: null, deck: null, file: 7, name: null }
   const presentation = { raw: { documents: { Presentation: ID } } }
   const handout = { raw: {}, aids: { aids: [{ title: 'Plants', documentId: ID }] } }
   for (const file of [presentation, handout])

@@ -1,11 +1,12 @@
 import type { Payload } from 'payload'
 
-import { documentIdHolders } from '../decks/versionIdentity'
+import { documentIdHolders, otherHolder } from '../decks/versionIdentity'
 import { lessonAttachmentSelect, type LessonForDocuments } from '../lib/derivedLessonEffects'
 import { formatDay } from '../lib/formatDate'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
 import { relId } from '../lib/relId'
 import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
+import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
 import type { LessonBundleVersion } from '../payload-types'
 import { IngestError } from './errors'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
@@ -58,25 +59,50 @@ export function checkNumberClaims(prepared: Prepared[], official?: OfficialPrevi
   return rejected
 }
 
-/** Lesson plan files with a document ID that another kind of document here has (issues 1201, 1215). */
-export async function presentationIdClaims(req: IngestReq, prepared: Prepared[]) {
+/** Refuse both files in a batch with a shared ID, and any file whose ID belongs to another document. */
+export async function planDocumentIdClaims(req: IngestReq, prepared: Prepared[]) {
   const claims = prepared.flatMap((item) =>
     Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({ item, kind, id })),
   )
-  const holders = await documentIdHolders(req, claims)
-  return claims.flatMap(({ item, kind, id }) => {
-    const other = holders.find(
-      (held) => held.id === id && (held.deck !== null || held.file != null),
+  const seen = new Map<string, (typeof claims)[number]>()
+  const rejected = new Map<Prepared, string>()
+  const refuse = ({ item, kind, id }: (typeof claims)[number], other: Prepared) => {
+    if (rejected.has(item)) return
+    rejected.set(
+      item,
+      `This file and “${other.label ?? other.name}” use the same document ID. Ask whoever made the files. ${TECHNICAL_DETAILS} META.documents.${kind} has ${id}.`,
     )
-    return other
-      ? [
-          {
-            item,
-            error: `META.documents.${kind}: ${id} already belongs to ${other.file != null ? 'a supporting document' : `${other.kind} of a presentation`} here. Check the document IDs in the upstream file.`,
-          },
-        ]
-      : []
-  })
+  }
+  for (const claim of claims) {
+    const first = seen.get(claim.id)
+    if (first) {
+      refuse(claim, first.item)
+      refuse(first, claim.item)
+    } else seen.set(claim.id, claim)
+  }
+  const holders = await documentIdHolders(req, claims)
+  for (const { item, kind, id } of claims) {
+    if (rejected.has(item)) continue
+    const other = otherHolder(holders, { kind, id }, { plan: item.existingPlanId })
+    if (!other) continue
+    const differentPlan = other.plan != null && other.plan !== item.existingPlanId
+    const owner =
+      other.file != null
+        ? 'A supporting document'
+        : other.deck != null
+          ? 'A document in a saved presentation'
+          : differentPlan
+            ? `A document in another saved lesson plan${other.name ? ` (“${other.name}”)` : ''}`
+            : 'A different document in this lesson plan'
+    const retry = differentPlan
+      ? ' If the saved lesson plan is the wrong one, delete it and upload again.'
+      : ''
+    rejected.set(
+      item,
+      `${owner} already uses this document ID. Ask whoever made the files.${retry} ${TECHNICAL_DETAILS} META.documents.${kind} has ${id}, already used for ${other.kind}.`,
+    )
+  }
+  return [...rejected].map(([item, error]) => ({ item, error }))
 }
 
 const replacedPlanMessage = (date: string) =>
