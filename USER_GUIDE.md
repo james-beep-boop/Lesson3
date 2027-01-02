@@ -227,6 +227,9 @@ students the blank Student Summary Table to fill in what they observed, learned 
 2. Look for the small picture of a screen on the lesson's row. Open that lesson.
 3. In the presentation box at the top, choose _PowerPoint_ to present or _PDF_ to read or print.
 
+If Chrome says that a file from Content Manager is insecure, press **Keep**. This is normal on the
+school server, for any file you download from it. On other websites, be careful with this warning.
+
 Choose _Teacher aids_ to get the teacher notes. If the lesson has handouts, their answer keys or
 reference figures, you get those too. Keep the teacher notes for your own use.
 
