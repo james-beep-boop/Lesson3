@@ -35,7 +35,7 @@ fi
 
 # Shown on the screen, so an old copy on a stick is easy to spot. The file name never changes: technicians
 # type it. Put today's date here with every change, and "second version" for another one on the same day.
-SCRIPT_DATE='2 January 2027, second version'
+SCRIPT_DATE='2 January 2027, third version'
 # The first release whose backup setup still works after an update made the server's first backup
 # (#1447). Before the school has set up its own backups, an older release is not offered.
 FIRST_BEFORE_BACKUPS=v1.34
@@ -240,6 +240,7 @@ run_updater() {
   reason="$(tail -c "+$((start + 1))" "$log" | sed -n 's/^update: ERROR: //p' | tail -n 1)"
 }
 
+# The setup program without "lockdown" skips Lockdown for good once a technician has answered n to it.
 next_steps() {
   local lockdown=
   if command -v ares-school-setup >/dev/null 2>&1 && ! nft list table inet ares_internet_lockdown >/dev/null 2>&1; then
@@ -248,9 +249,9 @@ next_steps() {
   if [[ ! -s "$target/out/ops/backup-setup.json" ]]; then
     say_all "" "NEXT: in Content Manager open Manage, then Backups, and set up the school's backups." \
       "You need a USB drive for the backups. Do not use this stick."
-    [[ -z "$lockdown" ]] || say "After that, run  sudo ares-school-setup  and turn on Lockdown."
+    [[ -z "$lockdown" ]] || say "After that, turn on Lockdown. Type  sudo ares-school-setup lockdown"
   elif [[ -n "$lockdown" ]]; then
-    say_all "" "NEXT: run  sudo ares-school-setup  and turn on Lockdown."
+    say_all "" "NEXT: turn on Lockdown. Type  sudo ares-school-setup lockdown"
   fi
 }
 
