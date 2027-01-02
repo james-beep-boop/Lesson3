@@ -2128,7 +2128,7 @@ The server needs the three files. Send them from your phone, or plug in a USB st
 1. On the update page, go to *Send update files from this phone or computer*. Tap the button under *Update files*.
 2. Choose all three files together.
 3. Tap *Send files*.
-4. Keep the page open and the phone awake until it says *Update files sent.* If it says that the upload paused, tap *Resume upload*.
+4. Keep the page open and the screen on until it says *Update files sent.* This can take 5 to 30 minutes. If it says that the upload paused, tap *Resume upload*.
 
 [![Send update files from this phone or computer, with the file button and Send files.](app/public/guide/steps/update-server/send.png)](app/public/guide/steps/update-server/send.png)
 
@@ -2194,11 +2194,11 @@ This puts back the old version, and everything as it was just before the update.
 1. On the update page, tap *Go back to version…*.
 2. Read the date. Type your sign-in password.
 3. Type `GO BACK`, then tap *Go back*.
-4. Leave the page open until it answers.
+4. Leave the page open. After a minute or so, the sign-in page can open. Sign in again.
 
 [![The page that asks you to type GO BACK, and warns that newer work will be lost.](app/public/guide/steps/update-server/go-back.png)](app/public/guide/steps/update-server/go-back.png)
 
-**When it worked:** The page says that Content Manager went back to the old version.
+**When it worked:** On the update page, *Installed version* shows the old version again.
 
 <!-- END update-server -->
 
