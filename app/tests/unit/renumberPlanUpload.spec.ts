@@ -75,7 +75,8 @@ function request(bound = false) {
         return { docs: [] }
     }
   }
-  return { payload: { find, findByID: async () => plan } } as unknown as IngestReq
+  const db = { drizzle: { execute: async () => ({ rows: [] }) } }
+  return { payload: { db, find, findByID: async () => plan } } as unknown as IngestReq
 }
 
 const intro = (id = 'ARES-U-00009102') =>

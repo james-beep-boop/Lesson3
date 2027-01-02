@@ -3,6 +3,7 @@ import { APIError, type PayloadRequest } from 'payload'
 
 import { isSiteAdmin, staffUser } from '../access'
 import { attachmentAtUpload } from '../hooks/derivedDocumentAttachment'
+import { IngestError, staleUpload } from '../ingest/errors'
 import type { PlanUpdate } from '../ingest/releaseDecision'
 import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 import {
@@ -15,7 +16,7 @@ import { formatDay } from '../lib/formatDate'
 import { deckReleaseFingerprint } from '../lib/identity/deckReleaseFingerprint'
 import { relId } from '../lib/relId'
 import { replaceSeries } from '../lib/replaceSeries'
-import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
+import { compareVersionOrder, heldSemvers, nextSemverFrom } from '../lib/semver'
 import { lockRows, txDb } from '../lib/txDb'
 import { deckSeries, isImportedDeckVersion } from '../lib/versionSeries'
 import type { Deck, DeckVersion } from '../payload-types'
@@ -121,7 +122,7 @@ export async function writeImportDeck(
   req: PayloadRequest,
   target: DeckTarget,
   spec: DeckImportSpec,
-  existing?: { deck: Deck; update: PlanUpdate },
+  existing?: { deck: Deck; update: PlanUpdate; expectedSemver?: string },
   trustedFolder?: boolean,
 ): Promise<{ deckId: number; versionId: number; semver: string; official: boolean }> {
   await refuseTakenDocumentIds(req, spec, existing?.deck.id)
@@ -139,6 +140,11 @@ export async function writeImportDeck(
     req,
   })
   const history = await deckImportHistory(req, deck)
+  const replace = history.officialImported && existing.update === 'replace'
+  const semver = replace ? '1.0.0' : history.nextMajor
+  // A held version can be purged even while the upload holds the presentation's row lock.
+  if (existing.expectedSemver !== undefined && semver !== existing.expectedSemver)
+    throw new IngestError(staleUpload)
   // Old files can't creep back by any upload route: refused here, under the presentation's lock.
   const replaced = await replacedDeckVersion(req, history.versions, spec)
   if (replaced) throw new APIError(replacedPresentationMessage(replaced.replacedAt!), 409)
@@ -151,7 +157,7 @@ export async function writeImportDeck(
   }
   const context = { [DECK_IMPORT_CONTENT]: { raw: spec.raw, aids: spec.aids } }
   const importFingerprint = deckImportFingerprint(spec)
-  if (history.officialImported && existing.update === 'replace') {
+  if (replace) {
     const { versionId } = await replaceSeries(req, deckSeries, deck.id, {
       data,
       context,
@@ -159,9 +165,8 @@ export async function writeImportDeck(
       // The caller prewarms the new version after its commit, not the Decks hook before it.
       parentContext: { [PREWARM_AFTER_COMMIT]: true },
     })
-    return { deckId: deck.id, versionId, semver: '1.0.0', official: true }
+    return { deckId: deck.id, versionId, semver, official: true }
   }
-  const semver = history.nextMajor
   const version = await req.payload
     .create({
       collection: 'deck-versions',
@@ -330,6 +335,8 @@ export async function deckImportHistory(
   const versions = docs as HistoryVersion[]
   const official = versions.find(({ id }) => id === relId(deck.officialVersion))
   const round = deck.round ?? 1
+  const id = String(deck.id)
+  const held = await heldSemvers(req, deckSeries, new Map([[id, round]]))
   const imports = versions
     .filter((version) => !version.replacedAt && isImportedDeckVersion(version))
     .sort(compareVersionOrder)
@@ -356,7 +363,10 @@ export async function deckImportHistory(
     ),
     /** The next whole version in the presentation's current round. */
     nextMajor: nextSemverFrom(
-      versions.filter((version) => (version.round ?? 1) === round).map(({ semver }) => semver),
+      [
+        ...versions.filter((version) => (version.round ?? 1) === round).map(({ semver }) => semver),
+        ...(held.get(id) ?? []),
+      ],
       'major',
     ),
     /** The newest import in sight: a new version's source, so Combine finds the shared ancestor. */
