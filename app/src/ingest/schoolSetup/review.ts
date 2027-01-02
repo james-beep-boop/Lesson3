@@ -15,7 +15,14 @@ import type {
   UploadInput,
   UploadRow,
 } from '../aresUpload/types'
-import { claimedDocumentIds, documentConflicts, type AresDocument } from '../documentIdentity'
+import {
+  claimedDocumentIds,
+  documentConflicts,
+  planDocumentConflicts,
+  planDocumentIds,
+  type AresDocument,
+  type PlanDocumentClaim,
+} from '../documentIdentity'
 import { sha256 } from '../lessonManifest'
 import { installedMaterials } from './installed'
 import {
@@ -126,6 +133,7 @@ export async function reviewTeachingMaterials(
   const enabled = (id: string) => !selected || selected.includes(id)
   const stock = await installedMaterials(req)
   const batches: SourceBatch[] = []
+  const planClaims: PlanDocumentClaim<UploadInput>[] = []
   let nextId = 0
   for (const source of sources) {
     const inspection = await inspectSetupSource(source)
@@ -141,6 +149,9 @@ export async function reviewTeachingMaterials(
         const material = kind && materialKinds[kind]
         const identity = aresDocument(file)
         if (material && !(identity && notKept(identity))) contents.push(material)
+        if (enabled(source.id) && kind === 'lesson-plan' && !file.error && !file.refusedSet)
+          for (const claim of planDocumentIds(file.json))
+            planClaims.push({ ...claim, item: file, file: file.file })
         if (kind === 'lesson-plan' || file.declared === 'lesson-plan') plans.push(file)
         else other.push(file)
       }
@@ -157,6 +168,7 @@ export async function reviewTeachingMaterials(
     })
   }
   // The files of each ZIP are compared in its own check. One ID can also differ between ZIPs.
+  for (const [file, reason] of planDocumentConflicts(planClaims)) file.documentConflict = reason
   const documents = batches
     .filter(({ source }) => enabled(source.id))
     .flatMap(({ other }) =>

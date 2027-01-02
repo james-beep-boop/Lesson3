@@ -1,16 +1,21 @@
 /**
- * Issue 1177: an upload adds document IDs to the saved release it matches. What is written (six
+ * Issues 1177 and 1479: a document ID belongs to one kind of document of one plan. An upload can
+ * add document IDs to the saved release it matches. What is written (six
  * columns of one version), what happens to that version's cached files, and the migration that
  * recomputes older fingerprints. Which uploads match is pinned in `tests/unit/documentIdUpload.spec.ts`
  * and the web upload with its Word download in `tests/http/aresUpload.http.spec.ts`.
  */
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
-import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import { createLocalReq, getPayload, type Payload } from 'payload'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import config from '../../src/payload.config.js'
 import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
+import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import {
   deleteExportArtifacts,
   isExportReady,
@@ -22,10 +27,17 @@ import {
   renderVersionSectionsCached,
 } from '../../src/generator/htmlSectionsCache.js'
 import { checkPlanUpload, ingestItems, writePrepared } from '../../src/ingest/index.js'
+import { importLessons } from '../../src/ingest/importLessons'
+import { INSTALLED } from '../../src/ingest/schoolSetup/plan'
+import { reviewTeachingMaterials } from '../../src/ingest/schoolSetup/review'
+import { runSetupImport } from '../../src/ingest/schoolSetup/run'
+import { incomingSources } from '../../src/ingest/schoolSetup/sources'
 import { rawToBundle } from '../../src/ingest/toBundle.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
+import { listDeletedItems } from '../../src/lib/deletedItems'
 import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint.js'
 import { relId } from '../../src/lib/relId.js'
+import { splitTechnicalDetails } from '../../src/lib/technicalDetails'
 import { rowsOf } from '../../src/lib/txDb.js'
 import { up as recomputeFingerprints } from '../../src/migrations/20261223_181000_document_id_fingerprints.js'
 import { drizzleOf } from '../helpers/db.js'
@@ -36,18 +48,30 @@ import {
   MARK_BASE,
   purgeMarked,
 } from '../helpers/fixtures.js'
-import { writePlanFixture } from '../helpers/planIngest.js'
+import { planCheckToken, writePlanFixture } from '../helpers/planIngest.js'
+import { setupZipFixture } from '../helpers/setupZip'
 
 const GRADE = 10
 const KINDS = ['docx', 'pdf'] as const
-const { documents, ...sampleMeta } = sample.META
+const { documents: sampleDocuments, ...sampleMeta } = sample.META
 let payload: Payload
 let subjectGrade: number
 let serial = 0
 let ids: string
+let documents: typeof sampleDocuments
+
+/** ARES IDs use Crockford base 32. The numeric suffix is valid for every unit in this suite. */
+const documentIdsFor = (unit: string) =>
+  Object.fromEntries(
+    Object.keys(sampleDocuments).map((kind, index) => [kind, `ARES-D-147${unit}${index}`]),
+  ) as typeof sampleDocuments
 
 /** The sample unit under this suite's subject, with unit and lesson IDs of its own for each test. */
-function plan(schemaVersion: '1.1.0' | '1.2.0' | '1.3.0', documentIds: object = documents) {
+function plan(
+  schemaVersion: '1.1.0' | '1.2.0' | '1.3.0',
+  documentIds: object = documents,
+  unit = ids,
+) {
   const { unitId: _unit, ...meta } = sampleMeta
   return {
     ...sample,
@@ -56,23 +80,24 @@ function plan(schemaVersion: '1.1.0' | '1.2.0' | '1.3.0', documentIds: object = 
       ...meta,
       subject: `${MARK}Mathematics`,
       grade: GRADE,
-      substrand_id: `97.${ids}`,
-      substrand_name: `${MARK}Indices ${ids}`,
-      titleDoc: `${MARK}Indices ${ids}`,
-      ...(schemaVersion === '1.1.0' ? {} : { unitId: `ARES-U-${ids}0000` }),
+      substrand_id: `97.${unit}`,
+      substrand_name: `${MARK}Indices ${unit}`,
+      titleDoc: `${MARK}Indices ${unit}`,
+      ...(schemaVersion === '1.1.0' ? {} : { unitId: `ARES-U-${unit}0000` }),
       ...(schemaVersion === '1.3.0' ? { documents: documentIds } : {}),
     },
     LESSONS: sample.LESSONS.map(({ lessonId: _lesson, ...row }, i) => ({
       ...row,
       ...(schemaVersion === '1.1.0'
         ? {}
-        : { lessonId: `ARES-L-${ids}${String(i).padStart(4, '0')}` }),
+        : { lessonId: `ARES-L-${unit}${String(i).padStart(4, '0')}` }),
     })),
   }
 }
 
-const item = (raw: object) => ({
-  name: 'indices.json',
+const item = (raw: object, name = 'indices.json', label?: string) => ({
+  name,
+  label,
   extract: () => raw as Record<string, unknown>,
 })
 const upload = (raw: object) => writePlanFixture(payload, [item(raw)])
@@ -88,6 +113,8 @@ const stored = (id: number) =>
     depth: 0,
     showHiddenFields: true,
   })
+const officialOf = async (id: number) =>
+  relId((await payload.findByID({ collection: 'lesson-plans', id, depth: 0 })).officialVersion)!
 const versionCount = async (planId: number) =>
   (
     await payload.count({
@@ -97,14 +124,38 @@ const versionCount = async (planId: number) =>
   ).totalDocs
 
 async function created(raw: object) {
-  const { bundles } = await upload(raw)
+  const { base, bundles } = await upload(raw)
+  expect(base.rejected).toEqual([])
   expect(bundles).toMatchObject([{ action: 'created' }])
-  const { officialVersion } = await payload.findByID({
-    collection: 'lesson-plans',
-    id: bundles[0].id,
-    depth: 0,
+  return { planId: bundles[0].id, versionId: await officialOf(bundles[0].id) }
+}
+
+type RawPlan = ReturnType<typeof plan>
+const revised = (raw: RawPlan, edition: string): RawPlan => ({
+  ...raw,
+  META: { ...raw.META, titleDoc: `${raw.META.titleDoc} ${edition}` },
+})
+
+async function writeRevision(raw: RawPlan, mode: 'add-version' | 'replace') {
+  const checked = await checkPlanUpload({ payload }, [item(raw)])
+  expect(checked.base.rejected).toEqual([])
+  expect(checked.official).toMatchObject([{ decision: 'new', willMove: true }])
+  const { bundles } = await writePrepared(payload, checked.prepared, {
+    planUpdate: mode,
+    confirmOfficial: planCheckToken(checked, mode),
   })
-  return { planId: bundles[0].id, versionId: relId(officialVersion)! }
+  expect(bundles).toMatchObject([{ action: 'revised', official: true }])
+  return officialOf(bundles[0].id)
+}
+
+async function adminRequest() {
+  const user = await createUserVerified(payload, {
+    email: `${MARK.toLowerCase()}document-ids-${ids}@example.com`,
+    name: `${MARK}Document IDs ${ids}`,
+    password: 'test1234',
+    roles: ['siteAdmin'],
+  })
+  return createLocalReq({ user }, payload)
 }
 
 /** A person's version made from `source`, which copies its content but not its fingerprint. */
@@ -186,6 +237,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   ids = `11${77 + serial++}`
+  documents = documentIdsFor(ids)
 })
 
 afterAll(async () => {
@@ -317,6 +369,221 @@ it('makes the files again when a legacy version gets only its unit and lesson ID
   expect(await readCachedVersionSections(payload, versionId)).toBeNull() // the lesson page
   expect(await enqueuedKindsFor(payload, versionId)).toEqual(new Set(KINDS))
 }, 60_000)
+
+it('refuses both files with a shared ID and still imports the other file', async () => {
+  const first = plan('1.3.0', { LessonSequence: documents.LessonSequence })
+  const second = plan('1.3.0', { LessonSequence: documents.LessonSequence }, '1471')
+  const free = plan('1.3.0', { LessonSequence: documents.SummaryTable }, '1472')
+  const { base, bundles } = await writePlanFixture(payload, [
+    item(first, '1', 'first.json'),
+    item(second, '2', 'second.json'),
+    item(free, '3', 'free.json'),
+  ])
+  expect(base.rejected).toHaveLength(2)
+  expect(base.rejected).toEqual(
+    expect.arrayContaining([
+      { file: '1', error: expect.stringContaining('“second.json” use the same document ID') },
+      { file: '2', error: expect.stringContaining('“first.json” use the same document ID') },
+    ]),
+  )
+  expect(bundles).toMatchObject([{ file: '3', action: 'created' }])
+})
+
+it.each(['folder import', 'school setup'] as const)(
+  'the %s refuses both plans that claim an ID and imports an independent plan',
+  async (method) => {
+    const first = plan('1.3.0', { LessonSequence: documents.LessonSequence })
+    const second = plan(
+      '1.3.0',
+      { LessonSequence: documents.SummaryTable, SummaryTable: documents.LessonSequence },
+      `2${ids.slice(1)}`,
+    )
+    const free = plan('1.3.0', documentIdsFor(`3${ids.slice(1)}`), `3${ids.slice(1)}`)
+    const files = [
+      { path: 'first.json', data: first, kind: 'lesson-plan' },
+      { path: 'second.json', data: second, kind: 'lesson-plan' },
+      { path: 'unrelated.json', data: free, kind: 'lesson-plan' },
+    ]
+    const directory = await mkdtemp(join(tmpdir(), 'plan-document-conflicts-'))
+    try {
+      if (method === 'folder import') {
+        for (const { path, data } of files)
+          await writeFile(join(directory, path), JSON.stringify(data))
+        const lines: string[] = []
+        expect(
+          await importLessons(payload, directory, {
+            yes: true,
+            ask: async () => true,
+            print: (line) => lines.push(line),
+          }),
+        ).toBe(2)
+        expect(lines).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/first\.json: This file and “second\.json”/),
+            expect.stringMatching(/second\.json: This file and “first\.json”/),
+            expect.stringContaining('imported 1 file.'),
+          ]),
+        )
+      } else {
+        for (const [index, file] of files.entries())
+          await writeFile(
+            join(directory, file.path.replace('.json', '.zip')),
+            await setupZipFixture([file], `2026-12-0${index + 1}`),
+          )
+        vi.stubEnv('SCHOOL_INCOMING_DIR', directory)
+        const req = await adminRequest()
+        const available = await incomingSources()
+        const sources = available.map(({ id }) => id)
+        const selected = [INSTALLED, ...sources]
+        const review = await reviewTeachingMaterials(req, available, selected)
+        const plans = review.report.rows.filter(({ kind }) => kind === 'lesson-plan')
+        expect(plans).toMatchObject([
+          {
+            file: 'first.zip/first.json',
+            status: 'refused',
+            detail: expect.stringContaining('second.zip/second.json'),
+          },
+          {
+            file: 'second.zip/second.json',
+            status: 'refused',
+            detail: expect.stringContaining('first.zip/first.json'),
+          },
+          { file: 'unrelated.zip/unrelated.json', status: 'new' },
+        ])
+        expect(review.selectedRows).toEqual(new Set([plans[2].id]))
+        await runSetupImport(req, {
+          owner: req.user!.id,
+          sources,
+          selected,
+          review: review.report.checkToken,
+        })
+      }
+      const { docs } = await payload.find({
+        collection: 'lesson-plans',
+        where: { aresUnitId: { in: files.map(({ data }) => data.META.unitId!) } },
+        depth: 0,
+      })
+      expect(docs.map(({ aresUnitId }) => aresUnitId)).toEqual([free.META.unitId])
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(directory, { recursive: true, force: true })
+    }
+  },
+  60_000,
+)
+
+it('keeps the same IDs through new versions and Replace and recognises an unchanged upload', async () => {
+  const first = plan('1.3.0')
+  const { planId, versionId } = await created(first)
+  const second = await writeRevision(revised(first, 'second edition'), 'add-version')
+  const replacement = revised(first, 'replacement')
+  const third = await writeRevision(replacement, 'replace')
+  expect(await officialOf(planId)).toBe(third)
+  for (const id of [versionId, second, third])
+    expect((await stored(id)).meta?.documents).toEqual(documents)
+  expect(await stored(third)).toMatchObject({ round: 2, semver: '1.0.0' })
+  const repeat = await upload(replacement)
+  expect(repeat.base.rejected).toEqual([])
+  expect(repeat.official).toMatchObject([{ decision: 'alreadyHere' }])
+  expect(repeat.bundles).toEqual([])
+  expect(await versionCount(planId)).toBe(3)
+})
+
+it('refuses a new version that swaps two IDs held in the same plan’s history', async () => {
+  const { planId } = await created(plan('1.3.0'))
+  await writeRevision(revised(plan('1.2.0'), 'second edition without document IDs'), 'add-version')
+  const swap = revised(
+    plan('1.3.0', {
+      ...documents,
+      LessonSequence: documents.SummaryTable,
+      SummaryTable: documents.LessonSequence,
+    }),
+    'swapped IDs',
+  )
+  const { base, bundles } = await upload(swap)
+  expect(bundles).toEqual([])
+  expect(base.rejected).toEqual([
+    {
+      file: 'indices.json',
+      error: expect.stringContaining('A different document in this lesson plan'),
+    },
+  ])
+  expect(await versionCount(planId)).toBe(2)
+})
+
+it('imports the same content as another plan when it comes with fresh IDs', async () => {
+  const first = plan('1.3.0')
+  const { planId, versionId } = await created(first)
+  const fresh = plan('1.3.0', documentIdsFor('1473'), '1473')
+  const copy = {
+    ...fresh,
+    META: { ...first.META, unitId: fresh.META.unitId, documents: fresh.META.documents },
+  }
+  const other = await created(copy)
+  expect(other.planId).not.toBe(planId)
+  expect((await stored(other.versionId)).releaseFingerprint).toBe(
+    (await stored(versionId)).releaseFingerprint,
+  )
+})
+
+it('checks ownership again before writing a plan that passed review', async () => {
+  const candidate = item(plan('1.3.0'))
+  const checked = await checkPlanUpload({ payload }, [candidate])
+  expect(checked.prepared).toHaveLength(1)
+  await created(plan('1.3.0', documents, '1474'))
+  await expect(
+    writePrepared(payload, checked.prepared, { confirmOfficial: planCheckToken(checked) }),
+  ).rejects.toThrow('A document in another saved lesson plan already uses this document ID')
+})
+
+it.each(['lesson-plans', 'lesson-bundle-versions'] as const)(
+  'releases IDs when deleting from %s and refuses restore if they have been taken',
+  async (collection) => {
+    const first = plan('1.3.0')
+    const { planId, versionId } = await created(first)
+    if (collection === 'lesson-bundle-versions') {
+      await writeRevision(revised(plan('1.2.0'), 'new edition without document IDs'), 'add-version')
+    }
+    const candidate = plan('1.3.0', { LessonSequence: documents.LessonSequence }, '1475')
+    const req = await adminRequest()
+    const checked = await checkPlanUpload(req, [item(candidate)])
+    expect(checked.prepared).toEqual([])
+    expect(checked.base.rejected).toHaveLength(1)
+    const { plain, technical } = splitTechnicalDetails(checked.base.rejected[0].error)
+    expect(plain).toContain('another saved lesson plan')
+    expect(plain).toContain(
+      collection === 'lesson-plans'
+        ? first.META.titleDoc
+        : `${first.META.titleDoc} new edition without document IDs`,
+    )
+    expect(plain).toContain('delete it and upload again')
+    expect(plain).not.toContain(documents.LessonSequence)
+    expect(technical).toContain(documents.LessonSequence)
+    const unprivileged = await checkPlanUpload({ payload }, [item(candidate)])
+    expect(unprivileged.base.rejected[0].error).not.toContain(first.META.titleDoc)
+
+    await payload.delete({
+      collection,
+      id: collection === 'lesson-plans' ? planId : versionId,
+      req,
+    })
+    const held = (await listDeletedItems(req)).find(
+      (entry) => entry.kind === collection && entry.title === first.META.titleDoc,
+    )
+    expect(held).toBeDefined()
+    const claimant = await created(candidate)
+    req.routeParams = { id: held!.id }
+    await expect(recentlyDeletedEndpoints[1].handler(req)).rejects.toMatchObject({
+      status: 409,
+      message: 'Another document now uses a document ID of this item.',
+    })
+
+    await payload.delete({ collection: 'lesson-plans', id: claimant.planId, req })
+    expect((await recentlyDeletedEndpoints[1].handler(req)).status).toBe(200)
+    expect((await stored(versionId)).meta?.documents).toEqual(documents)
+  },
+  30_000,
+)
 
 it('the migration recomputes fingerprints with document IDs, and every copy of them', async () => {
   const withIds = await created(plan('1.3.0'))

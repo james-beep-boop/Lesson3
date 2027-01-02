@@ -195,10 +195,47 @@ export const usedElsewhere = (id: string) =>
 export const wrongPredecessor = ({ documentId, replacesDocumentId }: AresDocument) =>
   `This file says it replaces a document of another kind or sub-strand. Ask whoever made the files. ${TECHNICAL_DETAILS} ${documentId} replaces ${replacesDocumentId}.`
 
+export function planDocumentIds(json: Record<string, unknown> | undefined) {
+  const meta = isObject(json?.META) ? json.META : undefined
+  const unitId = typeof meta?.unitId === 'string' ? meta.unitId : undefined
+  return deckDocumentIds(meta).map(({ kind, id }) => ({ kind, id, unitId }))
+}
+
 /** The document IDs that a lesson plan, presentation or handouts file (JSON) gives its documents. */
 export function claimedDocumentIds(json: Record<string, unknown> | undefined): string[] {
-  const plan = isObject(json?.META) ? json.META : undefined
-  return [...deckDocumentIds(plan), ...deckDocumentIds(json, json)].map(({ id }) => id)
+  return [...planDocumentIds(json), ...deckDocumentIds(json, json)].map(({ id }) => id)
+}
+
+export type PlanDocumentClaim<T> = {
+  item: T
+  file: string
+  kind: string
+  id: string
+  unitId?: string
+}
+
+/** One refusal per file. School setup can compare copies across ZIPs by passing the unit ID. */
+export function planDocumentConflicts<T>(claims: PlanDocumentClaim<T>[]) {
+  const sameDocument = (a: PlanDocumentClaim<T>, b: PlanDocumentClaim<T>) =>
+    a.item === b.item || (a.unitId !== undefined && a.unitId === b.unitId && a.kind === b.kind)
+  const byId = new Map<string, PlanDocumentClaim<T>[]>()
+  for (const claim of claims) pushTo(byId, claim.id, claim)
+  const conflicts = new Map<T, string>()
+  for (const group of byId.values()) {
+    const first = group[0]
+    const other = group.find((claim) => !sameDocument(first, claim))
+    if (!other) continue
+    for (const claim of group) {
+      const { item, kind, id } = claim
+      if (conflicts.has(item)) continue
+      const { file } = sameDocument(first, claim) ? other : first
+      conflicts.set(
+        item,
+        `This file and “${file}” use the same document ID. Ask whoever made the files. ${TECHNICAL_DETAILS} META.documents.${kind} has ${id}.`,
+      )
+    }
+  }
+  return conflicts
 }
 
 type ConflictFile = { id: string; identity: AresDocument; hash: string }

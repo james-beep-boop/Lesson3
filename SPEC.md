@@ -124,7 +124,9 @@ reordered rows. New rows have no upstream ID.
 
 **R3** adds `META.documents`, a system-only group of permanent ARES document IDs.
 `LessonSequence` is required in R3. `FinalExplanation`, `FinalExplanationTeacherKey`,
-`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176). These IDs are hidden
+`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176).
+A document ID never moves to another plan or another kind. The same document of the same plan uses
+its ID across versions, including after Replace (issue 1479). These IDs are hidden
 from the editing form and ordinary reads. A save keeps the IDs from its base version, which also
 supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
 document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
@@ -1806,8 +1808,10 @@ can approve it. The file must have all its IDs (§6). Those that are not stored 
 so does one that a stored handout has when the file gives it to another handout. An ID
 that another presentation, a handout of another presentation or a lesson plan already has is refused,
 and so is one ID in two presentations of the same upload. The refusal says what kind of document has the
-ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way when a
-presentation or handout already has one of its document IDs.
+ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way
+when any saved version of another plan, a different document of the same plan, a presentation or a
+handout already has one of its document IDs. When two lesson plan files in an upload share an ID,
+both are refused and each message names the other file. The other files can still be imported.
 
 Every upload of lesson plans or presentations holds one lock while it checks and writes
 (`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Uploads of supporting files hold it too, and one check
@@ -2147,7 +2151,9 @@ or saved versions require the administrator to check the files again.
   lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
   attachment and file type. Supporting documents with ARES IDs follow the upload's rules (issue 1215):
   copies with the same document ID and type are the same material, and a copy with an ID wins over one
-  without. Older plans and presentations can use the normal upload's legacy
+  without. When plans in the selected ZIPs give the same document ID to different units or document
+  kinds, both files are refused. Copies of the same document across ZIPs can still use the same ID.
+  Older plans and presentations can use the normal upload's legacy
   matching. The review shows counts by source and date, names plans with no presentation, and lists
   each stored supporting document that will move to Recently deleted. It says why an older document was
   left out, and which ARES documents are of kinds that are not stored. The server folder import
