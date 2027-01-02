@@ -25,7 +25,7 @@ export const backupResultText: Record<BackupJobResult, string> = {
   'drive-missing': 'The USB drive is not connected. Plug it in and try again.',
   'drive-read-only': 'The server cannot write to this USB drive.',
   'root-needed': 'The disk backup folder is missing. Ask your technician to see OPS.md.',
-  'setup-failed': 
+  'setup-failed':
     'Setup stopped. Open setup again to carry on. If it stops again, ask your technician to check.',
   'time-set': 'Backup time saved.',
   'time-failed': 'The backup time could not be saved.',
