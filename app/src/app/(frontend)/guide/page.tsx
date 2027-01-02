@@ -640,6 +640,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
+                    If Chrome says that a file from Content Manager is insecure, press{' '}
+                    <strong>Keep</strong>. This is normal on the school server, for any file you
+                    download from it. On other websites, be careful with this warning.
+                  </p>
+                  <p>
                     Choose <em>Teacher aids</em> to get the teacher notes. If the lesson has
                     handouts, their answer keys or reference figures, you get those too. Keep the
                     teacher notes for your own use.
