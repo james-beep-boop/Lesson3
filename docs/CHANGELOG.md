@@ -13,6 +13,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 Newer unreleased entries are the files in [`docs/changes/`](changes/README.md), one per change.
 They move here under the version heading at release (`docs/RELEASING.md`).
 
+## v1.37 (2027-01-02)
+
+- **Going back after an update works at schools with many attached files.** Docker 24.0.2 can drop the last part of a command's output and still report success, so the copy kept for going back could be cut short without anyone noticing. Going back then failed. The copy no longer goes through that output. The updater checks that it holds the whole database and every file before anything changes, and going back refuses a copy that is not complete. Backups now wait until everything is read, and check the whole database dump. Servers with v1.33 to v1.36 need the technician's USB stick for their next update, because the updater already on a server makes the copy. The USB script now runs the new version's own updater (#1488).
+- **Backup or update first?** The Guide, the technician guide and the USB update script now say: a brand-new school updates first and then sets up backups. A school where teachers have work makes a USB backup before every update (#1487).
+
 ## v1.36 (2027-01-02)
 
 - New step-by-step Guide page, **Update Content Manager**, for Site administrators on servers that can be updated from a browser. It shows how to update from a phone or a USB stick, and how to go back.
