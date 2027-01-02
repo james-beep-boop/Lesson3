@@ -854,10 +854,12 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
   the same number can name two versions. If both sides still read the same, each also says
   "this version" (the one open in the editor) or "the other version". The Combine picker and the
-  presentation version switcher add the save date where two choices would read the same. A number that
-  a version held in Recently deleted still has counts as taken in its round (`lib/semver.ts`), so a
-  restore can never bring back a second version with it. Once that hold is purged the number is free
-  again. The Classroom Navigator note rule (§6a) answers `version_gone` for a note on the purged one.
+  presentation version switcher add the save date where two choices would read the same. When a save
+  or upload adds a lesson plan or presentation version, numbers in Recently deleted still count as
+  taken in that round (`lib/semver.ts`). Once a held version is deleted for good, its number is free
+  again. If the upload's version number changes after the review, the import asks the user to check
+  the files again before it writes anything. Replace still starts at 1.0.0 in a new round. The
+  Classroom Navigator note rule (§6a) answers `version_gone` for a note on the purged one.
 - **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
   an older plan** or **Based on an older presentation** wherever its number appears: the lesson
   page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage

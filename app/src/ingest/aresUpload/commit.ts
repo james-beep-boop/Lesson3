@@ -8,7 +8,7 @@ import {
   replaceVersionArtifacts,
 } from '../../jobs/prewarmVersionArtifacts'
 import { lockRows, takeAdvisoryLock } from '../../lib/txDb'
-import { IngestError } from '../errors'
+import { IngestError, staleUpload } from '../errors'
 import { removeRolledBackFiles } from '../importSupportingFiles'
 import type {
   CleanupWarning,
@@ -18,8 +18,7 @@ import type {
   UploadTransaction,
 } from './types'
 
-export const staleUpload =
-  'Check the files again. The files, choices or saved versions may have changed.'
+export { staleUpload } from '../errors'
 
 const claimsAresIds = new Set<string | undefined>([
   'lesson-plan',
