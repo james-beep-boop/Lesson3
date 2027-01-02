@@ -114,7 +114,7 @@ case_name='normal run'
 fresh; put v1.34; put v1.35 "$stick/ARES/lesson3-updates"; put v1.36 "$stick" "$other"
 ALLOW_UNBACKED_UPDATE=1 run 0 yes
 shows '(script of '; shows 'Example Secondary School'; shows 'Making a backup.'; shows 'DONE. Content Manager is now v1.35.'
-shows "set up the school's backups"; shows 'After that, run  sudo ares-school-setup'
+shows "set up the school's backups"; shows 'After that, turn on Lockdown. Type  sudo ares-school-setup lockdown'
 calls 1; version v1.35
 grep -qx "$saved/lesson3-offline-update-v1.35-$arch.tar" "$tmp/calls" || bad 'did not run from the copy on the server'
 [[ ! -e "$saved" && ! -e "$finish" ]] || bad 'left a copy on the server'
@@ -159,8 +159,12 @@ run 0 YES; shows 'DONE.'; shows 'REPAIRED: a fault'; unit_good
 case_name='backup service without the fault'
 fresh; put v1.34; backup_unit ''; run 0 YES; hides REPAIRED; unit_good; [[ ! -e "$tmp/old-backups" ]] || bad 'changed something'
 
+case_name='only Lockdown is left'
+printf '{}\n' >"$install/out/ops/backup-setup.json"
+run 0; shows 'NEXT: turn on Lockdown. Type  sudo ares-school-setup lockdown'
+
 case_name='finished school'
-touch "$tmp/lockdown-on"; printf '{}\n' >"$install/out/ops/backup-setup.json"
+touch "$tmp/lockdown-on"
 run 0; hides NEXT
 
 case_name='no YES'
