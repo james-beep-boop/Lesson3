@@ -76,7 +76,8 @@ export const FeedbackNotes: CollectionConfig = {
     { name: 'postedAt', type: 'date' },
     // Where a note from Classroom Navigator was first written, when `refSlide` cannot say it: the
     // presentation version had gone, or the slide is one the builder adds. The slide is the PowerPoint
-    // slide number. Shown with the note only (endpoints/classroomFeedbackNotes.ts sets them).
+    // slide number. Set by endpoints/classroomFeedbackNotes.ts, and copied to the topic posted from the
+    // note (hooks/discussions.ts `originalOfNote`).
     { name: 'originalVersionLabel', type: 'text' },
     { name: 'originalSlide', type: 'number' },
     { name: 'deletedAt', type: 'date' },

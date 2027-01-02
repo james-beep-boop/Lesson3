@@ -95,6 +95,12 @@ export const DiscussionTopics: CollectionConfig = {
     ...postFields(),
     // The note for later this topic is posted from (issue 1194). Read by `markNotePosted`, never stored.
     { name: 'noteId', type: 'number', virtual: true },
+    // The author pressed Remove on "Written for slide 8", so the next two are not copied. Never stored.
+    { name: 'withoutOriginalSlide', type: 'checkbox', virtual: true },
+    // Where that note was first written (collections/FeedbackNotes.ts), copied by `originalOfNote`. The
+    // PowerPoint slide number: ⚑ never `refSlide`, which counts only the presentation's own slides.
+    { name: 'originalVersionLabel', type: 'text', access: serverWritten },
+    { name: 'originalSlide', type: 'number', access: serverWritten },
     { name: 'pinnedAt', type: 'date', index: true, access: serverWritten },
     // When a Site Administrator marked the topic as dealt with, and who did (issue 1193).
     { name: 'handledAt', type: 'date', access: serverWritten },

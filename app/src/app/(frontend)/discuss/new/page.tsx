@@ -5,7 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import TopicComposer from '@/components/Discussions/TopicComposer'
 import { aboutLine, requireForum } from '@/lib/discussionPages'
 import { findNote } from '@/lib/feedbackNotePages'
-import { findReferenceTarget } from '@/lib/referenceTarget'
+import { findReferenceTarget, samePresentationLesson } from '@/lib/referenceTarget'
 import { relId } from '@/lib/relId'
 import { requireUser } from '@/lib/session'
 
@@ -65,6 +65,14 @@ export default async function NewDiscussionPage({
         }
       : null
 
+  // A presentation now attached to another lesson: the slide was about the old one, so the server will
+  // not keep it (`originalOfNote`) and the form does not offer it.
+  const [attached] = presentation?.lessons ?? []
+  const keepsSlide =
+    note != null &&
+    (!attached ||
+      samePresentationLesson(note, { refLesson: attached.number, refLessonKey: attached.key }))
+
   return (
     <article className="disc">
       <PageHeader
@@ -98,7 +106,19 @@ export default async function NewDiscussionPage({
       <TopicComposer
         authorId={user.id}
         initialReference={initialReference}
-        note={note ? { id: note.id, text: note.text ?? '', tags } : undefined}
+        note={
+          note
+            ? {
+                id: note.id,
+                text: note.text ?? '',
+                tags,
+                ...(keepsSlide && {
+                  originalSlide: note.originalSlide,
+                  originalVersionLabel: note.originalVersionLabel,
+                }),
+              }
+            : undefined
+        }
       />
     </article>
   )

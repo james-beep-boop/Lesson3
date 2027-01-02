@@ -12,7 +12,7 @@ export default function FormField({
   children,
 }: {
   label: string
-  hint?: string
+  hint?: React.ReactNode
   children: (ids: { id: string; 'aria-describedby'?: string }) => React.ReactNode
 }) {
   const id = useId()

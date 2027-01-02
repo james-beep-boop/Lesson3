@@ -11,6 +11,18 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2027-01-02 (David) — Wait for the school server to catch up before showing overdue backups
+
+Disk and online backups use a one-week age limit when `BACKUP_MAX_DATA_LOSS` is unset. This replaces
+the 2026-10-21 choice for that setting. USB still defaults to 30 days, and `RECOVERY_TARGET_TIME`
+still has no default. A school server may be off for nights, weekends and holidays. Once switched
+on, its timer checks after five minutes and then hourly. Give it two hours of host uptime before
+showing an overdue copy or a week with no routine backups as a problem. If uptime is unknown, show
+the warning. A failed attempt appears immediately. An app restart does not restart the two hours.
+
+David also approved putting the three backup buttons together and hiding the other two while
+setup is open. The setup choices have a local Cancel button.
+
 ## 2027-01-02 (David) — A school's first update runs from the technician's USB stick, with a separate script
 
 - **The main way is one command** from the stick, `scripts/school/tech-deploy-update.sh`, while the

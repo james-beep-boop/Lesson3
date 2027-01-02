@@ -55,6 +55,16 @@ describe('Installation status tones and order', () => {
     const html = renderToStaticMarkup(<SystemFactsPanel facts={facts} />)
     expect(html).not.toMatch(/<(button|input|select|textarea)\b/)
   })
+
+  it('keeps a date and the words around it in one status text span', () => {
+    const value = 'Last checked 27 Nov 2026, 16:05 (Kenya time). The check passed.'
+    const html = renderToStaticMarkup(
+      <SystemFactsPanel facts={[fact('checked', 'ok', { value })]} />,
+    )
+    expect(html).toMatch(
+      /class="status-table__value"[^>]*><span>Last checked 27 Nov 2026, 16:05 \(Kenya time\)\. The check passed\.<\/span>/,
+    )
+  })
 })
 
 describe('Technical details', () => {

@@ -247,11 +247,16 @@ backup place. New backups cannot be fully restored without that folder. For the 
 Each backup place is marked with this installation's identity. The program **refuses to write to a
 place marked for another school**, so one school's drive cannot overwrite another's backups.
 
-The school's agreed limits are `BACKUP_MAX_DATA_LOSS` and `RECOVERY_TARGET_TIME`, set in `.env`. Write
-each one as a number and a unit, such as `12h`, `1d` or `1w`. `BACKUP_MAX_DATA_LOSS` is how much recent
-work the school accepts losing. `RECOVERY_TARGET_TIME` is how soon the school should be working again.
-Unset, Manage → Backups says "Not agreed". The USB limit is `BACKUP_USB_MAX_AGE` (30 days
-unless set), judged separately from `BACKUP_MAX_DATA_LOSS`.
+Set the backup and recovery limits in `.env`. Write each one as a number and a unit, such as
+`12h`, `1d` or `1w`. `BACKUP_MAX_DATA_LOSS` sets the age limit for disk and online backups. It
+uses one week unless the school sets a limit. The USB limit is `BACKUP_USB_MAX_AGE` (30 days unless set).
+`RECOVERY_TARGET_TIME` is how soon the school should be working again. It shows "Not agreed" until set.
+
+The school server checks for due backups five minutes after it starts and every hour. For the
+first two hours, an old copy is shown in grey with its date. **Routine backups** says **Waiting
+for the next backup** if a full week of records shows no backup that week. If the copy is still
+too old after two hours, **Overdue** appears. If a backup fails, **Last attempt** shows it straight
+away. In the first week of routine records, **Routine backups** shows the day records began.
 
 ## Set up backups
 <a id="school-setup-password-locked-recovery-key"></a>
@@ -265,13 +270,18 @@ If **Manage → Backups** has no **Set up backups** button, use [In a terminal](
 If teaching materials are being installed or uploaded, wait for that to finish. The **Set up
 backups** button then becomes available.
 
+**Set up backups**, **Back up now** (or **Back up to USB**) and **Choose a backup** are together at
+the top of **Backups**. The last two buttons return when setup finishes or stops. While setup is
+waiting for you, press **Cancel** to go back and clear the passwords from the page. Keep the page
+open while setup runs and until you have copied or printed the recovery sheet.
+
 1. Plug the school's USB drive into the server. Ubuntu opens (mounts) it by itself.
 2. Sign in as a Site Administrator. Open **Manage → Backups** and press **Set up
    backups**, or press **Set up a USB backup** in the Backups step of **Set up this school**.
 3. Choose the USB drive from the list, or **No USB drive yet: disk only**. If the drive is not in
    the list, plug it in again. If it still doesn't appear, sign in on the server's own screen once,
    then press **Look again**. If the server already sends backups to an online place, that choice
-   reads **No USB drive: disk and online** and keeps it; choosing a USB drive takes its place.
+   reads **No USB drive: disk and online**. Choose a USB drive to use it instead. Press **Continue**.
 4. The page shows a backup password of four words. **Write it on paper.** Press **I have written it
    down**, then type the password back from the paper. No key is made until it matches.
 5. Press **Set up backups** and wait. Setup makes the school key, makes the first backup and checks
@@ -2262,8 +2272,8 @@ windows it applied); counts before/after via
 - **Manage → Backups** turns those records into separate statements, each up to date,
   attention or unknown. There is no overall "Protected":
   - **Backup up to date:** each destination's newest *routine* `coversUntil`; disk/cloud use
-    `BACKUP_MAX_DATA_LOSS`, USB uses `BACKUP_USB_MAX_AGE` (default `30d`). Fresh disk never hides
-    overdue USB. Malformed records never revive archived evidence;
+    `BACKUP_MAX_DATA_LOSS` (default `1w`), USB uses `BACKUP_USB_MAX_AGE` (default `30d`). Fresh disk
+    never hides overdue USB. Malformed records never revive archived evidence;
   - **Routine backups:** how many of the last 7 days had one;
   - **Last attempt:** each destination’s newest success, failure or neutral not-connected event;
   - **Agreed recovery time:** `RECOVERY_TARGET_TIME`;
@@ -2273,11 +2283,14 @@ windows it applied); counts before/after via
     earlier manual-key status with `BACKUP_KEY_HELD_BY`;
   - **Restore:** while a restore journal is open.
 
-  Times are the viewer's local time with a relative age; UTC, the destination, every stream's last
-  success and failure, and the school key's short fingerprint are under *Technical details*.
-- **The agreement settings are the school's, not the program's.** `BACKUP_MAX_DATA_LOSS` and
-  `RECOVERY_TARGET_TIME` take `12h`, `1d` or `1w`; unset, the page says "Not agreed" (operator decision
-  2026-10-21: every school is "Not agreed" until it agrees). `BACKUP_RECOVERY_CONTACT` (who, and how to
+  Dates and times are shown in Kenya time. The destination, every stream's last success and
+  attempt, and the school key's short fingerprint are under *Technical details*.
+- **The first two hours after boot:** the age warning and the warning for a week with no routine
+  backups wait for two hours of host uptime. If uptime is unavailable, warnings appear straight
+  away. A failed attempt is shown straight away in either case. The Linux app container shares the
+  server's boot clock, so restarting Content Manager does not restart the wait.
+- **Backup and recovery settings.** `BACKUP_MAX_DATA_LOSS` and `RECOVERY_TARGET_TIME` take `12h`,
+  `1d` or `1w`. `RECOVERY_TARGET_TIME` says "Not agreed" until set. `BACKUP_RECOVERY_CONTACT` (who, and how to
   reach them) and `BACKUP_KEY_HELD_BY` (where the private key is kept) are shown as "Recorded as …",
   unverified. For online installs the Site Administrator holds the read-only backup-storage
   credential (operator decision 2026-10-21). The app reads these at start, like every System setting. After changing them in a bundle

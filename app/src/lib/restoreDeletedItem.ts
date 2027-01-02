@@ -168,33 +168,27 @@ async function checkDestination(req: PayloadRequest, row: Held) {
   await checkHeldBytes(req.payload, snapshot['supporting-files'] ?? [])
 }
 
-/** An upload may have given a held item's document ID to another document meanwhile (issue 1201). */
+/** An upload may have given a held item's document ID to another document meanwhile. */
 async function checkDocumentIds(req: PayloadRequest, snapshot: DeletedSnapshot) {
   const held = [
-    ...(snapshot['lesson-bundle-versions'] ?? []).map(({ meta }) => ({ deck: null, spec: meta })),
-    ...(snapshot.decks ?? []).map((deck) => ({ deck: deck.id, spec: deck })),
+    ...(snapshot['lesson-bundle-versions'] ?? []).map(({ lessonPlan, meta }) => ({
+      owner: { plan: relId(lessonPlan) },
+      spec: meta,
+    })),
+    ...(snapshot.decks ?? []).map((deck) => ({ owner: { deck: deck.id }, spec: deck })),
     ...(snapshot['deck-versions'] ?? []).map((version) => ({
-      deck: relId(version.deck),
+      owner: { deck: relId(version.deck) },
       spec: version.spec,
       aids: version,
     })),
-  ].flatMap(({ deck, spec, ...rest }) =>
+  ].flatMap(({ spec, owner, ...rest }) =>
     deckDocumentIds(spec as DeletedDoc, 'aids' in rest ? rest.aids : undefined).map((entry) => ({
       ...entry,
-      deck,
+      owner,
     })),
   )
   const holders = await documentIdHolders(req, held)
-  const taken = held.some((entry) =>
-    otherHolder(
-      // Between two lesson plans, their ARES unit decides (`checkPlanIdentity`).
-      entry.deck === null
-        ? holders.filter(({ deck, file }) => deck !== null || file != null)
-        : holders,
-      entry,
-      entry.deck,
-    ),
-  )
+  const taken = held.some((entry) => otherHolder(holders, entry, entry.owner))
   if (taken) throw conflict('Another document now uses a document ID of this item.')
 }
 

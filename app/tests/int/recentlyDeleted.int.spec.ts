@@ -7,7 +7,7 @@ import {
   killTransaction,
   type PayloadRequest,
 } from 'payload'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { manageRemovedDocumentEndpoint } from '../../src/endpoints/manageRemovedDocument'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
@@ -16,6 +16,11 @@ import { writeImportDeck } from '../../src/decks/importDeck'
 import { deckArtIds } from '../../src/decks/spec'
 import { fixtureDeck, importDeckFixture, uploadJson } from '../helpers/aresUpload'
 import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
+import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
+import { selectedRows } from '../../src/ingest/aresUpload/selection'
+import type { PlanUpdate } from '../../src/ingest/releaseDecision'
 import { purgeDeletedItems } from '../../src/jobs/purgeDeletedItems'
 import {
   discardHoldOf,
@@ -38,6 +43,7 @@ import {
   clearHeldItems,
   createUserVerified,
   minimalBundleContent,
+  minimalResourceLinks,
   setupRoleFixture,
   type RoleFixture,
   type RoleKey,
@@ -645,6 +651,144 @@ it.each(['lesson-bundle-versions', 'deck-versions'] as const)(
     // Still known after a restore.
     expect((await restore(oldest.id)).status).toBe(200)
     expect((await remove(first, '7.0.0')).wasOfficial).toBe(true)
+  },
+)
+
+describe.each(['lesson plan', 'presentation'] as const)(
+  'uploading a %s with a held version',
+  (kind) => {
+    async function seed(scenario: string) {
+      const presentation = kind === 'presentation'
+      const collection: DeletedKind = presentation ? 'deck-versions' : 'lesson-bundle-versions'
+      const parents = presentation ? 'decks' : 'lesson-plans'
+      const title = `${MARK}Held upload ${kind} ${scenario}`
+      const plan = presentation ? (await createPlanWithOfficial(title)).plan : undefined
+      const { meta, lessons } = minimalBundleContent()
+      async function review(release: string, planUpdate: PlanUpdate = 'add-version') {
+        const file = presentation
+          ? uploadJson('L1.spec.json', {
+              ...pilotDeckSpec(),
+              lesson_title_short: title,
+              lesson_oneliner: release,
+            })
+          : uploadJson('plan.json', {
+              schemaVersion: '1.0.0',
+              META: {
+                ...meta,
+                subject: fx.subject.name,
+                grade: fx.subjectGrade.grade,
+                substrand_id: `99.1480.${scenario}`,
+                titleDoc: title,
+              },
+              UNIT: null,
+              LESSONS: [
+                {
+                  ...lessons[0],
+                  number: 1,
+                  overview: release,
+                  resourceLinks: minimalResourceLinks(),
+                },
+              ],
+              FINAL_EXPLANATION: null,
+              SUMMARY_TABLE: null,
+            })
+        const req = await caller()
+        const { inputs, digest } = await readAresUpload([file])
+        const choices = {
+          destinations: plan ? { [inputs[0].id]: { plan: plan.id, lesson: 1 } } : {},
+          replace: [],
+          replaceAll: true,
+          planUpdate,
+        }
+        const check = () => checkAresUpload(req, inputs, digest, choices)
+        const checked = await check()
+        return {
+          row: checked.report.rows[0],
+          commit: (afterRecheck?: () => Promise<void>) =>
+            commitAresUpload(checked, selectedRows(checked.report.rows, choices), async () => {
+              const current = await check()
+              await afterRecheck?.()
+              return current
+            }),
+        }
+      }
+      const first = await (await review('First release')).commit()
+      const parent = plan
+        ? (await fixtureDeck(fx.payload, plan.id, 1)).id
+        : first.messages.bundles[0].id
+      const current = () => snapshot(parents, parent)
+      const currentVersion = async () =>
+        snapshot(collection, relId((await current()).officialVersion)!)
+      const original = await currentVersion()
+      await (await review('Second release')).commit()
+      const second = await currentVersion()
+      expect(second).toMatchObject({ semver: '2.0.0' })
+      await fx.payload.update({
+        collection: parents,
+        id: parent,
+        data: { officialVersion: original.id },
+      })
+      const removeSecond = () =>
+        fx.payload.delete({ collection, id: second.id, user: fx.users.siteAdmin })
+      await removeSecond()
+      const hold = await held(presentation ? title : (second.title as string), '2.0.0')
+      return { collection, current, currentVersion, hold, parent, removeSecond, review, second }
+    }
+
+    it('adds 3.0.0, restores 2.0.0 and can start a new round', async () => {
+      const { collection, currentVersion, hold, removeSecond, review, second } =
+        await seed('restore')
+      const add = await review('Third release')
+      expect(add.row).toMatchObject({ planUpdate: { nextVersion: '3.0.0' } })
+      await add.commit()
+      const third = await currentVersion()
+      expect(third).toMatchObject({ semver: '3.0.0', round: 1 })
+      expect((await restore(hold.id)).status).toBe(200)
+      expect(await snapshot(collection, second.id)).toMatchObject({ semver: '2.0.0', round: 1 })
+      expect(await currentVersion()).toMatchObject({ id: third.id })
+
+      await removeSecond()
+      const replace = await review('Replacement release', 'replace')
+      expect(replace.row.detail).toContain('with a new version 1.0.0')
+      await replace.commit()
+      expect(await currentVersion()).toMatchObject({ semver: '1.0.0', round: 2 })
+      const next = await review('Release after Replace')
+      expect(next.row).toMatchObject({ planUpdate: { nextVersion: '2.0.0' } })
+      await next.commit()
+      expect(await currentVersion()).toMatchObject({ semver: '2.0.0', round: 2 })
+    }, 120_000)
+
+    it.each(['before the locked recheck', 'after the locked recheck'] as const)(
+      'refuses a stale review when the hold is purged %s and frees the number',
+      async (when) => {
+        const { collection, current, currentVersion, parent, review, second } = await seed(when)
+        const release = 'Release after the deleted one'
+        const checked = await review(release)
+        expect(checked.row).toMatchObject({ planUpdate: { nextVersion: '3.0.0' } })
+        const purge = async () => {
+          expect(await discardHoldOf(fx.payload, collection, second.id)).toBe(1)
+        }
+        const count = () =>
+          fx.payload.count({
+            collection,
+            where: { [kind === 'presentation' ? 'deck' : 'lessonPlan']: { equals: parent } },
+          })
+        const before = await current()
+        const countBefore = await count()
+        if (when === 'before the locked recheck') await purge()
+        await expect(
+          checked.commit(when === 'after the locked recheck' ? purge : undefined),
+        ).rejects.toThrow('Check the files again.')
+        expect(await count()).toEqual(countBefore)
+        expect(await current()).toEqual(before)
+
+        const fresh = await review(release)
+        expect(fresh.row).toMatchObject({ planUpdate: { nextVersion: '2.0.0' } })
+        await fresh.commit()
+        expect(await currentVersion()).toMatchObject({ semver: '2.0.0', round: 1 })
+      },
+      120_000,
+    )
   },
 )
 

@@ -19,6 +19,7 @@ import {
 import { MAX_NOTE_LENGTH, MAX_POST_TAGS, type PostTag } from '@/lib/discussionText'
 import { plural } from '@/lib/plural'
 import { caughtErrorMessage, wireErrorMessage } from '@/lib/wireError'
+import { DISCUSSION_READ_EVENT } from '../AppNav/NavigationFreshness'
 import Modal from '../Modal'
 import type { ReferenceData } from './submitPost'
 import TagButtons from './TagButtons'
@@ -170,6 +171,8 @@ export default function NoteForLater({
           onSaved={(id) => {
             setOpen(false)
             setSaved((ids) => [...ids, id])
+            // The number beside Discuss is one higher now: ask the nav to read it again.
+            window.dispatchEvent(new Event(DISCUSSION_READ_EVENT))
           }}
         />
       )}

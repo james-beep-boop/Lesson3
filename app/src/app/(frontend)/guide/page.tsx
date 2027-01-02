@@ -2526,6 +2526,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     a recovery key. On the school Wi-Fi, open <strong>Manage → Backups</strong>. If
                     the technician has enabled backup jobs, you can make and check a backup here.
                   </p>
+                  <p>
+                    <strong>Set up backups</strong>, <strong>Back up now</strong> (or{' '}
+                    <strong>Back up to USB</strong>) and <strong>Choose a backup</strong> are
+                    together at the top of <strong>Backups</strong>. The last two buttons come back
+                    when setup finishes or stops. While setup is waiting for you, press{' '}
+                    <strong>Cancel</strong> to go back and clear the passwords from the page.
+                  </p>
                   <h4>Make a backup</h4>
                   <ol className="guide-steps">
                     <li>Plug in the school’s USB backup drive.</li>
@@ -2591,8 +2598,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </ol>
                   <h4>Read the status lines</h4>
                   <p>
-                    Once backups are set up, the school server checks what is due soon after startup
-                    and each hour while it is on.
+                    Once backups are set up, the school server checks what is due five minutes after
+                    startup and each hour while it is on.
                   </p>
                   <ul className="guide-steps">
                     <li>
@@ -2601,10 +2608,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       is judged by when the backup’s data was taken, not by when it was copied.
                     </li>
                     <li>
-                      <strong>Overdue</strong> means the copy is too old. The USB limit is 30 days
-                      unless the technician changes it. Plug the drive back in so the next backup
-                      can use it. <strong>Not connected</strong> can be normal while the drive is
-                      away.
+                      <strong>Overdue</strong> means the copy is too old. The limit is one week for
+                      disk and online copies and 30 days for USB, unless the technician changes it.
+                      If the USB copy is overdue, plug the drive back in so the next backup can use
+                      it. For an overdue disk or online copy, ask the technician to check.{' '}
+                      <strong>Not connected</strong> can be normal while the drive is away.
+                    </li>
+                    <li>
+                      <strong>The server has just been switched on</strong> appears if the copy is
+                      old and the server has been on for less than two hours. That gives the server
+                      time to make the next backup.
                     </li>
                     <li>
                       <strong>None set up</strong> means there is no copy set up in that place. The
@@ -2615,14 +2628,18 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <strong>Routine backups</strong> shows how many days a backup ran in the past
-                      week. <strong>Last attempt</strong> shows whether the last try worked, failed
-                      or missed a disconnected drive. Tell the technician if a copy fails.
+                      week. In the first week of records, it shows the date the records started.{' '}
+                      <strong>Waiting for the next backup</strong> means the server has just started
+                      and no backup ran in the past week.
+                    </li>
+                    <li>
+                      <strong>Last attempt</strong> shows whether the last try worked, failed or
+                      missed a disconnected drive. A failed attempt appears straight away. Tell the
+                      technician if a copy fails.
                     </li>
                     <li>
                       <strong>Agreed recovery time</strong> says how soon the school should be
-                      working again. If there is no agreement, it says “Not agreed”. The school also
-                      agrees how much work it could lose. A limit of one week means accepting the
-                      loss of up to a week’s work.
+                      working again. If there is no agreement, it says “Not agreed”.
                     </li>
                     <li>
                       <strong>Full recovery</strong> reads “Not yet tested” until rebuilding the

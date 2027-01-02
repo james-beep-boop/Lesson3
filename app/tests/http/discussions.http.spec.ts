@@ -815,11 +815,15 @@ describe('GET /api/discussion-topics/nav-state', () => {
     expect((await navState()).status).toBe(401)
   })
 
-  it('answers the caller’s own state, and only the two fields the nav shows', async () => {
+  it('answers the caller’s own state, and only the three fields the nav shows', async () => {
     for (const role of ROLES) {
       const res = await navState(role)
       expect(res.status, LABEL[role]).toBe(200)
-      expect(Object.keys(res.body ?? {}).sort(), LABEL[role]).toEqual(['forumEnabled', 'unread'])
+      expect(Object.keys(res.body ?? {}).sort(), LABEL[role]).toEqual([
+        'forumEnabled',
+        'unread',
+        'waitingNotes',
+      ])
       expect(res.body?.forumEnabled, LABEL[role]).toBe(true)
     }
     const raw = await fetch(url('/api/discussion-topics/nav-state'), {
@@ -872,7 +876,11 @@ describe('GET /api/discussion-topics/nav-state', () => {
       for (const role of ROLES) {
         const res = await navState(role)
         expect(res.status, LABEL[role]).toBe(200)
-        expect(res.body, LABEL[role]).toEqual({ forumEnabled: false, unread: false })
+        expect(res.body, LABEL[role]).toEqual({
+          forumEnabled: false,
+          unread: false,
+          waitingNotes: 0,
+        })
       }
     } finally {
       await setForum(true)

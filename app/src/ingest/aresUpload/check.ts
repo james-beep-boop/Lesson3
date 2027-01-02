@@ -94,6 +94,15 @@ export async function checkAresUpload(
     if (result.match) {
       const { entry, kind, format } = result.match
       recognised.set(file.id, { kind, format })
+      if (kind === 'lesson-plan' && file.documentConflict) {
+        addRow(ctx, file, {
+          status: 'refused',
+          sentence: 'Lesson plan.',
+          detail: file.documentConflict,
+          display: { heldById: true },
+        })
+        continue
+      }
       const group = matched.get(entry) ?? []
       group.push({ file, kind })
       matched.set(entry, group)

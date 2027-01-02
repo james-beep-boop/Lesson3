@@ -255,12 +255,34 @@ it('recognises the current plan, and gives nothing to one it replaced with the s
 })
 
 it('refuses an ID that a presentation has, without naming the presentation (issue 1201)', async () => {
-  const held = { id: documents.SummaryTable, kind: 'Handout', deck: 5, name: 'Secret title' }
+  const held = {
+    id: documents.SummaryTable,
+    kind: 'Handout',
+    plan: null,
+    deck: 5,
+    name: 'Secret title',
+  }
   const { error } = await check(request([version(3, r2)], [], [held]), r3)
-  expect(error).toBe(
-    `META.documents.SummaryTable: ${held.id} already belongs to Handout of a presentation here. Check the document IDs in the upstream file.`,
-  )
-  // A saved version of a lesson plan with the ID is that plan's own business.
-  const own = { ...held, kind: 'SummaryTable', deck: null }
+  expect(error).toContain('a saved presentation already uses this document ID')
+  expect(error).not.toContain(held.name)
+})
+
+it('allows a saved document to keep its ID and refuses to give it to another plan or kind', async () => {
+  const own = {
+    id: documents.SummaryTable,
+    kind: 'SummaryTable',
+    plan: 7,
+    deck: null,
+    name: 'Secret title',
+  }
   expect((await check(request([version(3, r2)], [], [own]), r3)).error).toBeUndefined()
+  for (const held of [
+    { ...own, plan: 8 },
+    { ...own, kind: 'LessonSequence' },
+  ]) {
+    const { error } = await check(request([version(3, r2)], [], [own, held]), r3)
+    expect(error).toContain('already uses this document ID')
+    expect(error).toContain(`Technical details: META.documents.SummaryTable has ${own.id}`)
+    expect(error).not.toContain(own.name)
+  }
 })

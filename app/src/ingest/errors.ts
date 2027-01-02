@@ -13,3 +13,6 @@ export class IngestError extends Error {
     this.name = 'IngestError'
   }
 }
+
+export const staleUpload =
+  'Check the files again. The files, choices or saved versions may have changed.'

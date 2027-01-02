@@ -28,11 +28,15 @@ import {
   requireSubmissionKey,
 } from '../lib/discussions'
 import { consumeRateLimit } from '../lib/rateLimit'
-import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
+import {
+  chooseReference,
+  findReferenceTarget,
+  samePresentationLesson,
+} from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
 import { countUsageOnCommit, type UsageTarget } from '../lib/usageCounts'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
-import type { User } from '../payload-types'
+import type { FeedbackNote, User } from '../payload-types'
 
 type Data = Record<string, unknown>
 type PostCollection = 'discussion-topics' | 'discussion-replies'
@@ -200,9 +204,48 @@ function trustedCreate(data: Data): Data {
   return data
 }
 
+/**
+ * Where the note a topic is posted from was first written (issue 1478), or nulls. Copied only while the
+ * topic is about what the note is about: the same version and lesson, and for a presentation the same
+ * slide. The new discussion page shows the line by the same rule.
+ * `markNotePosted` refuses a note that is not the author's, is deleted or was already posted.
+ */
+async function originalOfNote(
+  req: PayloadRequest,
+  topic: Data,
+): Promise<Required<Pick<FeedbackNote, 'originalSlide' | 'originalVersionLabel'>>> {
+  const none = { originalSlide: null, originalVersionLabel: null }
+  const noteId = relId(topic.noteId)
+  const kind = topic.refDeckVersion != null ? 'refDeckVersion' : 'refVersion'
+  if (noteId == null || topic.withoutOriginalSlide || topic[kind] == null) return none
+  const {
+    docs: [note],
+  } = await req.payload.find({
+    collection: 'feedback-notes',
+    where: { and: [{ id: { equals: noteId } }, { owner: { equals: topic.author } }] },
+    limit: 1,
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  if (!note || relId(note[kind]) !== topic[kind]) return none
+  const same =
+    kind === 'refVersion'
+      ? (note.refLesson ?? null) === topic.refLesson
+      : (note.refSlide ?? null) === topic.refSlide && samePresentationLesson(note, topic)
+  if (!same) return none
+  return {
+    originalSlide: note.originalSlide ?? null,
+    originalVersionLabel: note.originalVersionLabel ?? null,
+  }
+}
+
 export const stampTopicCreate: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
   if (operation !== 'create' || !data) return data
-  return req.user ? stampAuthenticatedCreate('discussion-topics', data, req) : trustedCreate(data)
+  if (!req.user) return trustedCreate(data)
+  const topic = await stampAuthenticatedCreate('discussion-topics', data, req)
+  return { ...topic, ...(await originalOfNote(req, topic)) }
 }
 
 /**
@@ -460,7 +503,7 @@ export const rejectContentEdits =
 const POST_SCALARS = ['body', 'submissionKey', 'refLabel', 'refLesson', 'refSlide', 'refLessonKey']
 const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan', 'refDeck']
 export const TOPIC_CONTENT_FIELDS = {
-  scalar: ['title', ...POST_SCALARS],
+  scalar: ['title', 'originalSlide', 'originalVersionLabel', ...POST_SCALARS],
   relationships: POST_RELATIONSHIPS,
 }
 export const REPLY_CONTENT_FIELDS = {

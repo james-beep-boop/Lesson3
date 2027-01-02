@@ -29,8 +29,16 @@ export interface ReferenceData {
 export type PostRequest =
   | {
       kind: 'topic'
-      /** `noteId`: the note for later this topic is posted from. The server marks it posted. */
-      data: { title: string; body: string; noteId?: number } & ReferenceData
+      /**
+       * `noteId`: the note for later this topic is posted from. The server marks it posted, and keeps the
+       * slide it was written for unless `withoutOriginalSlide` is sent.
+       */
+      data: {
+        title: string
+        body: string
+        noteId?: number
+        withoutOriginalSlide?: boolean
+      } & ReferenceData
     }
   | { kind: 'reply'; topicId: number; data: { body: string; joinedAtSeq: number } & ReferenceData }
 

@@ -801,24 +801,24 @@ describe('pictures of a presentation that waits behind a person’s Official', (
         const files = async () => [...deckFiles(spec, turnedDownAids), await picture('#c62828')]
         const row = <R extends { file: string }>(rows: R[], name: string) =>
           rows.find(({ file }) => file === name)
-        const waiting = async () =>
+        const waiting = async (semver: string) =>
           (
             await fx.payload.find({
               collection: 'deck-versions',
-              where: { deck: { equals: seeded.deck.id }, semver: { equals: '2.0.0' } },
+              where: { deck: { equals: seeded.deck.id }, semver: { equals: semver } },
               depth: 0,
             })
           ).docs
         // The subject-grade administrator deletes the waiting version without approving it.
         const turnDown = async () => {
-          const [version] = await waiting()
+          const [version] = await waiting('2.0.0')
           expect(version).toBeDefined()
           await fx.payload.delete({
             collection: 'deck-versions',
             id: version!.id,
             req: await caller('subjectAdmin'),
           })
-          expect(await waiting()).toEqual([])
+          expect(await waiting('2.0.0')).toEqual([])
         }
         const unchangedOfficial = async () => {
           expect(relId((await storedDeck(seeded.deck.id)).officialVersion)).toBe(seeded.saved.id)
@@ -828,19 +828,19 @@ describe('pictures of a presentation that waits behind a person’s Official', (
         await (await upload(await files(), choices)).commit()
         await turnDown()
 
-        // The ARES upload: the files come in again as the waiting 2.0.0; the picture stays held.
+        // Recently deleted holds 2.0.0. The retry waits as 3.0.0 and the picture stays held.
         const retry = await upload(await files(), choices)
         expect(row(retry.rows, 'L9.spec.json')).toMatchObject({
           status: 'new',
           detail:
-            "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
+            "A teacher's version is Official, so this comes in as version 3.0.0 for the subject-grade administrator.",
         })
         expect(row(retry.rows, `${artId}.png`)).toMatchObject({
           status: 'unchanged',
           warnings: [held],
         })
         expect((await retry.commit()).deckPictureChanges).toEqual([])
-        expect(await waiting()).toHaveLength(1)
+        expect(await waiting('3.0.0')).toHaveLength(1)
         await unchangedOfficial()
 
         // With the waiting version still here, another check reports the same files as unchanged.

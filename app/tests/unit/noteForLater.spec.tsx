@@ -2,15 +2,18 @@
 /** The note box, the list's rows and the composer it fills in (issue 1194). */
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
+import { DISCUSSION_READ_EVENT } from '../../src/components/AppNav/NavigationFreshness'
 import DeleteNote from '../../src/components/Discussions/DeleteNote'
 import NoteForLater from '../../src/components/Discussions/NoteForLater'
 import NotesForLater from '../../src/components/Discussions/NotesForLater'
 import TopicComposer from '../../src/components/Discussions/TopicComposer'
+import { POST_HINT } from '../../src/components/Discussions/ComposerParts'
+import { writtenForLine, type WrittenFor } from '../../src/lib/discussionText'
 import type { NoteView } from '../../src/lib/feedbackNotePages'
 
 afterEach(() => {
@@ -42,6 +45,8 @@ const onLesson = (waiting: number[]) => render(lesson(waiting))
 
 it('saves a note on the lesson, adds it to the count and gives the next box a new key', async () => {
   const { sent } = stubFetch(savedAs(11), savedAs(12))
+  const navAsked = vi.fn()
+  window.addEventListener(DISCUSSION_READ_EVENT, navAsked, { once: true })
   onLesson([10])
   expect(screen.getByRole('link', { name: 'You have 1 note on this lesson' })).toBeTruthy()
   await press('Note for later')
@@ -52,6 +57,8 @@ it('saves a note on the lesson, adds it to the count and gives the next box a ne
   expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   write('Needs a warm-up')
   await press('Save')
+  // The number beside Discuss is read again.
+  expect(navAsked).toHaveBeenCalledOnce()
   expect(sent(0)).toMatchObject({ refVersion: 20, refLesson: 3, text: 'Needs a warm-up' })
   expect(screen.queryByRole('dialog')).toBeNull()
   const link = screen.getByRole('link', { name: 'You have 2 notes on this lesson' })
@@ -120,18 +127,40 @@ it('shows why a note was refused and keeps the text to edit', async () => {
   expect(screen.getByLabelText('Note')).toMatchObject({ value: 'One more', readOnly: false })
 })
 
+const note = (extra: Partial<NoteView>): NoteView => ({
+  id: 1,
+  text: 'Needs a warm-up',
+  writtenAt: '2026-12-01T08:00:00Z',
+  reference: { label: 'Cells · v1.0.4', lessonHref: null, compareHref: null },
+  about: 'Lesson 3 · Mistake',
+  original: null,
+  posted: false,
+  topicId: null,
+  ...extra,
+})
+
+it('asks for the waiting notes to be reviewed, and not when only posted ones are left', () => {
+  const box = (waiting: number) => {
+    const { container, unmount } = render(
+      <NotesForLater
+        waiting={Array.from({ length: waiting }, (_, i) => note({ id: i + 1 }))}
+        posted={[note({ id: 9, posted: true })]}
+      />,
+    )
+    const text = container.querySelector('.disc-notice')?.textContent
+    unmount()
+    return text
+  }
+  expect(box(3)).toBe(
+    'You have 3 notes to review. Add what is missing, then post the useful ones. Delete the rest. Only you can see a note until you post it.',
+  )
+  expect(box(1)).toBe(
+    'You have 1 note to review. Add what is missing, then post it if it is useful, or delete it. Only you can see it until you post it.',
+  )
+  expect(box(0)).toBeUndefined()
+})
+
 it('lists waiting notes to post, and posted ones with their discussion', () => {
-  const note = (extra: Partial<NoteView>): NoteView => ({
-    id: 1,
-    text: 'Needs a warm-up',
-    writtenAt: '2026-12-01T08:00:00Z',
-    reference: { label: 'Cells · v1.0.4', lessonHref: null, compareHref: null },
-    about: 'Lesson 3 · Mistake',
-    original: null,
-    posted: false,
-    topicId: null,
-    ...extra,
-  })
   const { container } = render(
     <NotesForLater
       waiting={[note({})]}
@@ -193,6 +222,84 @@ it('posting a note starts from its text and sends its id with the topic', async 
     refSlide: 2,
     tags: ['unclear'],
   })
+})
+
+describe('the form opened from a note written for a slide (issue 1478)', () => {
+  const HINT = 'This is your note. Say what happened in class and what would make it better.'
+  const LINE = 'Written for slide 8 of version 1.0.4'
+  const open = (original: WrittenFor = { originalSlide: 8, originalVersionLabel: '1.0.4' }) => {
+    const { sent } = stubFetch(async () => Response.json({ doc: { id: 12 } }, { status: 201 }))
+    render(
+      <TopicComposer
+        authorId={7}
+        initialReference={{
+          versionId: 20,
+          label: 'Cells · v1.0.0',
+          lessons: [
+            { number: 1, title: 'Cells' },
+            { number: 2, title: 'Tissues' },
+          ],
+          lesson: 1,
+        }}
+        note={{ id: 9, text: 'Too much text', tags: [], ...original }}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A busy slide' } })
+    return sent
+  }
+
+  it('asks for more above the usual hint, for every note and only for a note', () => {
+    open({})
+    const describedBy = screen.getByLabelText('Post').getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)!.textContent).toBe(HINT + POST_HINT)
+    expect(screen.queryByText(/^Written for/)).toBeNull()
+    cleanup()
+    render(<TopicComposer authorId={7} initialReference={null} />)
+    expect(screen.getByText(POST_HINT)).toBeTruthy()
+    expect(screen.queryByText(HINT, { exact: false })).toBeNull()
+  })
+
+  it('shows the slide as the note does, and sends neither the slide nor a removal', async () => {
+    const sent = open()
+    expect(screen.getByText(LINE)).toBeTruthy()
+    expect(screen.getByText('The slide you were on when you wrote the note.')).toBeTruthy()
+    await press('Post')
+    expect(sent(0)).toMatchObject({ noteId: 9, refVersion: 20, refLesson: 1 })
+    for (const field of ['withoutOriginalSlide', 'originalSlide', 'originalVersionLabel']) {
+      expect(sent(0)).not.toHaveProperty(field)
+    }
+  })
+
+  it('Remove takes the line away and tells the server', async () => {
+    const sent = open({ originalSlide: 8 })
+    await press('Remove: Written for slide 8')
+    expect(screen.queryByText(/^Written for/)).toBeNull()
+    await press('Post')
+    expect(sent(0)).toMatchObject({ noteId: 9, refLesson: 1, withoutOriginalSlide: true })
+  })
+
+  it('goes away when the teacher changes the lesson', () => {
+    open()
+    fireEvent.change(screen.getByLabelText('Which lesson?'), { target: { value: '2' } })
+    expect(screen.queryByText(LINE)).toBeNull()
+  })
+
+  it('goes away when the teacher removes the reference, but not for a tag', async () => {
+    open()
+    await press('Idea')
+    expect(screen.getByText(LINE)).toBeTruthy()
+    await press('Remove')
+    expect(screen.queryByText(LINE)).toBeNull()
+  })
+})
+
+it('the note, the form and the discussion share one wording', () => {
+  expect(writtenForLine({ originalSlide: 8 })).toBe('Written for slide 8')
+  expect(writtenForLine({ originalSlide: 8, originalVersionLabel: '1.0.4' })).toBe(
+    'Written for slide 8 of version 1.0.4',
+  )
+  expect(writtenForLine({ originalVersionLabel: '1.0.4' })).toBe('Written for version 1.0.4')
+  expect(writtenForLine({ originalSlide: null, originalVersionLabel: null })).toBeNull()
 })
 
 it.each([

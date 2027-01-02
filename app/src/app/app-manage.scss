@@ -1258,6 +1258,7 @@
 
   // The coloured dot, then the status text. `muted` is a fact that is not set up: a legitimate state,
   // so it is grey, never a fault colour.
+  // The text is one flex item so inline dates wrap with the rest of the sentence.
   &__value {
     display: inline-flex;
     align-items: baseline;

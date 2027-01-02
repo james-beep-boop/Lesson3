@@ -1,12 +1,15 @@
 import type { Payload } from 'payload'
 
-import { documentIdHolders } from '../decks/versionIdentity'
+import { documentIdHolders, otherHolder } from '../decks/versionIdentity'
 import { lessonAttachmentSelect, type LessonForDocuments } from '../lib/derivedLessonEffects'
 import { formatDay } from '../lib/formatDate'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
 import { relId } from '../lib/relId'
-import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
+import { compareVersionOrder, heldSemvers, nextSemverFrom } from '../lib/semver'
+import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
+import { planSeries } from '../lib/versionSeries'
 import type { LessonBundleVersion } from '../payload-types'
+import { planDocumentConflicts } from './documentIdentity'
 import { IngestError } from './errors'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
 import { previewLessonRetirements } from './lessonRetirements'
@@ -58,25 +61,40 @@ export function checkNumberClaims(prepared: Prepared[], official?: OfficialPrevi
   return rejected
 }
 
-/** Lesson plan files with a document ID that another kind of document here has (issues 1201, 1215). */
-export async function presentationIdClaims(req: IngestReq, prepared: Prepared[]) {
+/** Refuse both files in a batch with a shared ID, and any file whose ID belongs to another document. */
+export async function planDocumentIdClaims(req: IngestReq, prepared: Prepared[]) {
   const claims = prepared.flatMap((item) =>
-    Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({ item, kind, id })),
+    Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({
+      item,
+      file: item.label ?? item.name,
+      kind,
+      id,
+    })),
   )
+  const rejected = planDocumentConflicts(claims)
   const holders = await documentIdHolders(req, claims)
-  return claims.flatMap(({ item, kind, id }) => {
-    const other = holders.find(
-      (held) => held.id === id && (held.deck !== null || held.file != null),
+  for (const { item, kind, id } of claims) {
+    if (rejected.has(item)) continue
+    const other = otherHolder(holders, { kind, id }, { plan: item.existingPlanId })
+    if (!other) continue
+    const differentPlan = other.plan != null && other.plan !== item.existingPlanId
+    const owner =
+      other.file != null
+        ? 'A supporting document'
+        : other.deck != null
+          ? 'A document in a saved presentation'
+          : differentPlan
+            ? `A document in another saved lesson plan${other.name ? ` (“${other.name}”)` : ''}`
+            : 'A different document in this lesson plan'
+    const retry = differentPlan
+      ? ' If the saved lesson plan is the wrong one, delete it and upload again.'
+      : ''
+    rejected.set(
+      item,
+      `${owner} already uses this document ID. Ask whoever made the files.${retry} ${TECHNICAL_DETAILS} META.documents.${kind} has ${id}, already used for ${other.kind}.`,
     )
-    return other
-      ? [
-          {
-            item,
-            error: `META.documents.${kind}: ${id} already belongs to ${other.file != null ? 'a supporting document' : `${other.kind} of a presentation`} here. Check the document IDs in the upstream file.`,
-          },
-        ]
-      : []
-  })
+  }
+  return [...rejected].map(([item, error]) => ({ item, error }))
 }
 
 const replacedPlanMessage = (date: string) =>
@@ -84,7 +102,7 @@ const replacedPlanMessage = (date: string) =>
 
 /**
  * Each existing plan's release decision and Official preview, from metadata only: one query for the
- * plans and one for their histories, however many files. Fingerprints identify ARES releases,
+ * plans, one for their histories and one for their held version numbers. Fingerprints identify ARES releases,
  * irrespective of teacher saves. A reused release id refuses its whole set; that comes back as data
  * so pre-flight can drop the set and the locked write can abort, each by its own policy.
  */
@@ -134,7 +152,8 @@ export async function releasePreview(
     },
   })
   const officialOf = new Map(plans.map((plan) => [plan.id, relId(plan.officialVersion)]))
-  const roundOf = new Map(plans.map((plan) => [plan.id, plan.round ?? 1]))
+  const roundOf = new Map(plans.map((plan) => [String(plan.id), plan.round ?? 1]))
+  const held = await heldSemvers(req, planSeries, roundOf)
   const historyOf = new Map<
     number,
     ((typeof versions)[number] & Pick<LessonBundleVersion, 'meta' | 'lessons' | 'lessonKeys'>)[]
@@ -150,6 +169,7 @@ export async function releasePreview(
   const entries: { setId?: string; entry: OfficialPreview }[] = []
   for (const p of existing) {
     const planId = p.existingPlanId!
+    const round = roundOf.get(String(planId)) ?? 1
     const history = historyOf.get(planId) ?? []
     let decision = decideRelease(history, p.fingerprint, p.release)
     if (decision.action === 'conflict') {
@@ -218,7 +238,10 @@ export async function releasePreview(
         title: p.data.title,
         // The next whole version within the plan's current round (issue 770).
         incomingSemver: nextSemverFrom(
-          history.filter((v) => (v.round ?? 1) === (roundOf.get(planId) ?? 1)).map((v) => v.semver),
+          [
+            ...history.filter((v) => (v.round ?? 1) === round).map((v) => v.semver),
+            ...(held.get(String(planId)) ?? []),
+          ],
           'major',
         ),
         currentOfficial: officialOf.get(planId) ?? null,

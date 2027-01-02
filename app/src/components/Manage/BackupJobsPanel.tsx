@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signInHref } from '@/lib/signInReturn'
 import type {
@@ -14,6 +14,7 @@ import { backupDate, backupWithoutNotes, isRestoreJob } from '../../lib/backupJo
 import type { RestoreControl } from '../../lib/restoreControl'
 import { runBackupJob } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
+import { BackupSetup } from './BackupSetup'
 import {
   backupJobText,
   backupProgressText,
@@ -87,7 +88,15 @@ const journalText: Record<NonNullable<RestoreControl['journal']>['state'], strin
   closed: 'The old data was removed.',
 }
 
-export function BackupJobsPanel({ usb }: { usb: boolean }) {
+export function BackupJobsPanel({
+  usb,
+  setup,
+  children,
+}: {
+  usb: boolean
+  setup?: { school: string | null; installation: string | null }
+  children?: ReactNode
+}) {
   const open = usePanelOpen('system.backups')
   const router = useRouter()
   const selectId = useId()
@@ -267,26 +276,45 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
     setAsking(undefined)
   }
 
+  const actions = (
+    <>
+      <button
+        type="button"
+        className={button}
+        disabled={busy}
+        onClick={() => void run({ job: 'backup-now' })}
+      >
+        {usb ? 'Back up to USB' : 'Back up now'}
+      </button>
+      <button
+        type="button"
+        className={button}
+        disabled={busy}
+        onClick={() => void run({ job: 'list' })}
+      >
+        Choose a backup
+      </button>
+    </>
+  )
+
   return (
     <div style={{ marginBlock: '1rem', overflowWrap: 'anywhere' }}>
-      <div style={controls}>
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          onClick={() => void run({ job: 'backup-now' })}
-        >
-          {usb ? 'Back up to USB' : 'Back up now'}
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          onClick={() => void run({ job: 'list' })}
-        >
-          Choose a backup
-        </button>
-      </div>
+      {setup ? (
+        <BackupSetup
+          {...setup}
+          open={open}
+          actions={actions}
+          startDisabled={loading}
+          onStart={() => {
+            setChoices(undefined)
+            setSelected('')
+            setAsking((current) => (typeof current === 'object' ? current : undefined))
+            setNotice((current) => (current === results['list-partial'] ? '' : current))
+          }}
+        />
+      ) : (
+        <div style={controls}>{actions}</div>
+      )}
       {choices && (
         <div style={{ marginBlock: '0.75rem' }}>
           {choices.length === 0 ? (
@@ -450,6 +478,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           )}
         </div>
       )}
+      {children}
       <h4 style={{ marginBlockStart: '1rem' }}>Recent backup jobs</h4>
       {receipt && (
         <p>

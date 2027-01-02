@@ -41,7 +41,6 @@ import { newestMaterialsDate } from '../../ingest/schoolSetup/installed'
 import { readSetupProgress } from '../../ingest/schoolSetup/status'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
-import { ManageBackupSetup } from '../Manage/BackupSetup'
 import { ManageOffsiteBackup } from '../Manage/OffsiteBackup'
 import { collectSystemFacts } from '../../lib/systemFacts'
 import { readEmailOutcome } from '../../lib/emailOutcome'
@@ -1076,11 +1075,12 @@ export default async function AdminDashboard({
           {backupStatus && (
             <AccordionPanel id="system.backups" title="Backups" help="manage.backups">
               {backupBrowserEnabled() ? (
-                <>
-                  <ManageBackupSetup school={schoolName} installation={installationId} />
+                <BackupJobsPanel
+                  usb={backupUsbConfigured()}
+                  setup={{ school: schoolName, installation: installationId }}
+                >
                   {systemSettings?.features?.onlineSchool === true && <ManageOffsiteBackup />}
-                  <BackupJobsPanel usb={backupUsbConfigured()} />
-                </>
+                </BackupJobsPanel>
               ) : (
                 <p className="lp-manage__desc">
                   What the backup records on this server show, one statement at a time. This page

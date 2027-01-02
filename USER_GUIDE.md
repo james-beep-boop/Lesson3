@@ -881,7 +881,8 @@ Your notes are kept.
   about a saved version you authored. Your own replies do not light the dot. In the list, an
   unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a
   thread marks the posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
-  The dot updates on navigation or reload.
+  The dot updates on navigation or reload. A number beside Discuss is something else: it counts your own
+  [notes for later](#keep-a-note-for-later).
 - **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
   Content Manager finds the post or confirms it was posted.
@@ -898,12 +899,22 @@ notes. You can finish one later and post it to Discuss.
 2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
    learners' names or ID numbers.
 3. Choose **Save**. You stay where you were.
-4. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**.
-5. Choose **Post to forum**. The new discussion already has the lesson or slide, tags and text from
-   your note. Add a title, change anything you like, and choose **Post**.
+4. Look at the number beside **Discuss** in the menu. It shows how many of your notes are waiting. No
+   number means no notes are waiting.
+5. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**. A box there
+   asks you to review them.
+6. To share a useful note, choose **Post to forum**. The new discussion already has the lesson or slide,
+   tags and text from your note. Add a title. Say what happened in class and what would make it better.
+   Then choose **Post**.
 
 - A lesson with notes shows a link such as **You have 2 notes on this lesson**.
 - A posted note moves to **Posted notes**, with a link to its discussion.
+- Notes sent from Classroom Navigator are counted and listed here too. Nothing is posted until you post it.
+- The number goes down when you post or delete a note.
+- Some notes from Classroom Navigator say which slide you were on, such as **Written for slide 8**. This
+  is the slide number in the PowerPoint. The form shows it under the lesson, and your discussion then
+  shows it to everyone. To leave it out, choose **Remove** beside it. It is also left out if you choose
+  another lesson or version, or remove the lesson reference.
 - **Delete** removes a note for good. If you posted it, the discussion stays.
 - You can have 200 notes waiting. After that, post or delete some first.
 
@@ -1063,7 +1074,7 @@ A private note helps you remember something to share when you have time.
 
 1. On a lesson plan page, open a lesson and choose *Note for later*.
 2. Choose a tag or write a few words, then choose *Save*.
-3. Later, open *Discuss* and find *Notes for later*.
+3. Later, open *Discuss* and find *Notes for later*. The number beside *Discuss* is how many notes are waiting.
 4. Choose *Post to forum*, add a title or change the text if you like, then choose *Post*.
 
 [![A saved note under Notes for later with its Post to forum button.](app/public/guide/steps/discuss/note-for-later.png)](app/public/guide/steps/discuss/note-for-later.png)
@@ -1843,6 +1854,10 @@ make and check a backup here.
 To set up backups, wait for any teaching materials install or upload to finish. The **Set up
 backups** button becomes available when you can go on.
 
+**Set up backups**, **Back up now** (or **Back up to USB**) and **Choose a backup** are together at
+the top of **Backups**. The last two buttons come back when setup finishes or stops. While setup
+is waiting for you, press **Cancel** to go back and clear the passwords from the page.
+
 **Make a backup**
 
 1. Plug in the school’s USB backup drive.
@@ -1874,29 +1889,33 @@ press **Choose a backup** and pick a copy marked **Kenya Lessons (off-site)**.
 
 **Read the status lines**
 
-Once backups are set up, the school server checks what is due soon after startup and each hour while
+Once backups are set up, the school server checks what is due five minutes after startup and each hour while
 it is on.
 
 - **Disk backup**, **USB backup** and **Remote backup** report each copy separately. Backup up to
   date is judged by when the backup’s data was taken, not by when it was copied.
-- **Overdue** means the copy is too old. The USB limit is 30 days unless the technician changes it.
-  Plug the drive back in so the next backup can use it. **Not connected** can be normal while the
-  drive is away.
+- **Overdue** means the copy is too old. The limit is one week for disk and online copies and 30 days
+  for USB, unless the technician changes it. If the USB copy is overdue, plug the drive back in so
+  the next backup can use it. For an overdue disk or online copy, ask the technician to check.
+  **Not connected** can be normal while the drive is away.
+- **The server has just been switched on** appears if the copy is old and the server has been on
+  for less than two hours. That gives the server time to make the next backup.
 - **None set up** means there is no copy set up in that place. The other backups still run.
   If the **Disk backup** line says this, ask the technician to set up the disk backup.
   If the **USB backup** line says this, ask about adding a USB drive for a copy you can keep away
   from the server.
-- **Routine backups** shows how many days a backup ran in the past week. **Last attempt** shows
-  whether the last try worked, failed or missed a disconnected drive. Tell the technician if a copy
-  fails.
+- **Routine backups** shows how many days a backup ran in the past week. In the first week of records,
+  it shows the date the records started. **Waiting for the next backup** means the server has just
+  started and no backup ran in the past week.
+- **Last attempt** shows whether the last try worked, failed or missed a disconnected drive. A failed
+  attempt appears straight away. Tell the technician if a copy fails.
 - **Copy of Classroom Navigator** shows when its backup was last copied to the server disk or USB drive.
   Each place is checked on its own. The disk copy should be no more than 2 days old. The USB copy
   should be no more than 30 days old, unless the technician set a different limit. The line says if
   a copy is old or the USB drive was not connected at the last try. You see these lines only if the
   school uses Classroom Navigator.
 - **Agreed recovery time** says how soon the school should be working again. If there is no
-  agreement, it says “Not agreed”. The school also agrees how much work it could lose. A limit of
-  one week means accepting the loss of up to a week’s work.
+  agreement, it says “Not agreed”.
 - **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine has
   been shown to work. **Who recovers** shows whom to call, if recorded.
 - **School recovery key** shows which keys open new backups. **Password-locked (set up …)** means you
@@ -2041,12 +2060,12 @@ Deleted lesson plans, presentations and versions are kept for 30 days.
 A backup lets the technician bring back your school’s lessons if the server breaks.
 
 1. Open *Manage*, then *Backups*.
-2. Read the *Status* of each line, starting with *Disk backup*. It says when the newest backup was made. The disk backup should be no more than a day old, and the USB backup no more than 30 days old.
-3. If a line is red or says *Overdue*, or the newest backup is old, tell your technician.
+2. Read the *Status* of each line, starting with *Disk backup*. The limit is one week for disk and online copies and 30 days for USB, unless your technician changes it.
+3. If the server has just been switched on, give it time to make the next backup. If a line is red or says *Overdue*, tell your technician.
 
 [![The Backups section in Manage.](app/public/guide/steps/manage-server/backups.png)](app/public/guide/steps/manage-server/backups.png)
 
-**When it worked:** The newest disk backup is from today or yesterday.
+**When it worked:** The *Disk backup* line says *Up to date*.
 
 More detail:
 

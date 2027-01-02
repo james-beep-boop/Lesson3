@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 import { pushTo } from '../../lib/pushTo'
-import { documentConflicts } from '../documentIdentity'
+import { documentConflicts, planDocumentConflicts } from '../documentIdentity'
 import {
   isQuizDocument,
   matchSupportingFileName,
@@ -43,6 +43,13 @@ export function groupIntoUnits(
   // Routing adds errors and duplicate flags. Keep the caller's index intact and use the same
   // copy of a file in every unit that needs it.
   const files = indexedFiles.map((file) => ({ ...file }))
+  // A shared ID must refuse both files even when they go into separate units.
+  const planConflicts = planDocumentConflicts(
+    files.flatMap((item) =>
+      (item.planDocuments ?? []).map(({ kind, id }) => ({ item, file: item.file, kind, id })),
+    ),
+  )
+  for (const [file, reason] of planConflicts) file.documentConflict = reason
   const incoming = files.flatMap(({ plan }) => (plan ? [plan] : []))
 
   const plans = [...incoming, ...official]
@@ -62,7 +69,13 @@ export function groupIntoUnits(
   const incomingNumbers = new Map<string, string[]>()
   for (const file of files) {
     const plan = file.plan
-    if (file.kind !== 'lesson-plan' || file.error || !plan?.unitId || boundIds.has(plan.unitId))
+    if (
+      file.kind !== 'lesson-plan' ||
+      file.error ||
+      file.documentConflict ||
+      !plan?.unitId ||
+      boundIds.has(plan.unitId)
+    )
       continue
     const number = legacyKey(plan)
     if (plan.substrandId) pushTo(incomingNumbers, number, plan.unitId)
@@ -113,7 +126,7 @@ export function groupIntoUnits(
 
   const plansByLesson = new Map<string, IndexedFile>()
   for (const file of files) {
-    if (file.kind !== 'lesson-plan' || !file.plan) continue
+    if (file.kind !== 'lesson-plan' || file.documentConflict || !file.plan) continue
     for (const lessonId of file.plan.lessonIds ?? []) {
       if (!lessonId) continue
       const previous = plansByLesson.get(lessonId)

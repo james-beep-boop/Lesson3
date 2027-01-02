@@ -124,7 +124,9 @@ reordered rows. New rows have no upstream ID.
 
 **R3** adds `META.documents`, a system-only group of permanent ARES document IDs.
 `LessonSequence` is required in R3. `FinalExplanation`, `FinalExplanationTeacherKey`,
-`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176). These IDs are hidden
+`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176).
+A document ID never moves to another plan or another kind. The same document of the same plan uses
+its ID across versions, including after Replace (issue 1479). These IDs are hidden
 from the editing form and ordinary reads. A save keeps the IDs from its base version, which also
 supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
 document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
@@ -852,10 +854,12 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
   the same number can name two versions. If both sides still read the same, each also says
   "this version" (the one open in the editor) or "the other version". The Combine picker and the
-  presentation version switcher add the save date where two choices would read the same. A number that
-  a version held in Recently deleted still has counts as taken in its round (`lib/semver.ts`), so a
-  restore can never bring back a second version with it. Once that hold is purged the number is free
-  again. The Classroom Navigator note rule (§6a) answers `version_gone` for a note on the purged one.
+  presentation version switcher add the save date where two choices would read the same. When a save
+  or upload adds a lesson plan or presentation version, numbers in Recently deleted still count as
+  taken in that round (`lib/semver.ts`). Once a held version is deleted for good, its number is free
+  again. If the upload's version number changes after the review, the import asks the user to check
+  the files again before it writes anything. Replace still starts at 1.0.0 in a new round. The
+  Classroom Navigator note rule (§6a) answers `version_gone` for a note on the purged one.
 - **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
   an older plan** or **Based on an older presentation** wherever its number appears: the lesson
   page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
@@ -1806,8 +1810,10 @@ can approve it. The file must have all its IDs (§6). Those that are not stored 
 so does one that a stored handout has when the file gives it to another handout. An ID
 that another presentation, a handout of another presentation or a lesson plan already has is refused,
 and so is one ID in two presentations of the same upload. The refusal says what kind of document has the
-ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way when a
-presentation or handout already has one of its document IDs.
+ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way
+when any saved version of another plan, a different document of the same plan, a presentation or a
+handout already has one of its document IDs. When two lesson plan files in an upload share an ID,
+both are refused and each message names the other file. The other files can still be imported.
 
 Every upload of lesson plans or presentations holds one lock while it checks and writes
 (`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Uploads of supporting files hold it too, and one check
@@ -2147,7 +2153,9 @@ or saved versions require the administrator to check the files again.
   lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
   attachment and file type. Supporting documents with ARES IDs follow the upload's rules (issue 1215):
   copies with the same document ID and type are the same material, and a copy with an ID wins over one
-  without. Older plans and presentations can use the normal upload's legacy
+  without. When plans in the selected ZIPs give the same document ID to different units or document
+  kinds, both files are refused. Copies of the same document across ZIPs can still use the same ID.
+  Older plans and presentations can use the normal upload's legacy
   matching. The review shows counts by source and date, names plans with no presentation, and lists
   each stored supporting document that will move to Recently deleted. It says why an older document was
   left out, and which ARES documents are of kinds that are not stored. The server folder import
@@ -2575,7 +2583,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       lesson key, lesson plan, presentation and label, as for a post. A `writtenAt` in the future is saved
       as the time received. `originalVersionLabel` and `originalSlide` say where a note from
       Classroom Navigator was first written, when its version had gone or the builder adds its slide
-      (such as the title). They are only shown. The slide is the PowerPoint slide number; `refSlide`
+      (such as the title). They are only shown, and kept with the topic posted from the note (Posting,
+      below). The slide is the PowerPoint slide number; `refSlide`
       is converted from it, because it counts only the presentation's own slides. The PowerPoint also
       depends on the Official lesson plan it was built with, so a slide note is refused
       (`version_gone`) when the plans that can have been used would number the slides differently.
@@ -2601,9 +2610,25 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       `postedTopic` and `postedAt`, and refuses the topic when the note is not the author's, is deleted
       or was already posted. `postedAt` stays when the topic is deleted, so the note does not go back to
       waiting.
+    - **The slide it was written for** (issue 1478). In the same transaction the server copies the note's
+      `originalSlide` and `originalVersionLabel` to the topic, so its reference says "Lesson plan ·
+      Version 1.0.0 · Written for slide 8". It copies them only when the topic names the note's own
+      version and lesson; for a presentation, also its own slide. A presentation's lesson is compared by
+      its permanent key: a new number for the lesson keeps the slide, and attaching the presentation to
+      another lesson drops it. The form shows "Written for
+      slide 8" with **Remove**, which sends the virtual field `withoutOriginalSlide` so that nothing is
+      copied. The two fields are ignored when a browser sends them, and cannot be changed after posting.
+      They are never written to `refSlide`, and Most discussed does not read them: the post counts for
+      its lesson only.
     - **Never counted**, in Most discussed or in the usage counts.
     - **Where.** _Note for later_ is on each lesson of the lesson plan page and on the slide shown in the
-      presentation editor's preview. The list is at the top of `/discuss`.
+      presentation editor's preview. The list is at the top of `/discuss`, under a box that asks the owner
+      to review the waiting notes. The box is not shown when only posted notes are left.
+    - **Number waiting** (issue 1477). The menu shows how many of the signed-in person's own notes are
+      waiting, beside **Discuss** and its unread dot. At 0, while the forum is off, or when the count
+      fails, it shows no number. `GET /api/discussion-topics/nav-state` answers it as `waitingNotes`, for
+      the caller only, so the menu can follow a note that is saved, posted or deleted. Nobody is given
+      the number of another person's notes, and no note is posted or sent by itself.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the
@@ -3040,13 +3065,17 @@ dates and charts come later.
     exists. The app reads only that one directory layout, including relocated version-1 evidence;
     malformed records cannot revive archived successes. The page
     states separate facts, each up to date / attention / unknown, with **no overall "Protected"**:
-    freshness judged separately by `coversUntil`: disk (and cloud) against the school's
-    `BACKUP_MAX_DATA_LOSS`, USB against `BACKUP_USB_MAX_AGE` (default 30 days). A fresh disk must never
-    hide an overdue USB; overdue USB says to plug in the drive. Other facts include routine backups over
-    the last 7 days, the last attempt, the agreed `RECOVERY_TARGET_TIME`, who recovers
+    freshness judged separately by `coversUntil`: disk and cloud use `BACKUP_MAX_DATA_LOSS`
+    (default one week). USB uses `BACKUP_USB_MAX_AGE` (default 30 days). A fresh disk must never
+    hide an overdue USB. During the first two hours of host uptime, a copy past its limit is grey
+    and shows its date while waiting for the next backup. After two hours, or if uptime is unknown,
+    it is overdue. Overdue USB says to plug in the drive. A failed last attempt is reported immediately.
+    The routine line shows when records began during the first week. After the first week, if it has
+    no backup in the last seven days, it waits for the next backup during the same startup period.
+    Other facts include the last attempt, the agreed `RECOVERY_TARGET_TIME`, who recovers
     (`BACKUP_RECOVERY_CONTACT`), where the key is kept (`BACKUP_KEY_HELD_BY`), an open restore, and
-    **"Full recovery: Not yet tested"** until Phase B's acceptance test passes. Unset agreements read
-    "Not agreed"; Lesson3 picks no defaults. A missing or malformed record is never evidence that no
+    **"Full recovery: Not yet tested"** until Phase B's acceptance test passes. `RECOVERY_TARGET_TIME`
+    has no default and reads "Not agreed" when unset. A missing or malformed record is never evidence that no
     backup exists. Facts are **read-only**: recorded operational state is allowed, but never
     operator-authored on this screen.
   - **Browser backup jobs (2026-12-13, #828).** A Site Administrator can run jobs in
@@ -3065,7 +3094,10 @@ dates and charts come later.
     this school**, run `scripts/setup-school-backups.sh` through the same socket with three more
     fixed jobs: `usb-list`, `setup <drive id|none|resume>` and `set-time <HH:MM>`, plus
     `setup-start`, which reports where setup is and suggests a four-word password when a new key is
-    needed. `usb-list` offers only drives Ubuntu mounted under `/media/<login>` that are on a USB
+    needed. In Manage, the setup, backup and backup picker buttons share a row that can wrap.
+    Opening setup closes the picker and hides the other two buttons until setup stops, finishes or
+    is cancelled. Jobs and open restores remain visible. A step that needs a reply can be cancelled
+    locally, clearing passwords. `usb-list` offers only drives Ubuntu mounted under `/media/<login>` that are on a USB
     disk and not on the root filesystem; setup turns a listed id back into a folder itself and never
     takes a path from the app, mounts or formats anything. The page shows the suggestion once and
     the technician types it back; the host compares both before anything is read or written. The

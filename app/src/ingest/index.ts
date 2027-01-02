@@ -19,7 +19,7 @@
  * files need, in the same transaction as the plans. Near-miss names: see `taxonomy.ts`.
  */
 import { narrowMissing, prepareItems } from './prepare'
-import { checkNumberClaims, presentationIdClaims, releasePreview } from './releasePreview'
+import { checkNumberClaims, planDocumentIdClaims, releasePreview } from './releasePreview'
 import type { TaxonomyKey } from './taxonomy'
 import type { CreatedTaxonomyRecord, IngestItem, IngestReq } from './types'
 
@@ -45,18 +45,19 @@ export async function checkPlanUpload(
     refused,
     rejected: identityRejected,
   } = await releasePreview(payload, preflight.prepared, req)
-  rejected.push(...identityRejected.map(({ item, error }) => ({ file: item.name, error })))
   const refusedSets = new Set(refused.map((e) => e.setId))
-  const rejectedItems = new Set(identityRejected.map((e) => e.item))
-  const eligible = preflight.prepared.filter(
-    (p) => !refusedSets.has(p.setId) && !rejectedItems.has(p),
-  )
-  const claimed = await presentationIdClaims(req, eligible)
-  for (const { item, error } of [...checkNumberClaims(eligible, official), ...claimed]) {
-    rejectedItems.add(item)
-    rejected.push({ file: item.name, error })
+  const eligible = preflight.prepared.filter((p) => !refusedSets.has(p.setId))
+  const errors = new Map(identityRejected.map(({ item, error }) => [item, error]))
+  for (const { item, error } of await planDocumentIdClaims(req, eligible)) errors.set(item, error)
+  // A file that cannot be imported cannot free a number for another file in the batch.
+  for (const { item, error } of checkNumberClaims(
+    eligible.filter((p) => !errors.has(p)),
+    official,
+  )) {
+    errors.set(item, error)
   }
-  const prepared = eligible.filter((p) => !rejectedItems.has(p))
+  for (const [item, error] of errors) rejected.push({ file: item.name, error })
+  const prepared = eligible.filter((p) => !errors.has(p))
   const missing = narrowMissing(preflight.missing, prepared)
   return {
     base: { rejected, missing },

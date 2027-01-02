@@ -274,8 +274,9 @@ helps after a mistake; the USB copy is the one that survives if the server break
    file.
 6. Open **Manage → System → Backups**. You should see separate lines for the disk and USB backups, and
    **School recovery key: Password-locked (set up …)**.
-7. Agree with the school how much recent work it could accept losing (for example one day, written
-   `1d`) and how quickly it must be working again after a failure. Add them to `.env` as
+7. Disk and online backups use a one-week age limit unless the school sets one. Agree how much
+   recent work the school could accept losing (for example one day, written `1d`) and how quickly it
+   must be working again after a failure. Add the agreed limits to `.env` as
    `BACKUP_MAX_DATA_LOSS=1d` and `RECOVERY_TARGET_TIME=1d`, then apply them with
    `docker compose up -d --no-deps --no-build --pull never --wait app` (a plain restart does not
    read the new values). Until then the Backups page says "Not agreed".

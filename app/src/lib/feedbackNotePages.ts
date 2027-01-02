@@ -8,6 +8,7 @@ import type { Payload } from 'payload'
 import type { FeedbackNote, User } from '../payload-types'
 import { attachedLessonNumber } from './derivedLessonEffects'
 import { aboutLine, type ReferenceView } from './discussionPages'
+import { writtenForLine } from './discussionText'
 import { waitingNotes } from './feedbackNotes'
 import { nullOnNotVisible } from './readBundle'
 import { relId } from './relId'
@@ -25,14 +26,6 @@ export interface NoteView {
   posted: boolean
   /** The topic it was posted as; null for a waiting note, or when the topic has been deleted. */
   topicId: number | null
-}
-
-const originalLine = ({ originalSlide, originalVersionLabel }: FeedbackNote): string | null => {
-  const parts = [
-    originalSlide != null ? `slide ${originalSlide}` : null,
-    originalVersionLabel ? `version ${originalVersionLabel}` : null,
-  ].filter(Boolean)
-  return parts.length ? `Written for ${parts.join(' of ')}` : null
 }
 
 /** The viewer's notes, newest first: waiting ones, then posted ones. */
@@ -55,7 +48,7 @@ export async function listNotes(
     writtenAt: note.writtenAt,
     reference: references[i],
     about: aboutLine(note),
-    original: originalLine(note),
+    original: writtenForLine(note),
     posted: note.postedAt != null,
     topicId: relId(note.postedTopic),
   }))

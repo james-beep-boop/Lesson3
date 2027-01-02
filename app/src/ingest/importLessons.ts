@@ -84,7 +84,7 @@ export async function importLessons(
       const rejected = rows.filter(
         ({ status }) => status === 'refused' || status === 'check' || status === 'unrecognised',
       )
-      // As in the web upload, a document left out because of its ARES ID holds back nothing else.
+      // Files left out because their document ID clashes hold back nothing else.
       const refused = rejected.filter(({ heldById }) => !heldById)
       const held = rejected.filter(({ heldById }) => heldById)
       if (refused.length) {

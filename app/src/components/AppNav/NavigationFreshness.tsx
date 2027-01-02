@@ -22,14 +22,19 @@
  *     free of requests (D7a). So a query change within `/manage` asks nothing; Back/Forward still
  *     refreshes.
  *
- * A successful mark-read also updates the badge in place, so the thread stays on the page just read.
+ * A successful mark-read also updates the dot and the number in place, so the thread stays on the page
+ * just read. Saving a note for later does the same.
  */
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
+import { plural } from '@/lib/plural'
+
 export interface NavState {
   forumEnabled: boolean
   unread: boolean
+  /** The signed-in person's own notes for later, neither posted nor deleted. */
+  waitingNotes: number
 }
 
 /** How long a check may take before it is treated as unknown — and so as changed. */
@@ -48,13 +53,69 @@ async function readNavState(signal: AbortSignal): Promise<Partial<NavState> | nu
   return res.ok ? res.json() : null
 }
 
-export function DiscussUnreadBadge({ unread }: { unread: boolean }) {
-  return unread ? (
+/** Beside Discuss: the dot for unread discussions, and the number of notes waiting. */
+export function DiscussBadges({ unread, waitingNotes }: Omit<NavState, 'forumEnabled'>) {
+  return (
     <>
-      <span className="app-nav__dot" aria-hidden="true" />
-      <span className="visually-hidden"> (unread discussions)</span>
+      {unread && (
+        <>
+          <span className="app-nav__dot" aria-hidden="true" />
+          <span className="visually-hidden"> (unread discussions)</span>
+        </>
+      )}
+      {waitingNotes > 0 && (
+        <>
+          <span className="app-nav__badge" aria-hidden="true">
+            {waitingNotes}
+          </span>
+          <span className="visually-hidden"> ({plural(waitingNotes, 'note')} to review)</span>
+        </>
+      )}
     </>
-  ) : null
+  )
+}
+
+/**
+ * What the badges show now: what the server rendered, until a discussion is read or a note is saved on
+ * this page. Then it asks again and updates in place.
+ */
+function useNavState(rendered: NavState): NavState {
+  const [afterRead, setAfterRead] = useState<{ rendered: NavState; now: NavState }>()
+  useEffect(() => {
+    let controller: AbortController | undefined
+    const updateBadge = () => {
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      void readNavState(request.signal)
+        .then((now) => {
+          if (
+            !request.signal.aborted &&
+            now?.forumEnabled === rendered.forumEnabled &&
+            typeof now.unread === 'boolean' &&
+            typeof now.waitingNotes === 'number'
+          ) {
+            const { unread, waitingNotes } = now
+            setAfterRead({ rendered, now: { ...rendered, unread, waitingNotes } })
+          }
+        })
+        .catch(() => {})
+    }
+    window.addEventListener(DISCUSSION_READ_EVENT, updateBadge)
+    return () => {
+      window.removeEventListener(DISCUSSION_READ_EVENT, updateBadge)
+      controller?.abort()
+    }
+  }, [rendered])
+  return afterRead?.rendered === rendered ? afterRead.now : rendered
+}
+
+/**
+ * The badges in the admin header, where a note is saved from the presentation editor. Only the badges
+ * update: a route refresh there could disturb the open editor.
+ */
+export function LiveDiscussBadges({ rendered }: { rendered: NavState }) {
+  return <DiscussBadges {...useNavState(rendered)} />
 }
 
 export default function NavigationFreshness({
@@ -68,38 +129,12 @@ export default function NavigationFreshness({
   const pathname = usePathname()
   const route = `${pathname}?${useSearchParams().toString()}`
   const previous = useRef({ route, pathname })
-  // What the CURRENT layout render shows. A refresh re-renders the layout and updates it.
-  const shown = useRef(rendered)
-  const [afterRead, setAfterRead] = useState<{ rendered: NavState; unread: boolean }>()
+  // What the badges show now. A refresh re-renders the layout and updates it, as does an update in place.
+  const now = useNavState(rendered)
+  const shown = useRef(now)
   useEffect(() => {
-    shown.current = rendered
-  }, [rendered])
-
-  useEffect(() => {
-    let controller: AbortController | undefined
-    const updateBadge = () => {
-      controller?.abort()
-      const request = new AbortController()
-      controller = request
-      void readNavState(request.signal)
-        .then((now) => {
-          if (
-            !request.signal.aborted &&
-            now?.forumEnabled === rendered.forumEnabled &&
-            typeof now.unread === 'boolean'
-          ) {
-            shown.current = { ...rendered, unread: now.unread }
-            setAfterRead({ rendered, unread: now.unread })
-          }
-        })
-        .catch(() => {})
-    }
-    window.addEventListener(DISCUSSION_READ_EVENT, updateBadge)
-    return () => {
-      window.removeEventListener(DISCUSSION_READ_EVENT, updateBadge)
-      controller?.abort()
-    }
-  }, [rendered])
+    shown.current = now
+  }, [now])
 
   // Set by the browser's history traversal, read by the route change it causes.
   // ⚑ HEARD BEFORE THE RENDER, NOT ON `popstate` (e2e, 2026-10-11). Observed in Chromium with Next 16:
@@ -148,7 +183,8 @@ export default function NavigationFreshness({
       return (
         now == null ||
         now.forumEnabled !== shown.current.forumEnabled ||
-        now.unread !== shown.current.unread
+        now.unread !== shown.current.unread ||
+        now.waitingNotes !== shown.current.waitingNotes
       )
     })()
     // If the deadline wins, the abandoned check rejects later (its request is aborted): handled here.
@@ -172,9 +208,5 @@ export default function NavigationFreshness({
     }
   }, [route, pathname, router, timeoutMs])
 
-  return (
-    <DiscussUnreadBadge
-      unread={afterRead?.rendered === rendered ? afterRead.unread : rendered.unread}
-    />
-  )
+  return <DiscussBadges {...now} />
 }

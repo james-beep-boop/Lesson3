@@ -18,7 +18,7 @@ import {
   replyPageCount,
   replySeqsOn,
 } from './discussionPaging'
-import { editMsLeft, postTagLabels } from './discussionText'
+import { editMsLeft, postTagLabels, writtenForLine } from './discussionText'
 import { searchTopicTitles, TOPIC_PAGE_SIZE, unreadTopicIds } from './discussions'
 import { readMostDiscussed, topicIdsAbout, type DiscussedItem } from './mostDiscussed'
 import { nullOnNotVisible } from './readBundle'
@@ -415,7 +415,7 @@ export interface PostView {
 export interface PostReferenceView extends ReferenceView {
   /** What the post is about, as in the topic list ({@link aboutLabels}). */
   name: string
-  /** "Lesson plan · Version 1.0.1". */
+  /** "Lesson plan · Version 1.0.1", and "Written for slide 8" on a topic posted from such a note. */
   detail: string
 }
 
@@ -547,6 +547,7 @@ export async function loadThread(
         detail: [
           reference.presentation ? 'Presentation' : 'Lesson plan',
           version ? `Version ${version}` : null,
+          i === 0 ? writtenForLine(topic) : null, // `posts` starts with the topic; replies have none
         ]
           .filter(Boolean)
           .join(' · '),
