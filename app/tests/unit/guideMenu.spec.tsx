@@ -128,6 +128,19 @@ describe('Guide menu items', () => {
     }
   })
 
+  it('lists the update page for a Site administrator only, where browser updates are switched on', async () => {
+    vi.stubEnv('UPDATE_BROWSER_CONTROL', '1')
+    try {
+      await openMenu(siteAdmin)
+      expect(rows()).toContain('Update Content Manager ↗')
+      cleanup()
+      await openMenu(assigned('subjectAdmin'))
+      expect(rows()).not.toContain('Update Content Manager ↗')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('lists a step page only for the people who may see it', async () => {
     STEP_PAGES.push({
       label: 'Upload lesson plans',

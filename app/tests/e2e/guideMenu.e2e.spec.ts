@@ -48,6 +48,8 @@ for (const [width, height] of [
         /^Add teachers/,
         /^Manage colleagues/,
         /^Manage lessons and the school server/,
+        // Needs `UPDATE_BROWSER_CONTROL=1` on the app, as `updateLesson3.e2e.spec.ts` does.
+        /^Update Content Manager/,
         ...(navigator ? [/^Classroom Navigator/] : []),
         /^Technician guide/,
         ...(surface === 'frontend' ? ['Take the guided tour again'] : []),
