@@ -499,11 +499,16 @@ async function checkDeck(
     ctx.write.push(async (tx, selected) => {
       if (!selected.has(file.id)) return
       const target = resolvedPlan(tx, plan)
+      const update = ctx.choices.planUpdate ?? 'add-version'
       const { versionId, official } = await writeImportDeck(
         tx.req,
         { ...key, lessonPlan: target.plan, subjectGrade: target.subjectGrade },
         spec,
-        existing && { deck: existing, update: ctx.choices.planUpdate ?? 'add-version' },
+        existing && {
+          deck: existing,
+          update,
+          expectedSemver: takesOver && update === 'replace' ? '1.0.0' : history?.nextMajor,
+        },
         ctx.folder,
       )
       if (official) tx.deckVersions.push(versionId)

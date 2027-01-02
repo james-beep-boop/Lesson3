@@ -172,7 +172,7 @@ export async function writePrepared(
       upload &&
       confirmationRequired(official, upload.confirmOfficial, upload.planUpdate, newPlans)
     )
-      throw new IngestError('The Official preview changed before writing.')
+      throw new IngestError('The Official preview changed before writing. Check the files again.')
     // Some identified uploads need no Official confirmation, including a release waiting on a
     // teacher's Official. A changed name match must still never write into a different plan.
     const changedTarget = prepared.find(

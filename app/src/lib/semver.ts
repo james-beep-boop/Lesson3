@@ -5,7 +5,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { rowsOf, txDb } from './txDb'
+import { rowsOf, txDb, type TxSource } from './txDb'
 import { planSeries, type VersionSeries } from './versionSeries'
 
 const bumpSemver = (
@@ -120,29 +120,40 @@ async function currentRound(
 }
 
 /**
- * The numbers of this round's versions that are held in Recently deleted. They count as taken, so that a
- * deleted top version's number is not given to the next save: a restore would then bring back a second
- * version with it, and a note written on the first could not be told from the second (issue 1299, R2).
- * Once such a hold is purged its number is free again, and the note on it is then `version_gone`.
+ * The numbers held in Recently deleted for each parent and its requested round. Saves and uploads
+ * count these as taken until the hold is purged, so a new version cannot block a restore by taking
+ * the same number. A batch review reads all its holds in one query.
  */
-async function heldSemvers(
-  payload: Payload,
-  planId: number | string,
-  inRound: number,
+export async function heldSemvers(
+  req: TxSource,
   series: VersionSeries,
-  req?: Partial<PayloadRequest>,
-): Promise<string[]> {
-  const db = await txDb({ payload, transactionID: req?.transactionID })
+  rounds: ReadonlyMap<string, number>,
+): Promise<Map<string, string[]>> {
+  const held = new Map<string, string[]>()
+  if (!rounds.size) return held
+  const db = await txDb(req)
   const member = sql`snapshot -> ${series.versions}::text -> 0`
+  const parents = sql.join(
+    [...rounds].map(([id, round]) => sql`(${id}::text, ${round}::int)`),
+    sql`, `,
+  )
   const rows = rowsOf(
     await db.execute(sql`
-      SELECT ${member} ->> 'semver' AS semver FROM recently_deleted
+      SELECT parent.id AS parent_id, ${member} ->> 'semver' AS semver
+      FROM recently_deleted
+      JOIN (VALUES ${parents}) AS parent(id, round)
+        ON parent.id = ${member} ->> ${series.parentKey}::text
+        AND parent.round = COALESCE(${member} ->> 'round', '1')::int
       WHERE kind = ${series.versions}
-        AND ${member} ->> ${series.parentKey}::text = ${String(planId)}
-        AND COALESCE(${member} ->> 'round', '1')::int = ${inRound}
     `),
-  ) as { semver: string | null }[]
-  return rows.flatMap(({ semver }) => (semver ? [semver] : []))
+  ) as { parent_id: string; semver: string | null }[]
+  for (const { parent_id, semver } of rows) {
+    if (!semver) continue
+    const numbers = held.get(parent_id)
+    if (numbers) numbers.push(semver)
+    else held.set(parent_id, [semver])
+  }
+  return held
 }
 
 async function nextSemverForPlanBumped(
@@ -165,9 +176,14 @@ async function nextSemverForPlanBumped(
     overrideAccess: true,
     req,
   })
-  const held = await heldSemvers(payload, planId, inRound, series, req)
+  const id = String(planId)
+  const held = await heldSemvers(
+    { payload, transactionID: req?.transactionID },
+    series,
+    new Map([[id, inRound]]),
+  )
   return nextSemverFrom(
-    [...docs.map((d) => (d as { semver?: string | null }).semver), ...held],
+    [...docs.map((d) => (d as { semver?: string | null }).semver), ...(held.get(id) ?? [])],
     bump,
   )
 }

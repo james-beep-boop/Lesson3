@@ -5,8 +5,9 @@ import { lessonAttachmentSelect, type LessonForDocuments } from '../lib/derivedL
 import { formatDay } from '../lib/formatDate'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
 import { relId } from '../lib/relId'
-import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
+import { compareVersionOrder, heldSemvers, nextSemverFrom } from '../lib/semver'
 import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
+import { planSeries } from '../lib/versionSeries'
 import type { LessonBundleVersion } from '../payload-types'
 import { planDocumentConflicts } from './documentIdentity'
 import { IngestError } from './errors'
@@ -101,7 +102,7 @@ const replacedPlanMessage = (date: string) =>
 
 /**
  * Each existing plan's release decision and Official preview, from metadata only: one query for the
- * plans and one for their histories, however many files. Fingerprints identify ARES releases,
+ * plans, one for their histories and one for their held version numbers. Fingerprints identify ARES releases,
  * irrespective of teacher saves. A reused release id refuses its whole set; that comes back as data
  * so pre-flight can drop the set and the locked write can abort, each by its own policy.
  */
@@ -151,7 +152,8 @@ export async function releasePreview(
     },
   })
   const officialOf = new Map(plans.map((plan) => [plan.id, relId(plan.officialVersion)]))
-  const roundOf = new Map(plans.map((plan) => [plan.id, plan.round ?? 1]))
+  const roundOf = new Map(plans.map((plan) => [String(plan.id), plan.round ?? 1]))
+  const held = await heldSemvers(req, planSeries, roundOf)
   const historyOf = new Map<
     number,
     ((typeof versions)[number] & Pick<LessonBundleVersion, 'meta' | 'lessons' | 'lessonKeys'>)[]
@@ -167,6 +169,7 @@ export async function releasePreview(
   const entries: { setId?: string; entry: OfficialPreview }[] = []
   for (const p of existing) {
     const planId = p.existingPlanId!
+    const round = roundOf.get(String(planId)) ?? 1
     const history = historyOf.get(planId) ?? []
     let decision = decideRelease(history, p.fingerprint, p.release)
     if (decision.action === 'conflict') {
@@ -235,7 +238,10 @@ export async function releasePreview(
         title: p.data.title,
         // The next whole version within the plan's current round (issue 770).
         incomingSemver: nextSemverFrom(
-          history.filter((v) => (v.round ?? 1) === (roundOf.get(planId) ?? 1)).map((v) => v.semver),
+          [
+            ...history.filter((v) => (v.round ?? 1) === round).map((v) => v.semver),
+            ...(held.get(String(planId)) ?? []),
+          ],
           'major',
         ),
         currentOfficial: officialOf.get(planId) ?? null,
