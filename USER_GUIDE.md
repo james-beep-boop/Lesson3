@@ -2069,6 +2069,139 @@ Your school decides whether teachers can use Discussions.
 
 <!-- END manage-server -->
 
+<!-- START update-server: made by `npm run generate:step-guides` in app/. Do not edit here. -->
+
+### Step by step: Update Content Manager
+
+Put a newer version of Content Manager on the school server, from a phone or a USB stick. The school does not need the internet. Your lessons, accounts and messages stay.
+
+You need to sign in as a Site administrator. The first step needs the internet, so do it before you go to the school.
+
+A number in a red circle on a picture is the number of the line it goes with. Choose a picture to see it full size.
+
+#### 1. Get the update files, where there is internet
+
+*Who: Site admin*
+
+The school server may have no internet, so you bring the update with you.
+
+1. On a phone or computer with internet, open `https://github.com/james-beep-boop/Lesson3/releases/latest`.
+2. Under *Assets*, find the three files that start with `lesson3-offline-update-` and have `amd64` in the name. One ends in `.tar`, one in `.tar.sha256` and one in `.tar.sig`.
+3. Download all three. The `.tar` file is about 1.4 GB, so use Wi-Fi and wait until it finishes.
+4. Do not change the names of the files.
+
+**When it worked:** All three files are in your downloads, with the same version number in each name.
+
+More detail:
+
+- Almost all school servers use the `amd64` files. A few small servers need `arm64`. If you choose the wrong kind, the update stops and nothing changes.
+- If a name has (1) in it, you downloaded that file twice. Delete both copies and download it once more.
+
+#### 2. Check that the school is ready
+
+*Who: Site admin*
+
+Nobody can use Content Manager for a few minutes while it updates, and the server needs a working backup first.
+
+1. Choose a quiet time. Ask teachers to save their work.
+2. Connect your phone or computer to the school Wi-Fi. Open Content Manager and sign in.
+3. Open *Manage*, then *Update Content Manager*. Choose *Open update*.
+4. Read the lines at the top. They show the version the school has now, and whether there is a recent backup.
+
+[![The top of the Update Content Manager page on a phone, with the installed version and Recent backup recorded.](app/public/guide/steps/update-server/ready.png)](app/public/guide/steps/update-server/ready.png)
+
+**When it worked:** The page says *Recent backup recorded*.
+
+More detail:
+
+- If the page says *Check that backups are up to date*, open *Manage*, then *Backups*, and make a backup first. If backups are not set up yet, set them up there.
+- If *Manage* has no *Update Content Manager*, this server cannot be updated from a browser. See the *Technician guide*.
+
+#### 3. Give the update to the server
+
+*Who: Site admin*
+
+The server needs the three files. Send them from your phone, or plug in a USB stick.
+
+**From your phone (or a laptop)**
+
+1. On the update page, go to *Send update files from this phone or computer*. Tap the button under *Update files*.
+2. Choose all three files together.
+3. Tap *Send files*.
+4. Keep the page open and the phone awake until it says *Update files sent.* If it says that the upload paused, tap *Resume upload*.
+
+[![Send update files from this phone or computer, with the file button and Send files.](app/public/guide/steps/update-server/send.png)](app/public/guide/steps/update-server/send.png)
+
+**When it worked:** The page says *Update files sent.* and lists the new version under *Phone or computer*.
+
+**From a USB stick**
+
+1. On a computer, make a folder on the stick called `ARES`. Inside it, make a folder called `lesson3-updates`. Copy the three files into that folder.
+2. Plug the stick into the school server.
+3. On the update page, tap *Look for updates*.
+
+[![Look for updates, with a new version listed under USB key.](app/public/guide/steps/update-server/usb.png)](app/public/guide/steps/update-server/usb.png)
+
+**When it worked:** The new version is listed under *USB key*.
+
+More detail:
+
+- If the page closes while it is sending, open it again and choose the same three files. It carries on where it stopped.
+- On an Online school, you can choose *Check the internet* instead. The server then downloads the update itself.
+
+#### 4. Start the update
+
+*Who: Site admin*
+
+The server checks that the update really comes from ARES, makes a backup, and then changes to the new version.
+
+1. Tap *Update to…* beside the new version. Wait while the server checks the files.
+2. Read the page, then type your sign-in password.
+3. Tap *Start update*.
+4. Leave the page open, and do not turn off the server. The page comes back by itself after a few minutes.
+
+[![The page that asks for your sign-in password, with Start update.](app/public/guide/steps/update-server/start.png)](app/public/guide/steps/update-server/start.png)
+
+**When it worked:** The page says *Updated to* and the new version number.
+
+More detail:
+
+- If the new version does not start, the server goes back to the old version by itself. The page then says that Content Manager went back and nothing was lost. You can keep teaching, and try again another day.
+- If the power goes off or the page shows another problem, see *Go back to the previous version* in the *Technician guide*.
+
+#### 5. Check that lessons still open
+
+*Who: Site admin*
+
+Make sure teachers can work before you leave.
+
+1. Open *Lessons* and open a lesson plan you know.
+2. Choose *PDF* to open it. The first time after an update can take a little longer.
+3. Tell teachers that they can use Content Manager again.
+
+**When it worked:** The lesson and its PDF open.
+
+More detail:
+
+- An update changes the program only. New lessons come in a separate ZIP. See *Upload lesson plans, presentations and documents* in *Manage lessons and the school server*.
+
+#### 6. Go back, only if the new version causes trouble
+
+*Who: Site admin*
+
+This puts back the old version, and everything as it was just before the update. Work that teachers saved after the update is lost, so ask them first.
+
+1. On the update page, tap *Go back to version…*.
+2. Read the date. Type your sign-in password.
+3. Type `GO BACK`, then tap *Go back*.
+4. Leave the page open until it answers.
+
+[![The page that asks you to type GO BACK, and warns that newer work will be lost.](app/public/guide/steps/update-server/go-back.png)](app/public/guide/steps/update-server/go-back.png)
+
+**When it worked:** The page says that Content Manager went back to the old version.
+
+<!-- END update-server -->
+
 ## How teachers and administrators work together
 
 ![Example of how the roles fit together. Wafula is the Site administrator. Under Wafula are three

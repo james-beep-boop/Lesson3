@@ -22,6 +22,7 @@ import { classroomNavigator } from '../../src/components/Guide/steps/classroomNa
 import { discuss } from '../../src/components/Guide/steps/discuss'
 import { manageColleagues } from '../../src/components/Guide/steps/manageColleagues'
 import { manageServer } from '../../src/components/Guide/steps/manageServer'
+import { updateContentManager } from '../../src/components/Guide/steps/updateContentManager'
 import { editLessonPlan } from '../../src/components/Guide/steps/editLessonPlan'
 import { editPresentation } from '../../src/components/Guide/steps/editPresentation'
 import {
@@ -1248,7 +1249,129 @@ const CLASSROOM_NAVIGATOR: Record<string, (page: Page) => Promise<Shot>> = {
   },
 }
 
-const SCROLLED = new Set([addTeachers, manageColleagues, manageServer, classroomNavigator])
+/** The update page on a phone, with the server's answers made up: no test may update a server. */
+async function openUpdate(page: Page, more: object = {}) {
+  const candidate = (source: 'usb' | 'phone') => ({
+    id: (source === 'usb' ? 'a' : 'b').repeat(64),
+    source,
+    version: 'v1.36',
+    at: '2027-02-01T09:00:00Z',
+    bytes: 1_400_000_000,
+  })
+  const verified = '11111111-1111-1111-1111-111111111111'
+  let activity: object | undefined
+  await page.route('**/api/update-control/status', (route) =>
+    route.fulfill({
+      json: {
+        installed: 'v1.35',
+        freeBytes: 80_000_000_000,
+        backupsOK: true,
+        busy: false,
+        activity,
+        past: [],
+        ...more,
+      },
+    }),
+  )
+  await page.route('**/api/update-control/run', (route) => {
+    const { job } = route.request().postDataJSON()
+    if (job === 'find') return route.fulfill({ json: { candidates: [candidate('usb')] } })
+    const { id: target, at } = candidate('usb')
+    activity = {
+      ...{ id: verified, job: 'verify', phase: 'checking', source: 'usb', result: 'verified' },
+      ...{ from: 'v1.35', to: 'v1.36', target, at, actor: 'Grace Wanjiru' },
+    }
+    return route.fulfill({ status: 202, json: { id: verified } })
+  })
+  await page.setViewportSize({ width: 412, height: 860 })
+  await signInAs(page, 'siteAdmin')
+  await page.goto(`${BASE}/update`)
+  await expect(page.getByText('Recent backup recorded.')).toBeVisible()
+}
+
+const UPDATE: Record<string, (page: Page) => Promise<Shot>> = {
+  'ready.png': async (page) => {
+    await openUpdate(page)
+    const backup = page.getByText('Recent backup recorded.')
+    const free = page.getByText('80.0 GB free on the update disk.')
+    return {
+      area: [page.getByText('Installed version v1.35'), backup, free],
+      arrows: [{ line: 4, to: free, from: 'below' }],
+    }
+  },
+  'send.png': async (page) => {
+    await openUpdate(page)
+    const files = page.getByLabel('Update files')
+    await files.setInputFiles(
+      ['', '.sha256', '.sig'].map((end) => ({
+        name: `lesson3-offline-update-v1.36-amd64.tar${end}`,
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from('sample'),
+      })),
+    )
+    // No wider than its words, so arrow 1 stands beside them.
+    await files.evaluate((el) => (el.style.width = '170px'))
+    const send = page.getByRole('button', { name: 'Send files' })
+    return {
+      area: [
+        page.getByRole('heading', { name: 'Send update files from this phone or computer' }),
+        files,
+        send,
+      ],
+      arrows: [
+        { line: 1, to: files, from: 'right' },
+        { line: 3, to: send, from: 'right' },
+      ],
+    }
+  },
+  'usb.png': async (page) => {
+    await openUpdate(page)
+    const look = page.getByRole('button', { name: 'Look for updates' })
+    await look.click()
+    const update = page.getByRole('button', { name: 'Update to v1.36…' })
+    await expect(update).toBeVisible()
+    return {
+      area: [page.getByRole('heading', { name: 'Find an update' }), look, update],
+      arrows: [{ line: 3, to: look, from: 'right' }],
+    }
+  },
+  'start.png': async (page) => {
+    await openUpdate(page)
+    await page.getByRole('button', { name: 'Look for updates' }).click()
+    await page.getByRole('button', { name: 'Update to v1.36…' }).click()
+    const password = page.locator('label').filter({ hasText: 'Sign-in password' })
+    const begin = page.getByRole('button', { name: 'Start update' })
+    await expect(begin).toBeEnabled()
+    return {
+      area: [page.getByRole('heading', { name: 'Update to v1.36?' }), password, begin],
+      arrows: [
+        { line: 2, to: password, from: 'right' },
+        { line: 3, to: begin, from: 'right' },
+      ],
+    }
+  },
+  'go-back.png': async (page) => {
+    await openUpdate(page, {
+      installed: 'v1.36',
+      previous: { version: 'v1.35', at: '2027-02-01T09:00:00Z', confirmation: 'c'.repeat(64) },
+    })
+    await page.getByRole('button', { name: 'Go back to version v1.35' }).click()
+    const typed = page.locator('label').filter({ hasText: 'Type GO BACK' })
+    const back = page.getByRole('button', { name: 'Go back', exact: true })
+    return {
+      area: [page.getByRole('heading', { name: 'Go back to version v1.35?' }), typed, back],
+      arrows: [{ line: 3, to: typed, from: 'right' }],
+    }
+  },
+}
+
+const SCROLLED = new Set([
+  addTeachers,
+  manageColleagues,
+  manageServer,
+  updateContentManager,
+  classroomNavigator,
+])
 const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
   [editLessonPlan, EDIT_LESSON_PLAN],
   [editPresentation, EDIT_PRESENTATION],
@@ -1256,6 +1379,7 @@ const PAGES: [StepGuide, typeof EDIT_LESSON_PLAN][] = [
   [addTeachers, ADD_TEACHERS],
   [manageColleagues, MANAGE_COLLEAGUES],
   [manageServer, MANAGE_SERVER],
+  [updateContentManager, UPDATE],
   [classroomNavigator, CLASSROOM_NAVIGATOR],
 ]
 for (const [guide, shots] of PAGES) {

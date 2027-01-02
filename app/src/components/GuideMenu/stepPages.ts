@@ -1,6 +1,7 @@
 import type { User } from '@/payload-types'
 import { adminAudience } from '@/components/Guide/availability'
-import { CLASSROOM_APP_NAME } from '@/lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '@/lib/productName'
+import { updateBrowserEnabled } from '@/lib/updateJobs'
 
 /**
  * The step-by-step Guide pages in the Guide menu, in menu order (issue 1448). Add a page with one line:
@@ -30,6 +31,11 @@ export const STEP_PAGES: {
     label: 'Manage lessons and the school server',
     href: '/guide/manage-server',
     visibleTo: (user) => adminAudience(user) !== undefined,
+  },
+  {
+    label: `Update ${PRODUCT_NAME}`,
+    href: '/guide/update-server',
+    visibleTo: (user) => adminAudience(user) === 'site' && updateBrowserEnabled(),
   },
   {
     label: CLASSROOM_APP_NAME,

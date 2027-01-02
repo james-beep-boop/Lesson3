@@ -52,7 +52,7 @@ export default function StepGuideArticle({
             <Marked text={step.why} />
           </p>
           {step.parts.map((part) => (
-            <React.Fragment key={part.picture.file}>
+            <React.Fragment key={part.do[0]}>
               {part.title && <h3>{part.title}</h3>}
               <ol className="guide-steps">
                 {part.do.map((line) => (
@@ -61,16 +61,18 @@ export default function StepGuideArticle({
                   </li>
                 ))}
               </ol>
-              <a
-                className="guide-step__picture"
-                href={pictureSrc(guide, part.picture.file)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- our own file, shown as it is */}
-                <img src={pictureSrc(guide, part.picture.file)} alt={part.picture.alt} />
-                <span className="visually-hidden"> Opens full size in a new tab.</span>
-              </a>
+              {part.picture && (
+                <a
+                  className="guide-step__picture"
+                  href={pictureSrc(guide, part.picture.file)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- our own file, shown as it is */}
+                  <img src={pictureSrc(guide, part.picture.file)} alt={part.picture.alt} />
+                  <span className="visually-hidden"> Opens full size in a new tab.</span>
+                </a>
+              )}
               <p>
                 <strong>When it worked:</strong> <Marked text={part.worked} />
               </p>

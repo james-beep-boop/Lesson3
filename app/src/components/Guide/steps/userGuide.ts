@@ -9,7 +9,7 @@ const END = ({ slug }: StepGuide) => `<!-- END ${slug} -->`
 function sectionOf(guide: StepGuide): string {
   const blocks = [`### Step by step: ${guide.title}`, ...guide.intro]
   // Each picture links to itself: a viewer that scales it to the text column can still open it full size.
-  const picture = ({ file, alt }: StepGuide['steps'][number]['parts'][number]['picture']) => {
+  const picture = ({ file, alt }: { file: string; alt: string }) => {
     const src = `app/public${pictureSrc(guide, file)}`
     return `[![${alt}](${src})](${src})`
   }
@@ -21,7 +21,7 @@ function sectionOf(guide: StepGuide): string {
       if (part.title) blocks.push(`**${part.title}**`)
       blocks.push(
         part.do.map((line, n) => `${n + 1}. ${line}`).join('\n'),
-        picture(part.picture),
+        ...(part.picture ? [picture(part.picture)] : []),
         `**When it worked:** ${part.worked}`,
       )
     }
