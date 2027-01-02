@@ -58,8 +58,8 @@ export type UploadRow = {
   /** The stored copies of a supporting document that move to Recently deleted when it comes in. */
   moves?: string[]
   /**
-   * A supporting document left out because of its ARES ID, or because a copy with one is here
-   * (issue 1215). It never holds back the other files.
+   * A file left out because of a document ID conflict, or a supporting document left out because
+   * a copy with an ID is already here. It never holds back the other files.
    */
   heldById?: true
   /** A document with an ARES ID of a kind that is not stored here (issue 1215). */

@@ -447,7 +447,7 @@ it('refuses an ID that a presentation has, or that the lesson plan beside it tak
     {
       status: 'refused',
       detail: expect.stringContaining(
-        'ARES-D-DK120105 already belongs to Presentation of a presentation here',
+        'A document in a saved presentation already uses this document ID. Ask whoever made the files. Technical details: META.documents.LessonSequence has ARES-D-DK120105',
       ),
     },
   ])
