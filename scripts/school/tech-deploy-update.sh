@@ -35,7 +35,7 @@ fi
 
 # Shown on the screen, so an old copy on a stick is easy to spot. The file name never changes: technicians
 # type it. Put today's date here with every change, and "second version" for another one on the same day.
-SCRIPT_DATE='2 January 2027, third version'
+SCRIPT_DATE='2 January 2027, fourth version'
 # The first release whose backup setup still works after an update made the server's first backup
 # (#1447). Before the school has set up its own backups, an older release is not offered.
 FIRST_BEFORE_BACKUPS=v1.34
@@ -400,6 +400,9 @@ main() {
   name="$(school_name)"
   say_all "" "  School         ${name:-(no name yet)}" "  Now            $current" "  On this stick  $wanted" \
     "  Backup         ready. It is made before anything changes." "  Free space     $(free_gb "$target") GB, enough" "" \
+    "New school, with no work in it yet: you can start." \
+    "Teachers already have work here: make a USB backup first, every time." \
+    "To do that, press Enter to stop. Then open Manage, then Backups, in a browser." "" \
     "Teachers cannot use Content Manager for some minutes." "Ask them to save their work first. Keep the server switched on." ""
   printf 'Type YES to start: '
   read -r answer || answer=

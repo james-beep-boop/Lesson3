@@ -42,17 +42,20 @@ export const updateContentManager: StepGuide = {
             `Connect your phone or computer to the school Wi-Fi. Open ${PRODUCT_NAME} and sign in.`,
             `Open *Manage*, then *Update ${PRODUCT_NAME}*. Choose *Open update*.`,
             'Read the lines at the top. They show the version the school has now, and whether there is a recent backup.',
+            "If teachers already have work here, make a USB backup now, every time you update. Plug in the school's USB backup drive. Open *Manage*, then *Backups*, and choose *Back up to USB*.",
           ],
           // Arrow 4 points to the lines at the top.
           picture: {
             file: 'ready.png',
             alt: `The top of the Update ${PRODUCT_NAME} page on a phone, with the installed version and Recent backup recorded.`,
           },
-          worked: 'The page says *Recent backup recorded*.',
+          worked:
+            'The backup finishes without an error, and the update page says *Recent backup recorded*. At a brand-new school it can say *Check that backups are up to date*. You can carry on.',
         },
       ],
       more: [
-        'If the page says *Check that backups are up to date*, open *Manage*, then *Backups*, and make a backup first. If backups are not set up yet, set them up there.',
+        'If backups are not set up yet and teachers already have work here, set them up first in *Manage*, then *Backups*.',
+        'At a brand-new school, with no work in it yet, update first. Then set up backups. The update makes its own backup on the server first.',
         `If *Manage* has no *Update ${PRODUCT_NAME}*, this server cannot be updated from a browser. See the *Technician guide*.`,
       ],
     },
