@@ -8,10 +8,10 @@ RequiresMountsFor=/srv/lesson3
 Type=oneshot
 # Placeholder. Image setup sets User to the existing backup owner's desktop login.
 User=lesson3-unconfigured
-# /var/lib/lesson3-backups-old, made for the backup login, which cannot make a folder in /var/lib itself.
-# "Move old backups aside" on Manage puts another installation's backups there (backup-db.sh, move_old).
-StateDirectory=lesson3-backups-old
-StateDirectoryMode=0700
+# ⚑ NO StateDirectory= HERE. With PrivateTmp, systemd mounts such a folder separately inside the service, and
+# Linux then refuses to move backups into it ("Invalid cross-device link"). Up to v1.34 that stopped backup
+# setup after an update, and "Move old backups aside" on Manage (found 2027-01-02). install-services.sh
+# makes /var/lib/lesson3-backups-old instead; backup-db.sh (move_old) uses it.
 ExecStart=/bin/bash /srv/lesson3/scripts/school/backup-job.sh
 StandardInput=socket
 StandardOutput=socket

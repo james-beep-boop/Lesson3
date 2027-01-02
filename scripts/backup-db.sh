@@ -1055,8 +1055,9 @@ move_old() {
   else
     check_setup_move
   fi
-  # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there the backup service
-  # keeps /var/lib/lesson3-backups-old for it (StateDirectory in lesson3-backup-jobs@.service).
+  # ⚑ BESIDE THE PLACE, NEVER INSIDE IT. The backup login cannot write in /var/lib, so there
+  # install-services.sh makes /var/lib/lesson3-backups-old for it. ⚑ Not a StateDirectory= of the service,
+  # which systemd mounts separately: see lesson3-backup-jobs@.service.
   name="$(basename -- "$DEST_ROOT")"
   holder="$WRITE_ROOT/.."; prefix="$name-old-"
   if [[ ! -w "$holder" ]] || ! same_disk "$holder"; then

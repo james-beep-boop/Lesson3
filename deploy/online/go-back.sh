@@ -10,6 +10,8 @@
 
 # ─── go-back.sh: a deliberate go-back ────────────────────────────────────────────────────────────────
 set -euo pipefail
+# As update.sh: the files put back must stay readable for the backup login, also from the browser worker.
+umask 022
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # ⚑ READ ONLY, NEVER MOVED HERE (review 2026-12-14). A go-back that a power cut stopped between its two
 # renames of the scripts folder (go_back_files) left no scripts folder; the set that was installed is

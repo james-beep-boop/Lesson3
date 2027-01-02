@@ -292,6 +292,8 @@ go_back_files() {
       cmp -s -- "$snapshot/$file" "$TARGET/$file" || go_back_install_file "$snapshot/$file" "$TARGET/$file" || return 1
     fi
   done
+  # The snapshot may hold the root-only file that an older updater installed (see umask in update.sh).
+  chmod 0644 "$TARGET/compose.yaml"
 }
 
 # Once the go-back is closed: removes the files at the top that the previous version (snapshot $1)

@@ -157,7 +157,7 @@ for outcome in '10 drive-missing' '14 not-another' '15 key-missing' '16 move-by-
 done
 [[ "$(sort "$tmp/moves" | uniq -c | tr -s ' ')" == " 7 disk|$tmp/disk|$code"$'\n'" 1 usb|$tmp/disk|$code" ]]
 # The folder backup-db.sh moves them into when the backup login cannot make one in /var/lib. systemd makes it.
-grep -Fxq 'StateDirectory=lesson3-backups-old' "$(dirname "${BASH_SOURCE[0]}")/../deploy/school/lesson3-backup-jobs@.service"
+# scripts/test-backup-move-service.sh tries the move under a real systemd.
 # Before setup the refused place can be the folder Back up now uses then. It gets the same code, which names it.
 unset BACKUP_AGE_RECIPIENT_SCHOOL
 rm "$tmp/moves"
