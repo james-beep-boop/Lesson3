@@ -51,6 +51,12 @@ let serial = 0
 let ids: string
 let documents: typeof sampleDocuments
 
+/** ARES IDs use Crockford base 32. The numeric suffix is valid for every unit in this suite. */
+const documentIdsFor = (unit: string) =>
+  Object.fromEntries(
+    Object.keys(sampleDocuments).map((kind, index) => [kind, `ARES-D-147${unit}${index}`]),
+  ) as typeof sampleDocuments
+
 /** The sample unit under this suite's subject, with unit and lesson IDs of its own for each test. */
 function plan(
   schemaVersion: '1.1.0' | '1.2.0' | '1.3.0',
@@ -109,7 +115,8 @@ const versionCount = async (planId: number) =>
   ).totalDocs
 
 async function created(raw: object) {
-  const { bundles } = await upload(raw)
+  const { base, bundles } = await upload(raw)
+  expect(base.rejected).toEqual([])
   expect(bundles).toMatchObject([{ action: 'created' }])
   return { planId: bundles[0].id, versionId: await officialOf(bundles[0].id) }
 }
@@ -221,12 +228,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   ids = `11${77 + serial++}`
-  documents = Object.fromEntries(
-    Object.keys(sampleDocuments).map((kind, index) => [
-      kind,
-      `ARES-D-L147${ids.slice(-3)}${index}`,
-    ]),
-  ) as typeof sampleDocuments
+  documents = documentIdsFor(ids)
 })
 
 afterAll(async () => {
@@ -420,7 +422,7 @@ it('refuses a new version that swaps two IDs held in the same plan’s history',
 it('imports the same content as another plan when it comes with fresh IDs', async () => {
   const first = plan('1.3.0')
   const { planId, versionId } = await created(first)
-  const fresh = plan('1.3.0', { LessonSequence: 'ARES-D-L1479001' }, '1473')
+  const fresh = plan('1.3.0', documentIdsFor('1473'), '1473')
   const copy = {
     ...fresh,
     META: { ...first.META, unitId: fresh.META.unitId, documents: fresh.META.documents },
